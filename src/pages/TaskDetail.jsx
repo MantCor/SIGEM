@@ -4,10 +4,8 @@ import { unstable_Activity, Activity as ActivityStable } from "react";
 import {
   completeOrderTask,
   getOrderByCode,
-  saveOrderChecklist,
 } from "@/utils/APIdb";
 import { useAuth } from "@/Context/AuthContext";
-import OrderCompletionChecklist from "@/components/OrderCompletionChecklist";
 
 const Activity = ActivityStable ?? unstable_Activity;
 
@@ -45,6 +43,8 @@ export default function TaskDetail() {
   const [order, setOrder] = useState(initialOrder);
   const [loading, setLoading] = useState(!initialOrder);
   const [error, setError] = useState(null);
+  const [showFullAnnex, setShowFullAnnex] = useState(false);
+
   const [form, setForm] = useState({
     checkbox: false,
     obs: "",
@@ -55,16 +55,13 @@ export default function TaskDetail() {
   const [isFinalizing, setIsFinalizing] = useState(false);
   const [finalizeError, setFinalizeError] = useState(null);
   const [finalizeSuccess, setFinalizeSuccess] = useState(false);
-  const [showChecklist, setShowChecklist] = useState(false);
-  const [isSavingChecklist, setIsSavingChecklist] = useState(false);
-  const [checklistError, setChecklistError] = useState(null);
-  const [checklistSuccess, setChecklistSuccess] = useState(false);
 
   useEffect(() => {
     let canceled = false;
 
     async function loadOrder() {
-      if (!codeParam) {
+      const orderCodeNum = parseInt(codeParam, 10);
+      if (isNaN(orderCodeNum)) {
         setError("Código de orden inválido");
         setLoading(false);
         return;
@@ -80,7 +77,7 @@ export default function TaskDetail() {
       }
       try {
         setLoading(true);
-        const fetched = await getOrderByCode(codeParam);
+        const fetched = await getOrderByCode(orderCodeNum);
         if (canceled) return;
         if (!fetched) {
           setError("No se encontró la orden solicitada.");
@@ -119,24 +116,24 @@ export default function TaskDetail() {
         typeof task.accepted_protocol === "boolean"
           ? task.accepted_protocol
           : Number(task?.status) === 2
-          ? true
-          : prev.checkbox,
+            ? true
+            : prev.checkbox,
       obs:
         typeof task.obs_assigned_to === "string"
           ? task.obs_assigned_to
-          : prev.obs ?? "",
+          : (prev.obs ?? ""),
       medicion:
         task.medicion_result !== undefined && task.medicion_result !== null
           ? String(task.medicion_result)
-          : prev.medicion ?? "0",
+          : (prev.medicion ?? "0"),
       rangoDesde:
         typeof task.medicion_range_from === "string"
           ? task.medicion_range_from
-          : prev.rangoDesde ?? "",
+          : (prev.rangoDesde ?? ""),
       rangoHasta:
         typeof task.medicion_range_to === "string"
           ? task.medicion_range_to
-          : prev.rangoHasta ?? "",
+          : (prev.rangoHasta ?? ""),
     }));
   }, [task]);
 
@@ -146,15 +143,7 @@ export default function TaskDetail() {
     return () => clearTimeout(timeout);
   }, [finalizeSuccess]);
 
-  useEffect(() => {
-    if (!checklistSuccess) return;
-    const timeout = setTimeout(() => setChecklistSuccess(false), 3000);
-    return () => clearTimeout(timeout);
-  }, [checklistSuccess]);
 
-  useEffect(() => {
-    setShowChecklist(false);
-  }, [order?.code, taskIndex]);
 
   const statusLabel = useMemo(() => {
     if (!task) return "N/A";
@@ -192,8 +181,8 @@ export default function TaskDetail() {
 
   const handleFinalizar = async () => {
     if (!order || taskIndex === null || !task) return;
-    const orderCode = order?.code ?? codeParam;
-    if (orderCode === null || orderCode === undefined) return;
+    const orderCode = parseInt(order?.code ?? codeParam, 10);
+    if (isNaN(orderCode)) return;
     if (!canFinalize) return;
 
     try {
@@ -203,14 +192,15 @@ export default function TaskDetail() {
       const payload = {
         accepted: true,
         obs: form.obs?.trim?.() ?? "",
-        medicion: form.medicion,
+        medicion: parseInt(form.medicion, 10),
         rangoDesde: form.rangoDesde?.trim?.() ?? "",
         rangoHasta: form.rangoHasta?.trim?.() ?? "",
       };
+
       const { order: persistedOrder } = await completeOrderTask(
         orderCode,
         taskIndex,
-        payload
+        payload,
       );
 
       let nextOrderSnapshot = persistedOrder;
@@ -218,29 +208,23 @@ export default function TaskDetail() {
       if (!nextOrderSnapshot) {
         try {
           nextOrderSnapshot = await getOrderByCode(orderCode);
-        } catch {}
+        } catch { }
       }
 
       if (nextOrderSnapshot) {
         const normalizedTasks = Array.isArray(nextOrderSnapshot?.tasks?.data)
           ? nextOrderSnapshot.tasks.data.map((taskItem, index) => {
-              if (index === taskIndex) {
-                return {
-                  ...taskItem,
-                  status: 2,
-                };
-              }
-
-              if (typeof taskItem?.status === "number") {
-                return taskItem;
-              }
-
-              const numericStatus = Number(taskItem?.status);
-
-              return Number.isFinite(numericStatus)
-                ? { ...taskItem, status: numericStatus }
-                : { ...taskItem };
-            })
+            if (index === taskIndex) {
+              return {
+                ...taskItem,
+                status: 2,
+              };
+            }
+            const numericStatus = Number(taskItem?.status);
+            return Number.isFinite(numericStatus)
+              ? { ...taskItem, status: numericStatus }
+              : { ...taskItem };
+          })
           : [];
 
         const mergedOrder = {
@@ -254,9 +238,6 @@ export default function TaskDetail() {
         setOrder(mergedOrder);
         setFinalizeSuccess(true);
 
-        if (areAllTasksCompleted(mergedOrder)) {
-          setShowChecklist(true);
-        }
       } else {
         setFinalizeSuccess(true);
       }
@@ -268,301 +249,281 @@ export default function TaskDetail() {
     }
   };
 
-  const handleChecklistSave = async (payload) => {
-    if (!order) return;
-    const orderCode = order?.code ?? codeParam;
-    if (orderCode === null || orderCode === undefined) return;
-    try {
-      setChecklistError(null);
-      setIsSavingChecklist(true);
-      const updatedOrder = await saveOrderChecklist(orderCode, payload);
-      setOrder(updatedOrder);
-      setChecklistSuccess(true);
-      setShowChecklist(false);
-    } catch (err) {
-      console.error("Failed to save checklist", err);
-      setChecklistError(
-        "No se pudo guardar el checklist. Inténtalo nuevamente."
-      );
-    } finally {
-      setIsSavingChecklist(false);
-    }
-  };
-
-  const handleChecklistCancel = () => {
-    setChecklistError(null);
-    setShowChecklist(false);
-  };
-
   return (
-    <div className="max-w-4xl mx-auto p-4 space-y-4">
+    <div className="max-w-2xl mx-auto p-2 sm:p-3 space-y-3 text-slate-800">
       <Activity mode={loading ? "visible" : "hidden"}>
-        <div className="bg-white border rounded-lg p-6 shadow">
-          <p className="text-slate-600">Cargando tarea...</p>
+        <div className="bg-white border border-slate-200 rounded-lg p-6 shadow-xs text-center">
+          <p className="text-sm font-medium text-slate-600">Cargando tarea...</p>
         </div>
       </Activity>
+
       <Activity mode={!loading && error ? "visible" : "hidden"}>
-        <div className="bg-red-50 border border-red-200 rounded-lg p-6 shadow">
-          <p className="text-red-700">{error}</p>
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 shadow-xs">
+          <p className="text-sm text-red-700 font-medium">{error}</p>
         </div>
       </Activity>
+
       <Activity mode={!loading && !error && task ? "visible" : "hidden"}>
-        <div className="space-y-4 bg-white border rounded-lg p-6 shadow">
-          <div className="flex justify-end">
+        <div className="space-y-3 bg-white border border-slate-200 rounded-xl p-3 sm:p-4 shadow-xs">
+          {/* Barra superior de navegación y títulos */}
+          <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
+                  Orden #{normalizeValue(order?.code, "N/A")}
+                </span>
+                <span className="text-xs font-semibold text-slate-500">
+                  Tarea #{(taskIndex ?? 0) + 1}
+                </span>
+              </div>
+              <h1 className="text-base font-bold text-slate-900 mt-1 leading-snug">
+                {normalizeValue(order.info?.['N Unidad'], "Sin descripción")}
+              </h1>
+              <h2 className="text-base font-bold text-slate-900 mt-1 leading-snug">
+                {normalizeValue(task?.Descripcion, "Sin descripción")}
+              </h2>
+            </div>
             <button
               type="button"
-              className="btn btn-outline btn-sm"
+              className="btn btn-outline btn-xs px-2.5 py-1 text-xs shrink-0"
               onClick={handleBack}
             >
-              Volver a la orden
+              Volver
             </button>
           </div>
-          <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-            <div>
-              <h1 className="text-2xl font-semibold text-slate-900">
-                Orden #{normalizeValue(order?.code, "N/A")} · Tarea #
-                {(taskIndex ?? 0) + 1}
-              </h1>
-              <p className="text-sm text-slate-600">
-                {normalizeValue(task?.Descripcion)}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-slate-700">
-                Taller: {normalizeValue(task?.Taller)}
-              </span>
-              <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-blue-700">
-                Hs estimadas: {normalizeValue(task?.["Hs Estim"])}
-              </span>
-              <span className="inline-flex items-center rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-indigo-700">
-                Estado: {statusLabel}
-              </span>
-            </div>
+
+          {/* Badges de estado compactos */}
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700">
+              Taller: <strong>{normalizeValue(task?.Taller, "-")}</strong>
+            </span>
+            <span className="rounded-md border border-blue-100 bg-blue-50 px-2 py-1 text-blue-700">
+              Hs Est: <strong>{normalizeValue(task?.["Hs Estim"], "-")}</strong>
+            </span>
+            <span className="rounded-md border border-indigo-100 bg-indigo-50 px-2 py-1 text-indigo-700">
+              Estado: <strong>{statusLabel}</strong>
+            </span>
           </div>
 
-          <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-2 text-sm text-slate-800">
-              <div className="flex justify-between">
-                <span className="font-semibold text-slate-600">
-                  Tarea Standard:
-                </span>
-                <span className="text-slate-900">
-                  {normalizeValue(task?.["Tarea Standard"])}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="font-semibold text-slate-600">
-                  Nº Sec. Oper.:
-                </span>
-                <span className="text-slate-900">
-                  {normalizeValue(task?.["Numero sec oper"])}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="font-semibold text-slate-600">
-                  Valor esperado:
-                </span>
-                <span className="text-slate-900">
-                  {normalizeValue(task?.["Valor esperado"])}
-                </span>
-              </div>
+          {/* Especificaciones de la tarea en cuadrícula compacta de 2 columnas */}
+          <section className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-slate-50/60 p-2.5 text-xs">
+            <div className="flex justify-between items-baseline py-0.5 border-b border-slate-100">
+              <span className="font-medium text-slate-500 truncate mr-1">Tarea Std:</span>
+              <span className="font-semibold text-slate-800 text-right truncate">
+                {normalizeValue(task?.["Tarea Standard"])}
+              </span>
             </div>
-            <div className="space-y-2 text-sm text-slate-800">
-              <div>
-                <h2 className="text-sm font-semibold text-slate-600">
-                  Observaciones del supervisor
-                </h2>
-                <p className="mt-1 rounded-md border border-slate-200 bg-slate-50 p-2 text-slate-900">
-                  {normalizeValue(task?.obs_assigned_by, "Sin observaciones")}
-                </p>
-              </div>
-              <div>
-                <h2 className="text-sm font-semibold text-slate-600">
-                  Observaciones del mantenedor
-                </h2>
-                <p className="mt-1 rounded-md border border-slate-200 bg-slate-50 p-2 text-slate-900">
-                  {normalizeValue(task?.obs_assigned_to, "Sin observaciones")}
-                </p>
-              </div>
+            <div className="flex justify-between items-baseline py-0.5 border-b border-slate-100">
+              <span className="font-medium text-slate-500 truncate mr-1">Sec. Oper.:</span>
+              <span className="font-semibold text-slate-800 text-right truncate">
+                {normalizeValue(task?.["Numero sec oper"])}
+              </span>
+            </div>
+            <div className="col-span-2 flex justify-between items-baseline pt-1">
+              <span className="font-medium text-slate-500">Valor esperado:</span>
+              <span className="font-semibold text-slate-900 text-right">
+                {normalizeValue(task?.["Valor esperado"])}
+              </span>
             </div>
           </section>
 
-          <section className="space-y-2">
-            <h2 className="text-base font-semibold text-slate-900">Anexo</h2>
-            <div className="max-h-[50vh] overflow-auto rounded-md border border-slate-200 bg-slate-50 p-4">
-              <pre className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
-                {normalizeValue(
-                  annex,
-                  "No hay anexos disponibles para esta tarea."
-                )}
+          {/* Observaciones cruzadas en tarjetas compactas */}
+          <section className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div className="rounded-lg border border-slate-200 bg-white p-2">
+              <span className="font-bold text-slate-600 block text-[11px] uppercase tracking-wide">
+                Obs. Supervisor
+              </span>
+              <p className="mt-1 text-slate-800 leading-relaxed max-h-16 overflow-y-auto">
+                {normalizeValue(task?.obs_assigned_by, "Sin observaciones")}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-white p-2">
+              <span className="font-bold text-slate-600 block text-[11px] uppercase tracking-wide">
+                Obs. Mantenedor
+              </span>
+              <p className="mt-1 text-slate-800 leading-relaxed max-h-16 overflow-y-auto">
+                {normalizeValue(task?.obs_assigned_to, "Sin observaciones")}
+              </p>
+            </div>
+          </section>
+
+          {/* Sección Anexo Obligatorio (Optimizada para pantalla vertical) */}
+          <section className="rounded-lg border border-amber-300 bg-amber-50/50 p-2.5 space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
+                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[10px] text-white">
+                  !
+                </span>
+                <span>Anexo y Protocolo de Seguridad</span>
+              </div>
+              <button
+                type="button"
+                className="text-xs text-blue-700 font-semibold underline"
+                onClick={() => setShowFullAnnex(!showFullAnnex)}
+              >
+                {showFullAnnex ? "Ocultar documento" : "Ver documento completo"}
+              </button>
+            </div>
+
+            <div
+              className={`rounded border border-slate-200 bg-white p-2.5 text-xs text-slate-800 transition-all ${showFullAnnex ? "max-h-60 overflow-y-auto" : "max-h-20 overflow-hidden relative"
+                }`}
+            >
+              <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed">
+                {normalizeValue(annex, "No hay anexos asociados a esta tarea.")}
               </pre>
+              {!showFullAnnex && annex && (
+                <div
+                  className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white to-transparent cursor-pointer"
+                  onClick={() => setShowFullAnnex(true)}
+                />
+              )}
             </div>
+
+            <label className="flex items-center gap-2 cursor-pointer pt-0.5 select-none">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                checked={form.checkbox}
+                onChange={(event) => handleCheckboxChange(event.target.checked)}
+                disabled={isFinalizing}
+              />
+              <span className="text-xs font-bold text-slate-800">
+                Certifico haber leído y comprendido el protocolo de la tarea
+              </span>
+            </label>
           </section>
 
-          <section className="space-y-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
-            <h2 className="text-base font-semibold text-slate-900">
-              Confirmación y cierre de la tarea
-            </h2>
+          {/* Formulario de Cierre de Tarea */}
+          <section className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wide">
+                Registro de Ejecución
+              </h2>
+              {isTaskCompleted && (
+                <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">
+                  ✓ Tarea completada
+                </span>
+              )}
+            </div>
+
             {finalizeError && (
-              <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <div className="rounded border border-red-200 bg-red-50 p-2 text-xs text-red-700">
                 {finalizeError}
               </div>
             )}
             {finalizeSuccess && (
-              <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+              <div className="rounded border border-emerald-200 bg-emerald-50 p-2 text-xs text-emerald-700">
                 Tarea finalizada correctamente.
               </div>
             )}
-            {checklistError && (
-              <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                {checklistError}
+
+            {!form.checkbox ? (
+              <div className="text-center py-2 text-xs text-slate-500">
+                Debes confirmar la lectura del anexo arriba para habilitar el formulario.
               </div>
-            )}
-            {checklistSuccess && (
-              <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-                Checklist guardado correctamente.
-              </div>
-            )}
-            <div>
-              <label className="flex items-start gap-2 text-sm text-slate-800">
-                <input
-                  type="checkbox"
-                  className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                  checked={form.checkbox}
-                  onChange={(event) =>
-                    handleCheckboxChange(event.target.checked)
-                  }
-                  disabled={isFinalizing}
-                />
-                <span>He leído el protocolo y la tarea</span>
-              </label>
-            </div>
-            {form.checkbox && (
-              <div className="space-y-4">
-                <div>
+            ) : (
+              <div className="space-y-3">
+                {/* Cuadrícula de Mediciones */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-2.5">
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="medicion"
+                      className="text-xs font-bold text-slate-700"
+                    >
+                      Medición *
+                    </label>
+                    <select
+                      name="medicion"
+                      id="medicion"
+                      value={form.medicion}
+                      onChange={(event) => handleChange("medicion", event.target.value)}
+                      className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs min-h-[38px] focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      disabled={isFinalizing}
+                    >
+                      <option value="0">Seleccionar...</option>
+                      <option value="1">Sí</option>
+                      <option value="2">No</option>
+                      <option value="3">No aplica</option>
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-medium text-slate-600">
+                      Rango desde
+                    </label>
+                    <input
+                      type="text"
+                      value={form.rangoDesde}
+                      onChange={(event) => handleChange("rangoDesde", event.target.value)}
+                      placeholder="Desde"
+                      className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs min-h-[38px] focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      disabled={isFinalizing}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-medium text-slate-600">
+                      Rango hasta
+                    </label>
+                    <input
+                      type="text"
+                      value={form.rangoHasta}
+                      onChange={(event) => handleChange("rangoHasta", event.target.value)}
+                      placeholder="Hasta"
+                      className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs min-h-[38px] focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      disabled={isFinalizing}
+                    />
+                  </div>
+                </div>
+
+                {/* Observaciones del mantenedor */}
+                <div className="flex flex-col gap-1">
                   <label
                     htmlFor="SaveObs"
-                    className="block text-sm font-medium text-slate-700"
+                    className="text-xs font-semibold text-slate-700"
                   >
-                    Observaciones
+                    Observaciones del mantenedor
                   </label>
                   <textarea
                     id="SaveObs"
                     value={form.obs}
-                    onChange={(event) =>
-                      handleChange("obs", event.target.value)
-                    }
-                    placeholder="Escriba su observación aquí..."
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white p-3 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-slate-100"
-                    rows={4}
+                    onChange={(event) => handleChange("obs", event.target.value)}
+                    placeholder="Escriba sus observaciones sobre la ejecución..."
+                    className="w-full rounded border border-slate-300 bg-white p-2 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    rows={2}
                     disabled={isFinalizing}
                   />
                 </div>
-                <div className="space-y-3 rounded-md border border-emerald-200 bg-emerald-50 p-4">
-                  <span className="inline-flex items-center gap-2 text-sm font-medium text-emerald-700">
-                    <span aria-hidden="true">✅</span>
-                    Protocolo y tarea aceptados
-                  </span>
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <div className="md:col-span-2 flex flex-col gap-1">
-                      <span className="text-sm font-semibold text-slate-700">
-                        Medición encontrada
-                      </span>
-                      <select
-                        name="medicion"
-                        id="medicion"
-                        value={form.medicion}
-                        onChange={(event) =>
-                          handleChange("medicion", event.target.value)
-                        }
-                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-slate-100"
-                        disabled={isFinalizing}
-                      >
-                        <option value="0">Seleccionar</option>
-                        <option value="1">Sí</option>
-                        <option value="2">No</option>
-                        <option value="3">No aplica</option>
-                      </select>
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <label className="text-sm font-medium text-slate-700">
-                        Rango desde
-                      </label>
-                      <input
-                        type="text"
-                        value={form.rangoDesde}
-                        onChange={(event) =>
-                          handleChange("rangoDesde", event.target.value)
-                        }
-                        className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-slate-100"
-                        disabled={isFinalizing}
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <label className="text-sm font-medium text-slate-700">
-                        Rango hasta
-                      </label>
-                      <input
-                        type="text"
-                        value={form.rangoHasta}
-                        onChange={(event) =>
-                          handleChange("rangoHasta", event.target.value)
-                        }
-                        className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-slate-100"
-                        disabled={isFinalizing}
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div>
+
+                {/* Botón principal de guardado */}
+                <div className="pt-1">
                   <button
                     type="button"
-                    className="btn btn-primary"
+                    className="btn btn-primary w-full min-h-[42px] font-bold text-xs shadow-xs"
                     onClick={handleFinalizar}
                     disabled={!canFinalize}
                   >
                     {isFinalizing
-                      ? "Guardando..."
+                      ? "Guardando cambios..."
                       : isTaskCompleted
-                      ? "Actualizar tarea"
-                      : "Finalizar tarea"}
+                        ? "Actualizar tarea"
+                        : "Finalizar tarea"}
                   </button>
                 </div>
               </div>
             )}
-            {isTaskCompleted && !isFinalizing ? (
-              <p className="text-sm text-slate-600">
-                Esta tarea ya está completada. Puedes ajustar la información y
-                guardar nuevamente si es necesario.
-              </p>
-            ) : null}
-            {order?.info?.checkListDict && !showChecklist && (
-              <div>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  onClick={() => setShowChecklist(true)}
-                  disabled={isSavingChecklist}
-                >
-                  Ver checklist de término
-                </button>
+
+            {order?.info?.checkListDict && (
+              <div className="pt-2 text-center">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-medium text-slate-600">
+                  <span className="text-emerald-600 font-bold">✓</span> Checklist diario adjunto a la orden
+                </span>
               </div>
             )}
           </section>
         </div>
       </Activity>
-      <OrderCompletionChecklist
-        isOpen={showChecklist}
-        order={order}
-        task={task}
-        taskIndex={taskIndex}
-        user={user}
-        initialData={order?.info?.checkListDict}
-        onCancel={handleChecklistCancel}
-        onSubmit={handleChecklistSave}
-        saving={isSavingChecklist}
-        submitError={checklistError}
-      />
     </div>
   );
 }

@@ -1,10 +1,6 @@
 import * as pdfjsLib from "pdfjs-dist";
-
-import PDFWorker from 'pdfjs-dist/build/pdf.worker.mjs?worker';
-
-if (!pdfjsLib.GlobalWorkerOptions.workerPort) {
-  pdfjsLib.GlobalWorkerOptions.workerPort = new PDFWorker();
-}
+pdfjsLib.GlobalWorkerOptions.workerSrc = `${import.meta.env.BASE_URL || "/"
+  }pdf.worker.min.mjs`;
 
 // 1. Extraer texto de PDF
 async function extractTextFromPdf(file) {
@@ -97,7 +93,8 @@ function extractCamposVariables(texto) {
     "Tipo de Orden": /[A-Z0-9]\nClase/,
     Clase: /Clase (.+?) Asignado a/,
     "Asignado a": /Asignado a (.+?)\n/,
-    Descripcion: /Descripción (.+?) Tipo/,
+    // Descripcion: /Descripci[oó]n (.+?) Tipo/, [Tipo o Clase]
+    Descripcion: /Descripci\Dn (.+?) (Tipo|Clase)/,
     Tipo: /Tipo (.+?) Estado/,
     Estado: /Estado (.+?) Frec/,
     "Frec. Dias": /Frec\. D[ií]as ([0-9]+)/,
@@ -156,11 +153,29 @@ function extractCamposVariables(texto) {
   orden["asignado_por_name"] = null;
   orden["asignado_por_code"] = null;
 
-  if ("ELP ELECTRICO DE PLANTA" === orden["Especialidad"]) {
+  const espRaw = String(orden["Especialidad"] || "").trim().toUpperCase();
+  const espNorm = espRaw.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+  if (
+    "ELP ELECTRICO DE PLANTA" === orden["Especialidad"] ||
+    espNorm.startsWith("ELP") ||
+    espNorm.includes("ELECTRICO")
+  ) {
     orden["Especialidad_id"] = 1;
-  } else if ("MEP MECANICO DE PLANTA" === orden["Especialidad"]) {
+  } else if (
+    "MEP MECANICO DE PLANTA" === orden["Especialidad"] ||
+    espNorm.startsWith("MEP") ||
+    espNorm.includes("MECANICO")
+  ) {
     orden["Especialidad_id"] = 2;
+  } else if (
+    "AUT AUTONOMO" === orden["Especialidad"] ||
+    espNorm.startsWith("AUT") ||
+    espNorm.includes("AUTONOMO")
+  ) {
+    orden["Especialidad_id"] = 3;
   }
+  // TODO: agregar todas las especialidades
   orden["hs_reales"] = 0.0;
   orden["fecha_inicio"] = null;
   orden["fecha_fin"] = null;
@@ -364,54 +379,202 @@ function getData(textPages) {
   return ordenes;
 }
 
-// 3. Guardar en IndexedDB (órdenes procesadas)
-import { bulkUpsertOrders } from "@/utils/APIdb";
+// 3. Guardar en IndexedDB (Ordenes procesadas)
+import { bulkUpsertOrders, getExistingOrderCodes } from "@/utils/APIdb";
 
 async function saveToIndexedDB(jsonData, context = {}) {
-  // Acepta array u objeto (diccionario de órdenes) y lo persiste en APIdb
-  const { sourceFileName } = context;
+  const { sourceFileName, onlyNew = true } = context;
   let dataArray = [];
+
   if (Array.isArray(jsonData)) {
     dataArray = jsonData;
   } else if (typeof jsonData === "object" && jsonData !== null) {
-    dataArray = Object.entries(jsonData).map(([id, value]) => ({
-      id,
-      ...value,
-    }));
+    // Convertimos el diccionario de Ordenes extraído del PDF a un array limpio
+    dataArray = Object.entries(jsonData).map(([key, value]) => {
+      // Forzamos que el número de orden sea extraído de forma numérica
+      const numericCode = parseInt(
+        key || value?.info?.["Numero orden"] || value?.code,
+        10,
+      );
+      return {
+        code: isNaN(numericCode) ? undefined : numericCode,
+        ...value,
+      };
+    });
   }
+
   const now = new Date().toISOString();
-  const enriched = dataArray.map((o) => ({
-    ...o,
-    id: String(
-      o.id ??
-        o.Numero ??
-        o["Numero orden"] ??
-        o?.info?.["Numero orden"] ??
-        crypto.randomUUID?.() ??
-        `${Date.now()}-${Math.random()}`
-    ),
-    meta: {
-      ...(o.meta || {}),
-      fileName: sourceFileName || o.meta?.fileName || null,
-      processedAt: now,
-    },
-  }));
-  await bulkUpsertOrders(enriched);
-  return enriched;
+
+  // Enriquecemos y blindamos el payload para el Upsert de Supabase
+  const enriched = dataArray
+    .map((o) => {
+      if (!o.code) return null; // Si no hay código de orden válido, lo ignoramos
+
+      // Añadimos metadatos útiles dentro del objeto info
+      const infoEnriched = {
+        ...(o.info || {}),
+        sourceFileName: sourceFileName || null,
+        processedAt: now,
+      };
+
+      // Devolvemos la estructura exacta que machea las columnas de Postgres
+      return {
+        code: o.code,
+        info: infoEnriched,
+        tasks: o.tasks || { data: [] },
+        protocolos: o.protocolos || [], // Ahora Postgres lo recibe como JSONB
+      };
+    })
+    .filter(Boolean); // Limpiamos registros nulos
+
+  if (enriched.length === 0) {
+    const emptyResult = [];
+    emptyResult.inserted = [];
+    emptyResult.insertedCount = 0;
+    emptyResult.existingCount = 0;
+    emptyResult.existingCodes = [];
+    emptyResult.totalCount = 0;
+    return emptyResult;
+  }
+
+  let toUpload = enriched;
+  let existingCodesList = [];
+
+  if (onlyNew) {
+    const codesToCheck = enriched.map((o) => o.code);
+    existingCodesList = await getExistingOrderCodes(codesToCheck);
+    const existingSet = new Set(existingCodesList);
+    toUpload = enriched.filter((o) => !existingSet.has(o.code));
+  }
+
+  if (toUpload.length > 0) {
+    // Enviamos únicamente las órdenes nuevas a Supabase y caché local
+    await bulkUpsertOrders(toUpload);
+  }
+
+  const result = [...toUpload];
+  result.inserted = toUpload;
+  result.insertedCount = toUpload.length;
+  result.existingCount = existingCodesList.length;
+  result.existingCodes = existingCodesList;
+  result.totalCount = enriched.length;
+
+  return result;
 }
 
 // Helper: Procesar un archivo PDF y guardar el resultado en IndexedDB
 async function processAndStorePdf(file, setNumOrders) {
   const textPages = await extractTextFromPdf(file);
   const ordenes = getData(textPages);
-  await saveToIndexedDB(ordenes, { sourceFileName: file?.name });
-  const count = Object.keys(ordenes).length;
+  const result = await saveToIndexedDB(ordenes, {
+    sourceFileName: file?.name,
+    onlyNew: true,
+  });
+  const count = result.insertedCount ?? result.length ?? 0;
   if (typeof setNumOrders === "function") setNumOrders(count);
-  return count;
+  return {
+    count,
+    insertedCount: count,
+    existingCount: result.existingCount ?? 0,
+    totalCount: result.totalCount ?? Object.keys(ordenes).length,
+    inserted: result.inserted ?? result,
+    valueOf() {
+      return count;
+    },
+    [Symbol.toPrimitive](hint) {
+      if (hint === "number") return count;
+      return String(count);
+    },
+  };
+}
+async function ensurePersistentStorage({ force = false } = {}) {
+  if (!force && persistentStorageStatus.persisted) {
+    return { ...persistentStorageStatus };
+  }
+  if (!force && persistentStoragePromise) return persistentStoragePromise;
+
+  const request = (async () => {
+    if (typeof navigator === "undefined") {
+      persistentStorageStatus = {
+        supported: false,
+        persisted: false,
+        reason: "no-navigator",
+      };
+      return persistentStorageStatus;
+    }
+
+    const storage = navigator.storage;
+    const hasPersist = typeof storage?.persist === "function";
+    const hasPersisted = typeof storage?.persisted === "function";
+
+    if (!storage || (!hasPersist && !hasPersisted)) {
+      persistentStorageStatus = {
+        supported: false,
+        persisted: false,
+        reason: "storage-api-missing",
+      };
+      return persistentStorageStatus;
+    }
+
+    try {
+      const alreadyPersisted = hasPersisted ? await storage.persisted() : false;
+      if (alreadyPersisted) {
+        persistentStorageStatus = {
+          supported: true,
+          persisted: true,
+          reason: "already-persisted",
+        };
+        return persistentStorageStatus;
+      }
+
+      if (!hasPersist) {
+        persistentStorageStatus = {
+          supported: true,
+          persisted: false,
+          reason: "persist-unsupported",
+        };
+        return persistentStorageStatus;
+      }
+
+      const granted = await storage.persist();
+      persistentStorageStatus = {
+        supported: true,
+        persisted: granted === true,
+        reason: granted ? "granted" : "denied",
+      };
+      if (!granted) {
+        console.warn(
+          "SIGEM: el navegador denegó la solicitud de almacenamiento persistente.",
+        );
+      }
+      return persistentStorageStatus;
+    } catch (error) {
+      console.warn(
+        "SIGEM: no fue posible solicitar almacenamiento persistente.",
+        error,
+      );
+      persistentStorageStatus = {
+        supported: hasPersist || hasPersisted,
+        persisted: false,
+        reason: "error",
+        error,
+      };
+      return persistentStorageStatus;
+    }
+  })();
+
+  persistentStoragePromise = request.finally(() => {
+    if (!persistentStorageStatus.persisted || force) {
+      persistentStoragePromise = null;
+    }
+  });
+
+  return persistentStoragePromise;
 }
 
 export {
   extractTextFromPdf,
+  ensurePersistentStorage,
   processTextPages,
   saveToIndexedDB,
   extractCamposVariables,

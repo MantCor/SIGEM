@@ -3,17 +3,19 @@ import { useLocation, useParams } from "react-router";
 import { unstable_Activity, Activity as ActivityStable } from "react";
 import ViewOrder from "@/components/mantenedor/component_viewOrder";
 import { getOrderByCode } from "@/utils/APIdb";
+import { useAuth } from "@/Context/AuthContext";
 
 let Activity = ActivityStable ?? unstable_Activity;
 
 export default function OrderDetail() {
+  const { userCode, loading2 } = useAuth();
   const { code } = useParams();
   const location = useLocation();
   const stateOrder = useMemo(() => location.state?.order ?? null, [location]);
   const [order, setOrder] = useState(stateOrder);
   const [loading, setLoading] = useState(!stateOrder);
   const [error, setError] = useState(null);
-
+  console.log(userCode)
   useEffect(() => {
     let canceled = false;
 
@@ -61,7 +63,7 @@ export default function OrderDetail() {
       </Activity>
       <Activity mode={!loading && order && !error ? "visible" : "hidden"}>
         <div className="bg-white border rounded-lg p-6 shadow">
-          <ViewOrder orden={order} onUpdateOrder={setOrder} />
+          <ViewOrder orden={order} onUpdateOrder={setOrder} userCode={userCode} />
         </div>
       </Activity>
     </div>

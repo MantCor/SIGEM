@@ -4,13 +4,17 @@
  */
 
 import React, { useMemo } from "react";
-import { useSearchParams } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
 import UserManager from "@/components/administrador/component_userManager";
 import OrdersManager from "@/components/administrador/component_ordersManager";
-import OrdersStats from "@/components/administrador/component_ordersStats";
-import OrderPDF from "@/components/administrador/component_orderPDF";
 import Planificado from "@/components/Planificado";
 import AdminTools from "@/components/administrador/component_adminTools";
+
+// Enlaces guardados de cuando estas pestañas vivían aquí
+const MOVED_TABS = {
+  ordersStats: "/metricas",
+  ordersPDF: "/metricas?tab=pdf",
+};
 
 export default function Admin() {
   const tabs = useMemo(
@@ -24,16 +28,6 @@ export default function Admin() {
         id: "ordersManager",
         label: "Revisar Órdenes",
         content: <OrdersManager />,
-      },
-      {
-        id: "ordersStats",
-        label: "Métricas de Órdenes",
-        content: <OrdersStats />,
-      },
-      {
-        id: "ordersPDF",
-        label: "Generar PDF",
-        content: <OrderPDF />,
       },
       {
         id: "planificado",
@@ -52,6 +46,10 @@ export default function Admin() {
   const [searchParams] = useSearchParams();
   const activeTab = searchParams.get("tab") || tabs[0].id;
   const currentTab = tabs.find((tab) => tab.id === activeTab) ?? tabs[0];
+
+  if (MOVED_TABS[activeTab]) {
+    return <Navigate to={MOVED_TABS[activeTab]} replace />;
+  }
 
   return (
     <div className="max-w-8xl">

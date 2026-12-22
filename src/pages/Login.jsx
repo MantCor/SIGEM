@@ -2,21 +2,8 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useAuth } from "@/Context/AuthContext";
 import { useNavigate } from "react-router";
 import { listActiveMaintainers } from "@/utils/APIdb";
-
-const SPECIALITY_CONFIG = {
-  1: {
-    label: "Eléctrico",
-    badge: "bg-amber-50 text-amber-800 border-amber-300",
-  },
-  2: {
-    label: "Mecánico",
-    badge: "bg-blue-50 text-blue-800 border-blue-300",
-  },
-  3: {
-    label: "Autónomo",
-    badge: "bg-emerald-50 text-emerald-800 border-emerald-300",
-  },
-};
+import { getHome } from "@/utils/views";
+import { getSpeciality, useSpecialities } from "@/utils/specialities";
 
 /**
  * Normaliza cadenas de texto eliminando tildes, diacríticos, símbolos y puntuación,
@@ -35,6 +22,7 @@ function normalizeText(text) {
 }
 
 export default function Login() {
+  const specialities = useSpecialities();
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -133,10 +121,7 @@ export default function Login() {
     setError("");
     const res = await login({ code, password });
     if (res.ok) {
-      if (res.user.role === "admin") navigate("/admin");
-      else if (res.user.role === "supervisor") navigate("/supervisor");
-      else if (res.user.role === "mantenedor") navigate("/mantenedor");
-      else navigate("/login");
+      navigate(getHome(res.user.role));
     } else {
       setError(res.error || "Error de autenticación");
     }
@@ -261,9 +246,9 @@ export default function Login() {
                   className="input w-full text-sm bg-white"
                 >
                   <option value="all">Todas las especialidades</option>
-                  <option value="1">Eléctrico</option>
-                  <option value="2">Mecánico</option>
-                  <option value="3">Autónomo</option>
+                  {specialities.map(({ id, name }) => (
+                    <option key={id} value={id}>{name}</option>
+                  ))}
                 </select>
               </div>
 
@@ -329,8 +314,8 @@ export default function Login() {
                 <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
                   {filteredMaintainers.map((m) => {
                     const isSelected = String(code) === String(m.code);
-                    const spec = SPECIALITY_CONFIG[m.speciality] || {
-                      label: `Esp. ${m.speciality || "N/A"}`,
+                    const spec = getSpeciality(m.speciality) ?? {
+                      name: "Sin especialidad",
                       badge: "bg-gray-50 text-gray-700 border-gray-200",
                     };
 
@@ -351,7 +336,7 @@ export default function Login() {
                             <span
                               className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${spec.badge}`}
                             >
-                              {spec.label}
+                              {spec.name}
                             </span>
                           </div>
                         </div>

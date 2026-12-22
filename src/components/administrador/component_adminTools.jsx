@@ -339,8 +339,18 @@ export default function AdminTools() {
     const file = event.target.files?.[0];
     if (!file) return;
 
+    const text = await file.text();
+    const contents = (() => {
+      try {
+        const backup = JSON.parse(text);
+        const made = new Date(backup.exportedAt);
+        return `Es del ${Number.isNaN(made.getTime()) ? "(sin fecha)" : made.toLocaleString("es-CL")} y trae ${backup.data?.orders?.length ?? 0} órdenes y ${backup.data?.users?.length ?? 0} usuarios.`;
+      } catch {
+        return "No se pudo leer su contenido.";
+      }
+    })();
     const confirmed = window.confirm(
-      `¿Confirmas la restauración del archivo "${file.name}"?\n\nLos registros existentes se actualizarán y sobrescribirán según el contenido del respaldo.`
+      `¿Restaurar "${file.name}"?\n\n${contents}\n\nEsas órdenes y usuarios volverán a como estaban en el respaldo. Lo que se haya hecho después en ellos se pierde.`
     );
     if (!confirmed) {
       event.target.value = "";
@@ -349,7 +359,6 @@ export default function AdminTools() {
 
     setBackupImporting(true);
     try {
-      const text = await file.text();
       const result = await importDatabaseBackup(text);
       const restoredUsers = result?.restored?.users || 0;
       const restoredOrders = result?.restored?.orders || 0;

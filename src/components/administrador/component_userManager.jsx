@@ -7,7 +7,13 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { unstable_Activity, Activity as ActivityStable } from "react";
-import { addUser, listUsers, updateUser } from "@/utils/APIdb";
+import { addUser, listRoles, listUsers, loadSpecialities, updateUser } from "@/utils/APIdb";
+import { useAuth } from "@/Context/AuthContext";
+import { VIEWS } from "@/utils/views";
+import { getSpeciality, getSpecialityName, useSpecialities } from "@/utils/specialities";
+import RolesManager from "@/components/administrador/RolesManager";
+import SpecialitiesManager from "@/components/administrador/SpecialitiesManager";
+import SpecialityForm from "@/components/administrador/SpecialityForm";
 
 let Activity = ActivityStable ?? unstable_Activity;
 const EMPTY_SIGNATURE = null;
@@ -29,13 +35,23 @@ const ROLES = {
   mantenedor: "Mantenedor",
 };
 
-const SPECIALTIES = {
-  1: "ELECTRICO",
-  2: "MECANICO",
-  3: "AUTONOMO",
-};
+// Un rol propio se identifica por su id; los de fábrica, por su vista.
+const getRoleKey = (user) => user?.role_id || user?.role || "";
 
 export default function UserManager() {
+  const { user: currentUser } = useAuth();
+  const [customRoles, setCustomRoles] = useState({ available: true, roles: [] });
+  const [showRoles, setShowRoles] = useState(false);
+  const specialities = useSpecialities();
+  const [canAddSpecialities, setCanAddSpecialities] = useState(true);
+  const [showSpecialities, setShowSpecialities] = useState(false);
+  const roleLabels = useMemo(
+    () => ({
+      ...ROLES,
+      ...Object.fromEntries(customRoles.roles.map((r) => [r.id, r.name])),
+    }),
+    [customRoles],
+  );
   const [modalState, setModalState] = useState({
     open: false,
     mode: "create",
@@ -64,8 +80,14 @@ export default function UserManager() {
     setActionError(null);
     try {
       setLoadingUsers(true);
-      const list = await listUsers();
+      const [list, roles, { available }] = await Promise.all([
+        listUsers(),
+        listRoles(),
+        loadSpecialities(),
+      ]);
+      setCanAddSpecialities(available);
       setUsers(Array.isArray(list) ? list : []);
+      setCustomRoles(roles);
     } catch (error) {
       setUsersError(
         error?.message || "No se pudieron obtener los usuarios registrados."
@@ -77,6 +99,8 @@ export default function UserManager() {
 
   useEffect(() => {
     refresh();
+    window.addEventListener("users:changed", refresh);
+    return () => window.removeEventListener("users:changed", refresh);
   }, [refresh]);
 
   const handleOpenCreateModal = () =>
@@ -118,10 +142,7 @@ export default function UserManager() {
     const total = users.length;
     const active = users.filter((u) => u.active !== false).length;
     const inactive = total - active;
-    const electric = users.filter((u) => String(u?.speciality) === "1").length;
-    const mechanic = users.filter((u) => String(u?.speciality) === "2").length;
-    const autonomous = users.filter((u) => String(u?.speciality) === "3").length;
-    return { total, active, inactive, electric, mechanic, autonomous };
+    return { total, active, inactive };
   }, [users]);
 
   // Filtrado y ordenamiento interactivo
@@ -133,7 +154,7 @@ export default function UserManager() {
         const query = searchTerm.toLowerCase().trim();
         const nameMatch = String(user.name || "").toLowerCase().includes(query);
         const codeMatch = String(user.code || "").includes(query);
-        const roleLabel = (ROLES[user.role] || user.role || "").toLowerCase();
+        const roleLabel = (roleLabels[getRoleKey(user)] || "").toLowerCase();
         const roleMatch = roleLabel.includes(query);
         if (!nameMatch && !codeMatch && !roleMatch) {
           return false;
@@ -156,7 +177,7 @@ export default function UserManager() {
 
       // Filtro por rol
       if (roleFilter !== "all") {
-        if (user.role !== roleFilter) {
+        if (getRoleKey(user) !== roleFilter) {
           return false;
         }
       }
@@ -185,12 +206,12 @@ export default function UserManager() {
         const nameB = String(b?.name || "").trim().toLowerCase();
         comparison = nameA.localeCompare(nameB, "es", { sensitivity: "base" });
       } else if (key === "role") {
-        const roleA = ROLES[a?.role] || a?.role || "";
-        const roleB = ROLES[b?.role] || b?.role || "";
+        const roleA = roleLabels[getRoleKey(a)] || "";
+        const roleB = roleLabels[getRoleKey(b)] || "";
         comparison = roleA.localeCompare(roleB, "es");
       } else if (key === "speciality") {
-        const specA = SPECIALTIES[a?.speciality] || "Z_SIN_ESPECIALIDAD";
-        const specB = SPECIALTIES[b?.speciality] || "Z_SIN_ESPECIALIDAD";
+        const specA = getSpecialityName(a?.speciality) || "Z_SIN_ESPECIALIDAD";
+        const specB = getSpecialityName(b?.speciality) || "Z_SIN_ESPECIALIDAD";
         comparison = specA.localeCompare(specB, "es");
       } else if (key === "status") {
         const statusA = a?.active === false ? 0 : 1;
@@ -204,7 +225,7 @@ export default function UserManager() {
 
       return direction === "asc" ? comparison : -comparison;
     });
-  }, [users, searchTerm, specialityFilter, roleFilter, statusFilter, sortConfig]);
+  }, [users, roleLabels, searchTerm, specialityFilter, roleFilter, statusFilter, sortConfig]);
 
   const handleToggleUserActive = useCallback(
     async (user) => {
@@ -256,10 +277,31 @@ export default function UserManager() {
           visible={modalState.open}
           mode={modalState.mode}
           user={modalState.user}
+          customRoles={customRoles}
+          canAddSpecialities={canAddSpecialities}
+          isSelf={Number(modalState.user?.code) === Number(currentUser?.code)}
           onClose={handleCloseModal}
-          onSuccess={refresh}
         />
       </Activity>
+      {showRoles ? (
+        <RolesManager
+          roles={customRoles.roles}
+          available={customRoles.available}
+          users={users}
+          currentRoleId={
+            users.find((u) => Number(u.code) === Number(currentUser?.code))?.role_id
+          }
+          onClose={() => setShowRoles(false)}
+        />
+      ) : null}
+
+      {showSpecialities && (
+        <SpecialitiesManager
+          available={canAddSpecialities}
+          users={users}
+          onClose={() => setShowSpecialities(false)}
+        />
+      )}
 
       {/* Cabecera Principal y KPIs */}
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
@@ -287,7 +329,7 @@ export default function UserManager() {
                   Gestión de Usuarios
                 </h1>
                 <p className="text-xs text-slate-500">
-                  Control centralizado de credenciales, roles de mantenedor/supervisor y firmas digitales
+                  Cuentas, roles y firmas digitales
                 </p>
               </div>
             </div>
@@ -316,6 +358,22 @@ export default function UserManager() {
                 />
               </svg>
               <span>{loadingUsers ? "Cargando..." : "Actualizar"}</span>
+            </button>
+
+            <button
+              type="button"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 active:bg-slate-100"
+              onClick={() => setShowRoles(true)}
+            >
+              Roles
+            </button>
+
+            <button
+              type="button"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 active:bg-slate-100"
+              onClick={() => setShowSpecialities(true)}
+            >
+              Especialidades
             </button>
 
             <button
@@ -373,53 +431,26 @@ export default function UserManager() {
             </div>
           </div>
 
-          <div
-            onClick={() => setSpecialityFilter(specialityFilter === "1" ? "all" : "1")}
-            className={`cursor-pointer rounded-lg border p-3.5 transition ${specialityFilter === "1"
-              ? "border-amber-300 bg-amber-50/80 ring-2 ring-amber-200"
-              : "border-slate-200/80 bg-slate-50/60 hover:bg-amber-50/40"
-              }`}
-            title="Filtrar por especialidad Eléctrica"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-amber-700">Eléctricos</span>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-amber-900">{stats.electric}</span>
-            </div>
-          </div>
-
-          <div
-            onClick={() => setSpecialityFilter(specialityFilter === "2" ? "all" : "2")}
-            className={`cursor-pointer rounded-lg border p-3.5 transition ${specialityFilter === "2"
-              ? "border-cyan-300 bg-cyan-50/80 ring-2 ring-cyan-200"
-              : "border-slate-200/80 bg-slate-50/60 hover:bg-cyan-50/40"
-              }`}
-            title="Filtrar por especialidad Mecánica"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-cyan-700">Mecánicos</span>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-cyan-900">{stats.mechanic}</span>
-            </div>
-          </div>
-
-          <div
-            onClick={() => setSpecialityFilter(specialityFilter === "3" ? "all" : "3")}
-            className={`cursor-pointer rounded-lg border p-3.5 transition ${specialityFilter === "3"
-              ? "border-emerald-300 bg-emerald-50/80 ring-2 ring-emerald-200"
-              : "border-slate-200/80 bg-slate-50/60 hover:bg-emerald-50/40"
-              }`}
-            title="Filtrar por especialidad Autónoma"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-emerald-700">Autónomos</span>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-emerald-900">{stats.autonomous}</span>
-            </div>
-          </div>
+          {specialities.map(({ id, name, text }) => {
+            const isActive = specialityFilter === String(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setSpecialityFilter(isActive ? "all" : String(id))}
+                className={`cursor-pointer rounded-lg border p-3.5 text-left transition ${isActive
+                  ? "border-blue-300 bg-blue-50/80 ring-2 ring-blue-200"
+                  : "border-slate-200/80 bg-slate-50/60 hover:bg-slate-100"
+                  }`}
+              >
+                <span className={`block truncate text-xs font-medium ${text}`}>{name}</span>
+                <span className="mt-2 block text-2xl font-bold text-slate-900">
+                  {users.filter((u) => Number(u?.speciality) === id).length}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -487,9 +518,9 @@ export default function UserManager() {
                 className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
               >
                 <option value="all">Todas las especialidades</option>
-                <option value="1">Eléctrico</option>
-                <option value="2">Mecánico</option>
-                <option value="3">Autónomo</option>
+                {specialities.map(({ id, name }) => (
+                  <option key={id} value={id}>{name}</option>
+                ))}
                 <option value="none">Sin especialidad / Admin</option>
               </select>
             </div>
@@ -506,7 +537,7 @@ export default function UserManager() {
                 className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
               >
                 <option value="all">Todos los roles</option>
-                {Object.entries(ROLES).map(([key, label]) => (
+                {Object.entries(roleLabels).map(([key, label]) => (
                   <option key={key} value={key}>
                     {label}
                   </option>
@@ -752,8 +783,8 @@ export default function UserManager() {
                   const numericCode = Number(user.code);
                   const isBusy = togglingUser === numericCode;
                   const isActive = user.active !== false;
-                  const roleLabel = ROLES[user.role] || user.role || "Sin rol";
-                  const specialityLabel = SPECIALTIES?.[user?.speciality];
+                  const roleLabel = roleLabels[getRoleKey(user)] || user.role || "Sin rol";
+                  const speciality = getSpeciality(user?.speciality);
                   const hasSignature = Boolean(user.signature);
 
                   // Iniciales del usuario para el avatar
@@ -809,18 +840,11 @@ export default function UserManager() {
 
                       {/* Especialidad */}
                       <td className="px-4 py-3">
-                        {specialityLabel ? (
+                        {speciality ? (
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${String(user?.speciality) === "1"
-                              ? "bg-amber-50 text-amber-700 border-amber-200"
-                              : String(user?.speciality) === "2"
-                                ? "bg-cyan-50 text-cyan-700 border-cyan-200"
-                                : String(user?.speciality) === "3"
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                  : "bg-slate-100 text-slate-700 border-slate-200"
-                              }`}
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${speciality.badge}`}
                           >
-                            <span>{specialityLabel}</span>
+                            <span>{speciality.name}</span>
                           </span>
                         ) : (
                           <span className="text-slate-400 italic text-[11px]">—</span>
@@ -1043,7 +1067,10 @@ function getInitials(name) {
 /**
  * Modal para Crear / Editar Usuario
  */
-function UserModal({ visible, mode, user, onClose, onSuccess }) {
+function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSelf, onClose }) {
+  const specialities = useSpecialities();
+  const [addingSpeciality, setAddingSpeciality] = useState(false);
+  const [specialityNotice, setSpecialityNotice] = useState("");
   const isEdit = mode === "edit" && user;
   const initialForm = useMemo(() => {
     if (isEdit) {
@@ -1055,7 +1082,7 @@ function UserModal({ visible, mode, user, onClose, onSuccess }) {
       return {
         code: String(user?.code ?? ""),
         name: user?.name ?? "",
-        role: user?.role ?? "",
+        role: getRoleKey(user),
         speciality: hasSpeciality ? String(specialityRaw) : "",
         password: "",
         signature: user?.signature ?? EMPTY_SIGNATURE,
@@ -1075,13 +1102,17 @@ function UserModal({ visible, mode, user, onClose, onSuccess }) {
       setError(null);
       setBusy(false);
       setSignatureTouched(false);
+      setAddingSpeciality(false);
+      setSpecialityNotice("");
     }
   }, [initialForm, visible]);
 
   if (!visible) return null;
 
-  const isSpecialityRequired =
-    form.role === "supervisor" || form.role === "mantenedor";
+  const getView = (roleKey) =>
+    customRoles.roles.find((r) => r.id === roleKey)?.view ?? roleKey;
+  const view = getView(form.role);
+  const isSpecialityRequired = Boolean(VIEWS[view]?.needsSpeciality);
 
   const handleFieldChange = (field) => (event) => {
     const value = event.target.value;
@@ -1090,10 +1121,9 @@ function UserModal({ visible, mode, user, onClose, onSuccess }) {
       [field]: value,
       ...(field === "role"
         ? {
-          speciality:
-            value === "supervisor" || value === "mantenedor"
-              ? prev.speciality
-              : "",
+          speciality: VIEWS[getView(value)]?.needsSpeciality
+            ? prev.speciality
+            : "",
         }
         : {}),
     }));
@@ -1141,17 +1171,27 @@ function UserModal({ visible, mode, user, onClose, onSuccess }) {
     }
 
     const passwordValue = form.password.trim();
+    if (passwordValue && passwordValue.length < 6) {
+      setError("La contraseña debe tener al menos 6 caracteres.");
+      return;
+    }
     if (!isEdit && !passwordValue) {
       setError("Define una contraseña temporal para el nuevo usuario.");
       return;
     }
+
+    // Sin la tabla de roles en el servidor no existe la columna role_id.
+    const roleId = customRoles.available
+      ? { roleId: view === form.role ? null : form.role }
+      : {};
 
     try {
       setBusy(true);
       if (isEdit) {
         const patch = {
           name: nameValue,
-          role: form.role,
+          role: view,
+          ...roleId,
           speciality: isSpecialityRequired ? specialityValue : null,
           updatedAt: new Date().toISOString(),
         };
@@ -1166,14 +1206,14 @@ function UserModal({ visible, mode, user, onClose, onSuccess }) {
         await addUser({
           code: numericCode,
           name: nameValue,
-          role: form.role,
+          role: view,
+          ...roleId,
           speciality: specialityValue,
           active: true,
           password: passwordValue,
           signature: form.signature ?? EMPTY_SIGNATURE,
         });
       }
-      await onSuccess?.();
       onClose();
     } catch (err) {
       setError(
@@ -1330,7 +1370,7 @@ function UserModal({ visible, mode, user, onClose, onSuccess }) {
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 transition"
                 value={form.role}
                 onChange={handleFieldChange("role")}
-                disabled={busy}
+                disabled={busy || (isEdit && isSelf)}
                 required
               >
                 <option value="">Seleccionar rol</option>
@@ -1339,7 +1379,23 @@ function UserModal({ visible, mode, user, onClose, onSuccess }) {
                     {label}
                   </option>
                 ))}
+                {customRoles.roles.length ? (
+                  <optgroup label="Roles propios">
+                    {customRoles.roles.map((role) => (
+                      <option key={role.id} value={role.id}>
+                        {role.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null}
               </select>
+              <span className="mt-1 block text-xs text-slate-600">
+                {isEdit && isSelf
+                  ? "No puedes cambiar tu propio rol."
+                  : VIEWS[view]
+                    ? `Verá la página de ${VIEWS[view].label}.`
+                    : ""}
+              </span>
             </div>
 
             <div>
@@ -1362,19 +1418,50 @@ function UserModal({ visible, mode, user, onClose, onSuccess }) {
                     ? "Seleccionar especialidad"
                     : "No aplica"}
                 </option>
-                {Object.entries(SPECIALTIES).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
+                {specialities.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
                   </option>
                 ))}
               </select>
-              {!isSpecialityRequired && (
-                <span className="mt-1 block text-[10px] text-slate-400">
-                  Aplica para roles de Supervisor y Mantenedor.
+              {!isSpecialityRequired ? (
+                <span className="mt-1 block text-xs text-slate-600">
+                  Solo se pide para las vistas de Supervisor y Mantenedor.
                 </span>
-              )}
+              ) : canAddSpecialities && !addingSpeciality ? (
+                <button
+                  type="button"
+                  className="mt-1 cursor-pointer text-xs font-semibold text-blue-700 hover:underline"
+                  disabled={busy}
+                  onClick={() => {
+                    setSpecialityNotice("");
+                    setAddingSpeciality(true);
+                  }}
+                >
+                  + Agregar otra especialidad
+                </button>
+              ) : null}
             </div>
           </div>
+
+          {addingSpeciality && isSpecialityRequired && (
+            <SpecialityForm
+              onCancel={() => setAddingSpeciality(false)}
+              onSaved={({ speciality, movedOrders }) => {
+                setForm((prev) => ({ ...prev, speciality: String(speciality.id) }));
+                setAddingSpeciality(false);
+                setSpecialityNotice(
+                  `"${speciality.name}" quedó guardada y elegida.` +
+                    (movedOrders ? ` Órdenes ya cargadas que ahora le corresponden: ${movedOrders}.` : ""),
+                );
+              }}
+            />
+          )}
+          {specialityNotice && (
+            <p role="status" className="rounded-lg bg-emerald-50 p-2 text-sm text-emerald-900">
+              {specialityNotice}
+            </p>
+          )}
 
           {/* Campo Contraseña */}
           <div>

@@ -7,6 +7,7 @@ import {
   StyleSheet,
   pdf,
 } from "@react-pdf/renderer";
+import { getSpeciality } from "@/utils/specialities";
 
 // ==========================================
 // Paleta de Colores Corporativa y de Estado
@@ -1172,12 +1173,9 @@ export const DailyReportDocument = ({
           ) : (
             chronologyList.map((item, idx) => {
               const badgeStyle = getStatusBadgeStyle(item);
-              const specNum = Number(item.speciality);
-              const isElec = specNum === 1 || String(item.speciality).toLowerCase().includes("el");
-              const isAut = specNum === 3 || String(item.speciality).toLowerCase().includes("aut");
-              const specBg = isElec ? COLORS.elecBg : isAut ? COLORS.autBg : COLORS.mecBg;
-              const specText = isElec ? COLORS.elecText : isAut ? COLORS.autText : COLORS.mecText;
-              const specBadgeText = isElec ? "ELÉC" : isAut ? "AUT" : "MEC";
+              const speciality = getSpeciality(item.speciality);
+              const [specBg, specText] = speciality?.pdf ?? ["#f1f5f9", "#334155"];
+              const specBadgeText = speciality?.short ?? "S/E";
               const isZebra = idx % 2 === 1;
 
               const itemTasks = Array.isArray(item.tasks?.data)

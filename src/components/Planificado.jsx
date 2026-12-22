@@ -10,6 +10,7 @@
  * Implementa AssignOrden (component_assignOrden.jsx).
  */
 
+import { getSpeciality, useSpecialities } from "@/utils/specialities";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useAuth } from "@/Context/AuthContext";
 import { listOrdersPlanificado, listUsers } from "@/utils/APIdb";
@@ -31,60 +32,17 @@ import {
     parseChileDateString,
 } from "@/utils/timezone";
 import AssignOrden from "@/components/supervisor/component_assignOrden";
+import ChangePlanDialog from "@/components/planificacion/ChangePlanDialog";
 import { downloadDailyReportPdf } from "@/components/DailyReportPDF";
 
 // ==========================================
 // Constantes de Dominio y Configuración
 // ==========================================
 
-const SPECIALITY_CONFIG = {
-    1: {
-        id: 1,
-        name: "Eléctrico",
-        shortName: "ELÉC",
-        badge: "bg-amber-100 text-amber-800 border-amber-300",
-        barColor: "bg-amber-500",
-    },
-    2: {
-        id: 2,
-        name: "Mecánico",
-        shortName: "MEC",
-        badge: "bg-blue-100 text-blue-800 border-blue-300",
-        barColor: "bg-blue-600",
-    },
-    3: {
-        id: 3,
-        name: "Autónomo",
-        shortName: "AUT",
-        badge: "bg-emerald-100 text-emerald-800 border-emerald-300",
-        barColor: "bg-emerald-600",
-    },
-};
-
-const FALLBACK_PALETTES = [
-    { badge: "bg-amber-100 text-amber-800 border-amber-300", barColor: "bg-amber-500" },
-    { badge: "bg-blue-100 text-blue-800 border-blue-300", barColor: "bg-blue-600" },
-    { badge: "bg-emerald-100 text-emerald-800 border-emerald-300", barColor: "bg-emerald-600" },
-    { badge: "bg-purple-100 text-purple-800 border-purple-300", barColor: "bg-purple-600" },
-    { badge: "bg-rose-100 text-rose-800 border-rose-300", barColor: "bg-rose-600" },
-    { badge: "bg-indigo-100 text-indigo-800 border-indigo-300", barColor: "bg-indigo-600" },
-    { badge: "bg-teal-100 text-teal-800 border-teal-300", barColor: "bg-teal-600" },
-    { badge: "bg-cyan-100 text-cyan-800 border-cyan-300", barColor: "bg-cyan-600" },
-];
-
+// Los nombres cortos y colores vienen de la lista común de especialidades.
 const getSpecialityConfig = (specId) => {
-    if (specId === undefined || specId === null || specId === "") return null;
-    const num = Number(specId);
-    if (SPECIALITY_CONFIG[num]) return SPECIALITY_CONFIG[num];
-    const palette = Number.isFinite(num) && num > 0
-        ? FALLBACK_PALETTES[(num - 1) % FALLBACK_PALETTES.length]
-        : FALLBACK_PALETTES[0];
-    return {
-        id: num,
-        name: `Especialidad ${specId}`,
-        shortName: `Esp ${specId}`,
-        ...palette,
-    };
+    const speciality = getSpeciality(specId);
+    return speciality && { ...speciality, shortName: speciality.short };
 };
 
 /**
@@ -298,6 +256,7 @@ const extractOrderTimelineData = (order, targetIsoDate, t0Date) => {
         maintainerCode: asigInfo.code,
         maintainerName: asigInfo.name || (asigInfo.code ? `Mantenedor #${asigInfo.code}` : "Sin Asignar"),
         assignedByName: asigInfo.assignedByName,
+        currentPlanISO: getOrderAssignmentInfo(order).iso,
         description: order?.info?.Descripcion || order?.info?.descripcion || "Sin descripción",
         estHours,
         realHours,
@@ -691,6 +650,8 @@ const orderMatchesDate = (order, targetIso) => {
     const assignments = getOrderAssignments(order);
     if (assignments.length > 0) {
         const hasMatch = assignments.some((a) => {
+            // Quitarla de la planificación no la planifica para ese día.
+            if (a?.accion === "liberada") return false;
             const raw = a?.fecha_asignacion || a?.timestamp;
             const iso = parseISODateString(raw);
             if (iso && iso === targetIso) return true;
@@ -1074,6 +1035,8 @@ export default function Planificado() {
 
     // Estado del modal de planificación
     const [showAssignModal, setShowAssignModal] = useState(false);
+    const [changingOrder, setChangingOrder] = useState(null);
+    const [planNotice, setPlanNotice] = useState("");
 
     // Expansión de mantenedor en lista de máquinas
     const [expandedMaintainers, setExpandedMaintainers] = useState({});
@@ -1193,7 +1156,15 @@ export default function Planificado() {
 
     useEffect(() => {
         loadData();
+        window.addEventListener("orders:changed", loadData);
+        return () => window.removeEventListener("orders:changed", loadData);
     }, [loadData]);
+
+    useEffect(() => {
+        if (!planNotice) return undefined;
+        const timer = setTimeout(() => setPlanNotice(""), 6000);
+        return () => clearTimeout(timer);
+    }, [planNotice]);
 
     // Información de Semana ISO y Año para la fecha seleccionada
     const currentWeekInfo = useMemo(() => {
@@ -1236,21 +1207,13 @@ export default function Planificado() {
         });
     }, [userBaseOrders]);
 
+    const specialities = useSpecialities();
     // Lista dinámica de especialidades (soporta N especialidades desde configuración y datos de órdenes/usuarios)
     const availableSpecialities = useMemo(() => {
         const map = new Map();
 
         // 1. Configuraciones base predeterminadas
-        Object.entries(SPECIALITY_CONFIG).forEach(([key, conf]) => {
-            const numKey = Number(key);
-            map.set(numKey, {
-                id: numKey,
-                name: conf.name || `Especialidad ${numKey}`,
-                shortName: conf.shortName || conf.name || `Esp ${numKey}`,
-                badge: conf.badge,
-                barColor: conf.barColor,
-            });
-        });
+        specialities.forEach(({ id }) => map.set(id, getSpecialityConfig(id)));
 
         // 2. Extraer especialidades adicionales presentes en las órdenes
         (orders || []).forEach((o) => {
@@ -1275,7 +1238,7 @@ export default function Planificado() {
         });
 
         return Array.from(map.values()).sort((a, b) => a.id - b.id);
-    }, [orders, maintainers]);
+    }, [specialities, orders, maintainers]);
 
     // Generación del calendario de 5 días con el día seleccionado al centro
     // al centro el dia seleccionado (0), a la derecha +1, +2, a la izquierda -1, -2
@@ -1445,11 +1408,12 @@ export default function Planificado() {
         let notDone = 0;
         let totalEstHours = 0;
 
-        const bySpec = {
-            1: { total: 0, completed: 0, reprogrammed: 0, notDone: 0, estHours: 0, orders: [] },
-            2: { total: 0, completed: 0, reprogrammed: 0, notDone: 0, estHours: 0, orders: [] },
-            3: { total: 0, completed: 0, reprogrammed: 0, notDone: 0, estHours: 0, orders: [] },
-        };
+        const bySpec = Object.fromEntries(
+            availableSpecialities.map(({ id }) => [
+                id,
+                { total: 0, completed: 0, reprogrammed: 0, notDone: 0, estHours: 0, orders: [] },
+            ]),
+        );
 
         scopedOrders.forEach((order) => {
             const status = Number(order?.info?.status ?? order?.status);
@@ -1478,9 +1442,6 @@ export default function Planificado() {
 
         const targetDay = viewScope === "week" ? null : selectedDateISO;
         const totalRealHours = calculateRealHoursDelta(scopedOrders, targetDay);
-        const elecRealHours = calculateRealHoursDelta(bySpec[1].orders, targetDay);
-        const mecRealHours = calculateRealHoursDelta(bySpec[2].orders, targetDay);
-        const autRealHours = calculateRealHoursDelta(bySpec[3].orders, targetDay);
 
         const pctCompleted = total > 0 ? Math.round((completed / total) * 100) : 0;
         const pctReprogrammed = total > 0 ? Math.round((reprogrammed / total) * 100) : 0;
@@ -1508,11 +1469,15 @@ export default function Planificado() {
             pctCompleted,
             pctReprogrammed,
             pctNotDone,
-            elec: calcSpecPct(bySpec[1], elecRealHours),
-            mec: calcSpecPct(bySpec[2], mecRealHours),
-            aut: calcSpecPct(bySpec[3], autRealHours),
+            bySpeciality: availableSpecialities.map((speciality) => ({
+                ...speciality,
+                ...calcSpecPct(
+                    bySpec[speciality.id],
+                    calculateRealHoursDelta(bySpec[speciality.id].orders, targetDay),
+                ),
+            })),
         };
-    }, [scopedOrders, selectedDateISO, viewScope]);
+    }, [scopedOrders, selectedDateISO, viewScope, availableSpecialities]);
 
     // Agrupación de mantenedores por máquina y especialidad
     const getMaintainerBreakdownForMachine = useCallback((machineOrders) => {
@@ -2599,101 +2564,38 @@ export default function Planificado() {
                                 {effectiveSpecialityFilter.length === 0 ? "Desglose por Especialidad" : "Detalle de Especialidad"}
                             </span>
 
-                            {/* Eléctrico */}
-                            {(effectiveSpecialityFilter.length === 0 || effectiveSpecialityFilter.includes(1)) && (
-                                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs">
+                            {metrics.bySpeciality
+                                .filter(({ id }) => effectiveSpecialityFilter.length === 0 || effectiveSpecialityFilter.includes(id))
+                                .map((spec) => (
+                                <div key={spec.id} className="bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs">
                                     <div className="flex items-center justify-between font-bold text-slate-800">
-                                        <span className="text-amber-800">
-                                            Eléctrico
+                                        <span className={spec.text}>
+                                            {spec.name}
                                         </span>
                                         <span className="text-slate-500 font-mono text-[11px]">
-                                            {metrics.elec.total} OTs
+                                            {spec.total} OTs
                                         </span>
                                     </div>
                                     <div className="mt-1.5 grid grid-cols-3 gap-1 text-center text-[10px]">
                                         <div className="bg-emerald-50 rounded p-1 text-emerald-800 font-bold">
-                                            <div>{metrics.elec.pctCompleted}%</div>
+                                            <div>{spec.pctCompleted}%</div>
                                             <div className="text-[8px] font-normal text-emerald-600">Comp.</div>
                                         </div>
                                         <div className="bg-amber-50 rounded p-1 text-amber-800 font-bold">
-                                            <div>{metrics.elec.pctReprogrammed}%</div>
+                                            <div>{spec.pctReprogrammed}%</div>
                                             <div className="text-[8px] font-normal text-amber-600">Reprog.</div>
                                         </div>
                                         <div className="bg-rose-50 rounded p-1 text-rose-800 font-bold">
-                                            <div>{metrics.elec.pctNotDone}%</div>
+                                            <div>{spec.pctNotDone}%</div>
                                             <div className="text-[8px] font-normal text-rose-600">No real.</div>
                                         </div>
                                     </div>
                                     <div className="mt-1.5 text-[10px] text-slate-500 flex justify-between">
-                                        <span>Est: {metrics.elec.estHours}h</span>
-                                        <span>Real: {metrics.elec.realHours}h</span>
+                                        <span>Est: {spec.estHours}h</span>
+                                        <span>Real: {spec.realHours}h</span>
                                     </div>
                                 </div>
-                            )}
-
-                            {/* Mecánico */}
-                            {(effectiveSpecialityFilter.length === 0 || effectiveSpecialityFilter.includes(2)) && (
-                                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs">
-                                    <div className="flex items-center justify-between font-bold text-slate-800">
-                                        <span className="text-blue-800">
-                                            Mecánico
-                                        </span>
-                                        <span className="text-slate-500 font-mono text-[11px]">
-                                            {metrics.mec.total} OTs
-                                        </span>
-                                    </div>
-                                    <div className="mt-1.5 grid grid-cols-3 gap-1 text-center text-[10px]">
-                                        <div className="bg-emerald-50 rounded p-1 text-emerald-800 font-bold">
-                                            <div>{metrics.mec.pctCompleted}%</div>
-                                            <div className="text-[8px] font-normal text-emerald-600">Comp.</div>
-                                        </div>
-                                        <div className="bg-amber-50 rounded p-1 text-amber-800 font-bold">
-                                            <div>{metrics.mec.pctReprogrammed}%</div>
-                                            <div className="text-[8px] font-normal text-amber-600">Reprog.</div>
-                                        </div>
-                                        <div className="bg-rose-50 rounded p-1 text-rose-800 font-bold">
-                                            <div>{metrics.mec.pctNotDone}%</div>
-                                            <div className="text-[8px] font-normal text-rose-600">No real.</div>
-                                        </div>
-                                    </div>
-                                    <div className="mt-1.5 text-[10px] text-slate-500 flex justify-between">
-                                        <span>Est: {metrics.mec.estHours}h</span>
-                                        <span>Real: {metrics.mec.realHours}h</span>
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Autónomo */}
-                            {(effectiveSpecialityFilter.length === 0 || effectiveSpecialityFilter.includes(3)) && (
-                                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs">
-                                    <div className="flex items-center justify-between font-bold text-slate-800">
-                                        <span className="text-emerald-800">
-                                            Autónomo
-                                        </span>
-                                        <span className="text-slate-500 font-mono text-[11px]">
-                                            {metrics.aut?.total || 0} OTs
-                                        </span>
-                                    </div>
-                                    <div className="mt-1.5 grid grid-cols-3 gap-1 text-center text-[10px]">
-                                        <div className="bg-emerald-50 rounded p-1 text-emerald-800 font-bold">
-                                            <div>{metrics.aut?.pctCompleted || 0}%</div>
-                                            <div className="text-[8px] font-normal text-emerald-600">Comp.</div>
-                                        </div>
-                                        <div className="bg-amber-50 rounded p-1 text-amber-800 font-bold">
-                                            <div>{metrics.aut?.pctReprogrammed || 0}%</div>
-                                            <div className="text-[8px] font-normal text-amber-600">Reprog.</div>
-                                        </div>
-                                        <div className="bg-rose-50 rounded p-1 text-rose-800 font-bold">
-                                            <div>{metrics.aut?.pctNotDone || 0}%</div>
-                                            <div className="text-[8px] font-normal text-rose-600">No real.</div>
-                                        </div>
-                                    </div>
-                                    <div className="mt-1.5 text-[10px] text-slate-500 flex justify-between">
-                                        <span>Est: {metrics.aut?.estHours || 0}h</span>
-                                        <span>Real: {metrics.aut?.realHours || 0}h</span>
-                                    </div>
-                                </div>
-                            )}
+                            ))}
                         </div>
                     </div>
 
@@ -2970,6 +2872,16 @@ export default function Planificado() {
                                                                                                                             ? "Asignada"
                                                                                                                             : "Pendiente"}
                                                                                                         </span>
+                                                                                                        {[0, 1, 4].includes(Number(o?.info?.status ?? 0)) && (
+                                                                                                            <button
+                                                                                                                type="button"
+                                                                                                                onClick={() => setChangingOrder(o)}
+                                                                                                                aria-label={`Cambiar la planificación de la orden ${o.code}`}
+                                                                                                                className="cursor-pointer rounded border border-slate-300 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                                                                                                            >
+                                                                                                                Cambiar
+                                                                                                            </button>
+                                                                                                        )}
                                                                                                     </div>
                                                                                                 </div>
                                                                                             );
@@ -3460,6 +3372,12 @@ export default function Planificado() {
                                                     </p>
                                                 </div>
 
+                                                {item.currentPlanISO && item.currentPlanISO !== selectedDateISO && item.status !== 2 && (
+                                                    <p className="text-xs font-semibold text-amber-900">
+                                                        Se movió: ahora está planificada para el {formatChileDate(item.currentPlanISO)}.
+                                                    </p>
+                                                )}
+
                                                 {/* Motivo de Reprogramación si aplica */}
                                                 {isReprog && item.motivoReprogramacion && (
                                                     <div className="bg-amber-50 border border-amber-200 rounded-lg p-2 text-xs text-amber-900 flex items-start gap-2">
@@ -3504,6 +3422,16 @@ export default function Planificado() {
                                                                 }`} title="Desviación de tiempo (Real - Estimado)">
                                                                 {item.deviationHours <= 0 ? `${item.deviationHours}h a tiempo` : `+${item.deviationHours}h sobretiempo`}
                                                             </span>
+                                                        )}
+
+                                                        {item.status !== 2 && item.status !== 3 && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setChangingOrder(item.order)}
+                                                                className="text-xs font-bold text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-300 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+                                                            >
+                                                                Cambiar fecha o persona
+                                                            </button>
                                                         )}
 
                                                         {/* Botón para desplegar subtareas */}
@@ -3749,10 +3677,7 @@ export default function Planificado() {
                             </div>
                             <button
                                 type="button"
-                                onClick={() => {
-                                    setShowAssignModal(false);
-                                    loadData();
-                                }}
+                                onClick={() => setShowAssignModal(false)}
                                 className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
                                 title="Cerrar ventana"
                             >
@@ -3765,18 +3690,33 @@ export default function Planificado() {
                         {/* Contenido del Pop-Up con AssignOrden */}
                         <div className="flex-1 overflow-y-auto p-4 bg-slate-50">
                             <AssignOrden
-                                onClose={() => {
-                                    setShowAssignModal(false);
-                                    loadData();
-                                }}
+                                onClose={() => setShowAssignModal(false)}
                                 initialSpeciality={effectiveSpecialityFilter.length === 1 ? effectiveSpecialityFilter[0] : undefined}
                                 selectedDate={selectedDate}
-                                onAssignSuccess={() => {
-                                    loadData();
-                                }}
                             />
                         </div>
                     </div>
+                </div>
+            )}
+
+            {changingOrder && (
+                <ChangePlanDialog
+                    order={changingOrder}
+                    maintainers={maintainers}
+                    user={activeUser}
+                    onClose={() => setChangingOrder(null)}
+                    onDone={(message) => {
+                        setChangingOrder(null);
+                        setPlanNotice(message);
+                    }}
+                />
+            )}
+            {planNotice && (
+                <div
+                    role="status"
+                    className="fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900 shadow-xl"
+                >
+                    {planNotice}
                 </div>
             )}
 

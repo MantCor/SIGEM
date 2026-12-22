@@ -243,7 +243,7 @@ export default function TaskDetail() {
       }
     } catch (err) {
       console.error("Failed to complete task", err);
-      setFinalizeError("No se pudo finalizar la tarea. Intenta nuevamente.");
+      setFinalizeError(err?.message || "No se pudo finalizar la tarea. Intenta nuevamente.");
     } finally {
       setIsFinalizing(false);
     }
@@ -277,7 +277,7 @@ export default function TaskDetail() {
                 </span>
               </div>
               <h1 className="text-base font-bold text-slate-900 mt-1 leading-snug">
-                {normalizeValue(order.info?.['N Unidad'], "Sin descripción")}
+                {normalizeValue(order?.info?.['N Unidad'], "Sin descripción")}
               </h1>
               <h2 className="text-base font-bold text-slate-900 mt-1 leading-snug">
                 {normalizeValue(task?.Descripcion, "Sin descripción")}

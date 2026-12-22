@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "@/Context/AuthContext";
 import { getDailyChecklist } from "@/utils/APIdb";
+import { VIEWS, getHome } from "@/utils/views";
 
 const ROLE_TABS = {
   admin: [
@@ -40,40 +41,6 @@ const ROLE_TABS = {
       ),
     },
     {
-      id: "ordersStats",
-      label: "Métricas",
-      title: "Métricas y Agrupación de Órdenes",
-      icon: (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          className="size-4 shrink-0"
-        >
-          <path d="M12 3.75a.75.75 0 0 1 .75.75v11a.75.75 0 0 1-1.5 0v-11A.75.75 0 0 1 12 3.75ZM6 8.25a.75.75 0 0 1 .75.75v6.5a.75.75 0 0 1-1.5 0V9a.75.75 0 0 1 .75-.75ZM18 11.25a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0V12a.75.75 0 0 1 .75-.75ZM2 14.25a.75.75 0 0 1 .75.75v.5a.75.75 0 0 1-1.5 0V15a.75.75 0 0 1 .75-.75Z" />
-        </svg>
-      ),
-    },
-    {
-      id: "ordersPDF",
-      label: "Generar PDF",
-      title: "Generación de PDF",
-      icon: (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          className="size-4 shrink-0"
-        >
-          <path
-            fillRule="evenodd"
-            d="M4.5 2A1.5 1.5 0 0 0 3 3.5v13A1.5 1.5 0 0 0 4.5 18h11a1.5 1.5 0 0 0 1.5-1.5V7.621a1.5 1.5 0 0 0-.44-1.06l-4.12-4.122A1.5 1.5 0 0 0 11.378 2H4.5Zm4.75 6.75a.75.75 0 0 1 1.5 0v2.546l.943-1.048a.75.75 0 0 1 1.114 1.004l-2.25 2.5a.75.75 0 0 1-1.114 0l-2.25-2.5a.75.75 0 1 1 1.114-1.004l.943 1.048V8.75Z"
-            clipRule="evenodd"
-          />
-        </svg>
-      ),
-    },
-    {
       id: "planificado",
       label: "Planificado",
       title: "Planificado",
@@ -102,6 +69,42 @@ const ROLE_TABS = {
           <path
             fillRule="evenodd"
             d="M14.5 10a4.5 4.5 0 0 0 4.284-3.136.75.75 0 0 0-.203-.787l-2.072-2.072a.75.75 0 0 0-.787-.203A4.5 4.5 0 0 0 12.5 8.086V8a4.5 4.5 0 0 0-4.5 4.5c0 .356.042.702.122 1.034l-5.336 5.337a2.25 2.25 0 0 0 3.182 3.182l5.337-5.336c.332.08.678.122 1.034.122a4.5 4.5 0 0 0 4.5-4.5v-.086a4.5 4.5 0 0 0-2.253-2.339ZM13 13.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z"
+            clipRule="evenodd"
+          />
+        </svg>
+      ),
+    },
+  ],
+  metricas: [
+    {
+      id: "resumen",
+      label: "Métricas",
+      title: "Métricas de Órdenes",
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          className="size-4 shrink-0"
+        >
+          <path d="M12 3.75a.75.75 0 0 1 .75.75v11a.75.75 0 0 1-1.5 0v-11A.75.75 0 0 1 12 3.75ZM6 8.25a.75.75 0 0 1 .75.75v6.5a.75.75 0 0 1-1.5 0V9a.75.75 0 0 1 .75-.75ZM18 11.25a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0V12a.75.75 0 0 1 .75-.75ZM2 14.25a.75.75 0 0 1 .75.75v.5a.75.75 0 0 1-1.5 0V15a.75.75 0 0 1 .75-.75Z" />
+        </svg>
+      ),
+    },
+    {
+      id: "pdf",
+      label: "Generar PDF",
+      title: "Generación de PDF",
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          className="size-4 shrink-0"
+        >
+          <path
+            fillRule="evenodd"
+            d="M4.5 2A1.5 1.5 0 0 0 3 3.5v13A1.5 1.5 0 0 0 4.5 18h11a1.5 1.5 0 0 0 1.5-1.5V7.621a1.5 1.5 0 0 0-.44-1.06l-4.12-4.122A1.5 1.5 0 0 0 11.378 2H4.5Zm4.75 6.75a.75.75 0 0 1 1.5 0v2.546l.943-1.048a.75.75 0 0 1 1.114 1.004l-2.25 2.5a.75.75 0 0 1-1.114 0l-2.25-2.5a.75.75 0 1 1 1.114-1.004l.943 1.048V8.75Z"
             clipRule="evenodd"
           />
         </svg>
@@ -295,26 +298,29 @@ export default function Header() {
     logout();
   };
 
-  const roleHome = {
-    admin: "/admin",
-    supervisor: "/supervisor",
-    mantenedor: "/mantenedor",
-  };
+  const isMetricas = location.pathname === "/metricas";
+  const isInicio = location.pathname === "/inicio";
 
   const handleNavigateHome = () => {
     if (!user) {
       navigate("/login");
       return;
     }
-    const target = roleHome[user.role] ?? "/login";
-    navigate(target);
+    navigate(getHome(user.role));
   };
 
-  const currentTabs = user?.role ? ROLE_TABS[user.role] || [] : [];
+  const currentTabs = (() => {
+    if (!user?.role || isInicio) return [];
+    if (isMetricas) return ROLE_TABS.metricas;
+    return ROLE_TABS[user.role] || [];
+  })();
 
   const activeTabId = (() => {
     if (!user) return "";
     const tabParam = searchParams.get("tab");
+    if (isMetricas) {
+      return tabParam || "resumen";
+    }
     if (user.role === "admin") {
       return tabParam || "userManager";
     }
@@ -350,7 +356,11 @@ export default function Header() {
       return;
     }
 
-    const roleBase = roleHome[user.role] ?? "/login";
+    const roleBase = isMetricas
+      ? "/metricas"
+      : user.role === "admin"
+        ? "/admin"
+        : getHome(user.role);
     if (location.pathname !== roleBase) {
       navigate(`${roleBase}?tab=${tabId}`);
     } else {
@@ -489,9 +499,21 @@ export default function Header() {
                     <span className="max-w-[100px] truncate text-slate-800">
                       {user.name}
                     </span>
-                    <span className="capitalize font-bold">{user.role}</span>
+                    <span className="font-bold">
+                      {user.roleName || VIEWS[user.role]?.label || user.role}
+                    </span>
                   </div>
                 </div>
+                {user.role === "admin" && !isInicio && (
+                  <button
+                    type="button"
+                    className="btn btn-sm border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    onClick={() => navigate("/inicio")}
+                    title="Volver a elegir entre Administrar y Métricas"
+                  >
+                    Cambiar módulo
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-outline btn-sm text-xs font-semibold hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 transition-colors"

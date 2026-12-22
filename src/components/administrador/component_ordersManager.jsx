@@ -21,6 +21,7 @@ import {
   saveOrderReview,
   saveBatchOrderReviews,
 } from "@/utils/APIdb";
+import { getSpeciality, getSpecialityName, useSpecialities } from "@/utils/specialities";
 import { formatChileISODate } from "@/utils/timezone";
 import {
   MACHINES,
@@ -97,33 +98,10 @@ const hasAdminReview = (order) => {
   return hasAdminApproval(order?.info?.checkListDict);
 };
 
-const SPECIALITY_LABELS = {
-  1: "Eléctrico",
-  2: "Mecánico",
-  3: "Autónomo",
-};
+const getSpecialityLabel = (id) => getSpecialityName(id) || "Sin especialidad";
 
-const getSpecialityLabel = (id) => {
-  const numeric = Number(id);
-  if (Number.isFinite(numeric) && SPECIALITY_LABELS[numeric]) {
-    return SPECIALITY_LABELS[numeric];
-  }
-  return "Sin especialidad";
-};
-
-const getSpecialityBadgeStyle = (id) => {
-  const numeric = Number(id);
-  if (numeric === 1) {
-    return "bg-amber-50 text-amber-800 border-amber-200";
-  }
-  if (numeric === 2) {
-    return "bg-sky-50 text-sky-800 border-sky-200";
-  }
-  if (numeric === 3) {
-    return "bg-emerald-50 text-emerald-800 border-emerald-200";
-  }
-  return "bg-slate-100 text-slate-700 border-slate-200";
-};
+const getSpecialityBadgeStyle = (id) =>
+  getSpeciality(id)?.badge ?? "bg-slate-100 text-slate-700 border-slate-200";
 
 const getFrequencyLabel = (order) => {
   const raw =
@@ -363,6 +341,7 @@ export default function OrdersManager() {
   const [selectMachine, setSelectMachine] = useState("");
   const [selectServices, setSelectServices] = useState("");
   const [selectUnit, setSelectUnit] = useState("");
+  const specialities = useSpecialities();
   const [selectSpeciality, setSelectSpeciality] = useState("");
   const [filterWeek, setFilterWeek] = useState("");
   const [filterDate, setFilterDate] = useState("");
@@ -1223,9 +1202,9 @@ export default function OrdersManager() {
                 onChange={(e) => setSelectSpeciality(e.target.value)}
               >
                 <option value="">Todas las especialidades</option>
-                <option value="1">Eléctrico</option>
-                <option value="2">Mecánico</option>
-                <option value="3">Autónomo</option>
+                {specialities.map(({ id, name }) => (
+                  <option key={id} value={id}>{name}</option>
+                ))}
               </select>
             </div>
 
@@ -1418,7 +1397,7 @@ export default function OrdersManager() {
                 )}
                 {selectSpeciality && (
                   <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-amber-800 font-medium">
-                    Esp: {selectSpeciality === "1" ? "Eléctrico" : "Mecánico"}
+                    Esp: {getSpecialityName(selectSpeciality)}
                     <button
                       type="button"
                       onClick={() => setSelectSpeciality("")}

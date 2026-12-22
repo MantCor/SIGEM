@@ -6,9 +6,10 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSpecialities } from "@/utils/specialities";
 import { useAuth } from "@/Context/AuthContext";
 import {
-  bulkUpsertOrders,
+  planOrders,
   fetchMantOrdersBySpecialityAssign,
   fetchOrdersBySpecialityAssign,
   listUsers,
@@ -234,6 +235,7 @@ export default function AssignOrden({
   selectedDate,
 } = {}) {
   const { user } = useAuth();
+  const specialities = useSpecialities();
   const [selectedSpeciality, setSelectedSpeciality] = useState(() => {
     if (initialSpeciality) return parseInt(initialSpeciality, 10);
     if (user?.speciality) return parseInt(user.speciality, 10);
@@ -853,82 +855,12 @@ export default function AssignOrden({
       setAssignError(null);
 
       try {
-        const maintCode = Number(targetMaint.code);
-        const assignedDate = getChileCurrentDate(selectedDate);
-        const updates = orders
-          .filter((order) => codesSet.has(Number(order.code)))
-          .map((order) => {
-            let currentHistory = getOrderAssignments(order);
-            if (
-              currentHistory.length === 0 &&
-              (order?.info?.asignado_a_code || order?.info?.Fecha_Asignada)
-            ) {
-              currentHistory = [
-                {
-                  fecha_asignacion:
-                    order?.info?.Fecha_Asignada ||
-                    order?.info?.fecha_asignacion ||
-                    assignedDate,
-                  asignado_a_code: order?.info?.asignado_a_code
-                    ? Number(order.info.asignado_a_code)
-                    : null,
-                  asignado_a_name:
-                    order?.info?.asignado_a_name ||
-                    (order?.info?.asignado_a_code
-                      ? `Mantenedor #${order.info.asignado_a_code}`
-                      : null),
-                  asignado_por_code: order?.info?.asignado_por_code ?? null,
-                  asignado_por_name: order?.info?.asignado_por_name ?? null,
-                  timestamp: new Date().toISOString(),
-                },
-              ];
-            }
-
-            const newEntry = {
-              fecha_asignacion: assignedDate,
-              asignado_a_code: maintCode,
-              asignado_a_name: targetMaint.name,
-              asignado_por_code: user?.code ?? null,
-              asignado_por_name: user?.name ?? null,
-              timestamp: new Date().toISOString(),
-            };
-
-            const updatedHistory = [...currentHistory, newEntry];
-
-            return {
-              ...order,
-              info: {
-                ...(order.info || {}),
-                asignado_a_code: maintCode,
-                asignado_a_name: targetMaint.name,
-                asignado_por_code: user?.code ?? null,
-                asignado_por_name: user?.name ?? null,
-                Fecha_Asignada: assignedDate,
-                fecha_asignacion: assignedDate,
-                historial_asignaciones: updatedHistory,
-                asignaciones: updatedHistory,
-                status: 1, // Asignada
-              },
-            };
-          });
-
-        if (!updates.length) {
-          throw new Error(
-            "No se encontraron órdenes seleccionadas para asignar.",
-          );
-        }
-
-        await bulkUpsertOrders(updates);
-
-        setOrders((prev) =>
-          prev.map((order) => {
-            if (!codesSet.has(Number(order.code))) return order;
-            const updated = updates.find(
-              (candidate) => Number(candidate.code) === Number(order.code),
-            );
-            return updated || order;
-          }),
-        );
+        const { successful, failed } = await planOrders([...codesSet], {
+          maintainer: targetMaint,
+          date: getChileCurrentDate(selectedDate),
+          by: user,
+        });
+        failed.forEach(({ code }) => codesSet.delete(code));
 
         setSelectedOrders((prev) =>
           prev.filter((code) => !codesSet.has(Number(code))),
@@ -938,10 +870,15 @@ export default function AssignOrden({
         setExpandedHistoryOrder(null);
 
         if (typeof onAssignSuccess === "function") {
-          onAssignSuccess(updates);
+          onAssignSuccess(successful);
         }
 
         await loadOrders();
+        if (failed.length) {
+          setAssignError(
+            `No se asignaron ${failed.length} de ${failed.length + successful.length}: ${failed[0].error.message}`,
+          );
+        }
       } catch (err) {
         setAssignError(
           err?.message || "No se pudo asignar las órdenes seleccionadas.",
@@ -950,7 +887,7 @@ export default function AssignOrden({
         setAssigning(false);
       }
     },
-    [orders, selectedMaintainer, user, loadOrders, onAssignSuccess, selectedDate],
+    [selectedMaintainer, user, loadOrders, onAssignSuccess, selectedDate],
   );
 
   const handleAssignSelected = () => {
@@ -1007,7 +944,7 @@ export default function AssignOrden({
 
       try {
         for (const numeric of numericCodes) {
-          await cancelOrder(numeric, reasonLabel, trimmedComment);
+          await cancelOrder(numeric, reasonLabel, trimmedComment, user?.code);
         }
 
         setOrders((prev) =>
@@ -1025,7 +962,7 @@ export default function AssignOrden({
         setCanceling(false);
       }
     },
-    [loadOrders],
+    [loadOrders, user],
   );
 
   // ==========================================
@@ -1239,36 +1176,19 @@ export default function AssignOrden({
                 </span>
                 {(!user?.speciality || user?.role === "admin") && (
                   <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded border border-slate-200">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedSpeciality(1)}
-                      className={`px-2 py-0.5 text-[11px] font-semibold rounded cursor-pointer transition-colors ${effectiveSpeciality === 1
-                        ? "bg-amber-500 text-white shadow-xs"
-                        : "text-slate-600 hover:bg-slate-200"
-                        }`}
-                    >
-                      Eléctrico
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedSpeciality(2)}
-                      className={`px-2 py-0.5 text-[11px] font-semibold rounded cursor-pointer transition-colors ${effectiveSpeciality === 2
-                        ? "bg-blue-600 text-white shadow-xs"
-                        : "text-slate-600 hover:bg-slate-200"
-                        }`}
-                    >
-                      Mecánico
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedSpeciality(3)}
-                      className={`px-2 py-0.5 text-[11px] font-semibold rounded cursor-pointer transition-colors ${effectiveSpeciality === 3
-                        ? "bg-emerald-600 text-white shadow-xs"
-                        : "text-slate-600 hover:bg-slate-200"
-                        }`}
-                    >
-                      Autónomo
-                    </button>
+                    {specialities.map(({ id, name, barColor }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setSelectedSpeciality(id)}
+                        className={`px-2 py-0.5 text-[11px] font-semibold rounded cursor-pointer transition-colors ${effectiveSpeciality === id
+                          ? `${barColor} text-white shadow-xs`
+                          : "text-slate-600 hover:bg-slate-200"
+                          }`}
+                      >
+                        {name}
+                      </button>
+                    ))}
                   </div>
                 )}
                 {selectedDate && (

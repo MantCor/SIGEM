@@ -3,8 +3,15 @@
  * @description Servidor-Bridge wrapper para Supabase con soporte híbrido Offline/Online,
  * gestión de colas de mutación, autenticación aislada y evaluador de expiración.
  */
+import { getPdfCode, getSpecialities, setCustomSpecialities } from "./specialities";
 import { supabase } from "@/utils/supabase";
 import { createClient } from "@supabase/supabase-js";
+import {
+  applyOrderPatch,
+  calculateOrderStatus,
+  createOrderPatch,
+  isEmptyPatch,
+} from "@/utils/orderPatch";
 import {
   CHILE_TIME_ZONE,
   addChileDays,
@@ -24,6 +31,8 @@ const OFFLINE_QUEUE_KEY = "sigem_offline_mutations";
 const CACHE_ORDERS_KEY = "sigem_cache_orders";
 const CACHE_USERS_KEY = "sigem_cache_users";
 const CACHE_DAILY_CHECKLISTS_KEY = "sigem_cache_daily_checklists";
+const CACHE_ROLES_KEY = "sigem_cache_roles";
+const REJECTED_KEY = "sigem_rejected_changes";
 
 // Instancia singleton de la base de datos IndexedDB
 let idbInstance = null;
@@ -180,7 +189,6 @@ async function migrateLocalStorageToIndexedDB() {
     CACHE_ORDERS_KEY,
     CACHE_USERS_KEY,
     CACHE_DAILY_CHECKLISTS_KEY,
-    "sigem_active_user",
   ];
   for (const key of keysToMigrate) {
     try {
@@ -221,14 +229,142 @@ function saveOfflineQueue(queue) {
   }
 }
 
+const readRejected = () => {
+  try {
+    return JSON.parse(localStorage.getItem(REJECTED_KEY)) || [];
+  } catch {
+    return [];
+  }
+};
+
+const notifySyncChanged = () => {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("sync:changed"));
+  }
+};
+
+/** Cambios que todavía no llegan al servidor y cambios que el servidor rechazó. */
+export function getSyncStatus() {
+  return { pending: getOfflineQueue().length, rejected: readRejected() };
+}
+
+export function discardRejectedChanges() {
+  localStorage.removeItem(REJECTED_KEY);
+  notifySyncChanged();
+}
+
+/** Devuelve los cambios rechazados a la cola y vuelve a intentar enviarlos. */
+export async function retryRejectedChanges() {
+  const rejected = readRejected();
+  localStorage.removeItem(REJECTED_KEY);
+  saveOfflineQueue([
+    ...getOfflineQueue(),
+    ...rejected.map(({ type, payload, timestamp }) => ({ type, payload, timestamp })),
+  ]);
+  await flushOfflineQueue();
+  notifySyncChanged();
+}
+
 // Guarda una acción fallida para reintentarla cuando vuelva el internet
 function enqueueMutation(type, payload) {
   const queue = getOfflineQueue();
   queue.push({ type, payload, timestamp: Date.now() });
   saveOfflineQueue(queue);
+  notifySyncChanged();
   console.warn(
     `[Offline Mode] Conexión perdida. Acción '${type}' encolada localmente.`,
   );
+}
+
+const throwIfError = (response) => {
+  if (!response?.error) return response?.data;
+  const error = new Error(response.error.message || "Error del servidor.");
+  error.status = response.status;
+  error.code = response.error.code;
+  throw error;
+};
+
+// Solo tiene sentido reintentar lo que falló por la conexión o por el servidor.
+// Un rechazo (permisos, datos inválidos) va a fallar siempre igual.
+const isTransientError = (error) => {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return true;
+  const status = Number(error?.status) || 0;
+  if (status) return status >= 500 || [401, 408, 429].includes(status);
+  return /fetch|network|load failed|timeout|abort/i.test(error?.message || "");
+};
+
+const describeRejection = (error) =>
+  error?.status === 403 || error?.code === "42501"
+    ? "El servidor no permite que tu usuario haga este cambio."
+    : `El servidor rechazó el cambio: ${error?.message || "motivo desconocido"}`;
+
+const toRejection = (error) =>
+  Object.assign(new Error(describeRejection(error)), {
+    status: error?.status,
+    code: error?.code,
+  });
+
+// Las versiones anteriores dejaban en la cola la orden completa. Se respeta lo
+// que hoy tenga el servidor sobre la asignación y las anulaciones.
+const LEGACY_SERVER_KEYS = [
+  "asignado_a_code",
+  "asignado_a_name",
+  "asignado_por_code",
+  "asignado_por_name",
+  "Fecha_Asignada",
+  "fecha_asignacion",
+  "historial_asignaciones",
+  "asignaciones",
+];
+
+async function applyLegacyOrderUpdate({ code, updates }) {
+  const server = await fetchOrderRow(code);
+  if (!server) return;
+  const next = { ...updates };
+  if (next.info) {
+    next.info = { ...next.info };
+    LEGACY_SERVER_KEYS.forEach((key) => {
+      if (server.info?.[key] === undefined) delete next.info[key];
+      else next.info[key] = server.info[key];
+    });
+    if (Number(server.info?.status) === 3) next.info.status = 3;
+  }
+  throwIfError(await supabase.from("orders").update(next).eq("code", code));
+}
+
+// Entre que se pidió borrar y ahora, alguien pudo planificar una de estas órdenes.
+async function deleteOrdersIfUnassigned(codes, chunkSize = 200) {
+  for (let i = 0; i < codes.length; i += chunkSize) {
+    throwIfError(
+      await supabase
+        .from("orders")
+        .delete()
+        .in("code", codes.slice(i, i + chunkSize))
+        .is("info->>asignado_a_code", null),
+    );
+  }
+}
+
+async function runMutation({ type, payload }) {
+  switch (type) {
+    case "patch-order":
+      return writeOrderPatch(payload.code, payload.patch);
+    case "update-order":
+      return applyLegacyOrderUpdate(payload);
+    case "bulk-upsert":
+      return bulkUpsertInChunks("orders", payload, { onConflict: "code" });
+    case "bulk-delete-orders":
+      return deleteOrdersIfUnassigned(payload);
+    case "update-user":
+      return throwIfError(
+        await supabase
+          .from("usuarios")
+          .update(payload.updates)
+          .eq("code", payload.code),
+      );
+    default:
+      return undefined;
+  }
 }
 
 // Procesa la cola acumulada cuando el navegador vuelve a estar online (Flush-Before-Fetch)
@@ -240,49 +376,36 @@ export async function flushOfflineQueue() {
   }
 
   activeFlushPromise = (async () => {
-    const queue = getOfflineQueue();
-    if (queue.length === 0) return;
+    if (getOfflineQueue().length === 0) return;
 
-    console.log(
-      `[Online] Procesando ${queue.length} operaciones pendientes en segundo plano...`,
-    );
-    const remainingQueue = [];
-
-    for (const mutation of queue) {
+    let sent = 0;
+    // Se saca de a uno para no perder lo que se encole mientras tanto.
+    for (;;) {
+      const [mutation] = getOfflineQueue();
+      if (!mutation) break;
       try {
-        let res;
-        if (mutation.type === "update-order") {
-          res = await supabase
-            .from("orders")
-            .update(mutation.payload.updates)
-            .eq("code", mutation.payload.code);
-        } else if (mutation.type === "bulk-upsert") {
-          await bulkUpsertInChunks("orders", mutation.payload, { onConflict: "code" });
-        } else if (mutation.type === "bulk-delete-orders") {
-          await bulkDeleteInChunks("orders", "code", mutation.payload);
-        } else if (mutation.type === "update-user") {
-          res = await supabase
-            .from("usuarios")
-            .update(mutation.payload.updates)
-            .eq("code", mutation.payload.code);
-        }
-
-        if (res?.error) throw res.error;
+        await runMutation(mutation);
+        sent += 1;
       } catch (err) {
-        console.warn(`[Offline Sync] Error al procesar mutación (${mutation.type}):`, err);
-        remainingQueue.push(mutation);
+        if (isTransientError(err)) {
+          console.warn("[Offline Sync] Sin conexión, se reintentará.", err);
+          break;
+        }
+        console.error(`[Offline Sync] Cambio rechazado (${mutation.type}):`, err);
+        localStorage.setItem(
+          REJECTED_KEY,
+          JSON.stringify([
+            ...readRejected(),
+            { ...mutation, reason: describeRejection(err) },
+          ]),
+        );
       }
+      saveOfflineQueue(getOfflineQueue().slice(1));
     }
 
-    saveOfflineQueue(remainingQueue);
-
-    if (remainingQueue.length === 0) {
-      console.log("[Online] Sincronización offline completada exitosamente.");
+    notifySyncChanged();
+    if (sent > 0 && getOfflineQueue().length === 0) {
       notifyOrdersChanged("offline-synced");
-    } else {
-      console.warn(
-        `[Offline] Sincronización incompleta. Quedan ${remainingQueue.length} tareas pendientes.`,
-      );
     }
   })();
 
@@ -291,6 +414,173 @@ export async function flushOfflineQueue() {
   } finally {
     activeFlushPromise = null;
   }
+}
+
+// --- ESCRITURA DE ÓRDENES ---
+
+async function fetchOrderRow(code) {
+  return throwIfError(
+    await supabase.from("orders").select("*").eq("code", code).maybeSingle(),
+  );
+}
+
+const WRITE_ATTEMPTS = 4;
+
+/**
+ * Aplica un cambio parcial sobre la versión actual del servidor. El filtro por
+ * updated_at evita pisar lo que otra persona haya guardado entre la lectura y
+ * la escritura: si no coincide, se vuelve a leer y se aplica otra vez.
+ */
+async function writeOrderPatch(code, patch, knownOrder = null) {
+  for (let attempt = 1; attempt <= WRITE_ATTEMPTS; attempt += 1) {
+    const current =
+      attempt === 1 && knownOrder?.updated_at
+        ? knownOrder
+        : await fetchOrderRow(code);
+    if (!current) {
+      throw Object.assign(new Error(`La orden ${code} ya no existe.`), {
+        status: 404,
+      });
+    }
+
+    const next = applyOrderPatch(current, patch);
+    const updates = { info: next.info, updated_at: nowISO() };
+    if (Object.keys(patch.tasks).length) updates.tasks = next.tasks;
+
+    let query = supabase.from("orders").update(updates).eq("code", code);
+    if (current.updated_at && attempt < WRITE_ATTEMPTS) {
+      query = query.eq("updated_at", current.updated_at);
+    }
+    const rows = throwIfError(await query.select());
+    if (rows?.length) return rows[0];
+  }
+  throw Object.assign(new Error("El servidor no guardó el cambio."), {
+    status: 403,
+  });
+}
+
+// Las lecturas y escrituras de la caché van de a una: varias a la vez se pisan.
+let cacheTurn = Promise.resolve();
+
+function updateOrdersCache(change) {
+  const run = cacheTurn.then(async () => {
+    const current = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
+    await setCacheItem(CACHE_ORDERS_KEY, change(current));
+  });
+  cacheTurn = run.catch((err) =>
+    console.warn("[APIdb] No se pudo actualizar la caché local:", err),
+  );
+  return cacheTurn;
+}
+
+// Muchas consultas traen solo algunas columnas: se completan con lo guardado.
+const mergeOrdersIntoCache = (rows) =>
+  updateOrdersCache((current) => {
+    const byCode = new Map(current.map((o) => [toInt(o.code), o]));
+    rows.forEach((row) => {
+      const code = toInt(row.code);
+      byCode.set(code, { ...byCode.get(code), ...row });
+    });
+    return Array.from(byCode.values());
+  });
+
+const getPendingPatches = (code) =>
+  getOfflineQueue()
+    .filter((m) => m.type === "patch-order" && m.payload.code === code)
+    .map((m) => m.payload.patch);
+
+// Muestra lo que esta persona ya hizo aunque todavía no se haya enviado.
+const withPendingChanges = (rows) => {
+  const patches = new Map();
+  getOfflineQueue().forEach(({ type, payload }) => {
+    if (type !== "patch-order") return;
+    patches.set(payload.code, [...(patches.get(payload.code) || []), payload.patch]);
+  });
+  if (!patches.size) return rows;
+  return rows.map((row) =>
+    (patches.get(toInt(row.code)) || []).reduce(applyOrderPatch, row),
+  );
+};
+
+/**
+ * Cambia una orden. `change` recibe la orden actual y devuelve los bloques
+ * info/tasks como deben quedar; solo se envía lo que cambió.
+ */
+export async function changeOrder(
+  orderCode,
+  change,
+  {
+    reason = "orders-updated",
+    existingOrder = null,
+    skipCache = false,
+    skipNotify = false,
+  } = {},
+) {
+  const code = toInt(orderCode);
+  if (navigator.onLine && getPendingPatches(code).length) {
+    await flushOfflineQueue();
+  }
+
+  const order =
+    existingOrder && toInt(existingOrder.code) === code
+      ? existingOrder
+      : await getOrderByCode(code);
+  if (!order) throw new Error("Orden no encontrada.");
+
+  const patch = createOrderPatch(order, change(order));
+  if (isEmptyPatch(patch)) return order;
+
+  const mustQueue = !navigator.onLine || getPendingPatches(code).length > 0;
+  let saved = null;
+  if (!mustQueue) {
+    try {
+      saved = await writeOrderPatch(code, patch, order);
+    } catch (err) {
+      if (!isTransientError(err)) throw toRejection(err);
+    }
+  }
+  if (!saved) {
+    enqueueMutation("patch-order", { code, patch });
+    saved = applyOrderPatch(order, patch);
+  }
+
+  if (!skipCache) await mergeOrdersIntoCache([saved]);
+  if (!skipNotify) notifyOrdersChanged(reason);
+  return saved;
+}
+
+/** Cambia varias órdenes y avisa una sola vez. No se detiene si una falla. */
+export async function changeOrders(items, change, { reason, concurrency = 6 } = {}) {
+  const successful = [];
+  const failed = [];
+  await runPool(items, concurrency, async (item) => {
+    try {
+      successful.push(
+        await changeOrder(item, change, { skipCache: true, skipNotify: true }),
+      );
+    } catch (error) {
+      failed.push({ code: toInt(item), error });
+    }
+  });
+  if (successful.length) {
+    await mergeOrdersIntoCache(successful);
+    notifyOrdersChanged(reason);
+  }
+  return { successful, failed };
+}
+
+async function runPool(items, concurrency, task) {
+  let index = 0;
+  const worker = async () => {
+    while (index < items.length) {
+      const item = items[index];
+      index += 1;
+      await task(item);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, items.length) }, worker),
+  );
 }
 
 // Escuchadores nativos del navegador para detectar cambios de conectividad
@@ -397,7 +687,7 @@ const formatChileDateTimeISO = (value = new Date()) => {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
-    hour12: false,
+    hourCycle: "h23",
   });
   const parts = formatter.formatToParts(date);
   const map = {};
@@ -447,17 +737,10 @@ const toISOOrNow = (value) => {
   return parsed ? formatChileDateTimeISO(parsed) : nowISO();
 };
 
-const calculateOrderStatus = (tasks) => {
-  if (!Array.isArray(tasks)) return 0;
-  const allCompleted = tasks.every((t) => Number(t.status) === 2);
-  if (allCompleted) return 2;
-  const hasInProgress = tasks.some(
-    (t) => Number(t.status) === 1 || Number(t.status) === 2,
-  );
-  return hasInProgress ? 1 : 0;
-};
+// --- VENCIMIENTO ---
 
-// --- UTILITARIOS Y EVALUADOR DE EXPIRACIÓN (+10 DÍAS DE GRACIA) ---
+// Días después del vencimiento en que la orden todavía se puede hacer.
+const GRACE_DAYS = 3;
 
 const computeExpirationInfo = (orderInfo) => {
   if (!orderInfo) return null;
@@ -473,8 +756,11 @@ const computeExpirationInfo = (orderInfo) => {
   const dueDate = addChileDays(startDate, frequencyDays);
   if (!dueDate) return null;
 
-  // Fecha de expiración límite = Fecha de vencimiento + 10 días de gracia
-  const expirationDate = addChileDays(dueDate, 3);
+  // Si se planificó a propósito para más adelante, el plazo corre desde ese día:
+  // de lo contrario vencería antes de la fecha elegida.
+  const plannedDate = parseChileDateString(orderInfo.fecha_planificada);
+  const baseDate = plannedDate > dueDate ? plannedDate : dueDate;
+  const expirationDate = addChileDays(baseDate, GRACE_DAYS);
 
   return expirationDate
     ? { startDate, frequencyDays, dueDate, expirationDate }
@@ -497,102 +783,59 @@ export function isOrderExpired(order, referenceDate = new Date()) {
   return reference ? reference > info.expirationDate : false;
 }
 
+const isAssigned = (order) => {
+  const code = order?.info?.asignado_a_code ?? order?.info?.["Asignado a Code"];
+  return Number(code) > 0;
+};
+
+const markExpired = (order) => ({ info: { ...(order.info || {}), status: 4 } });
+const expiringCodes = new Set();
+
 /**
- * Evalúa una lista de órdenes y cambia automáticamente a status: 4 (Vencida)
- * a todas aquellas que hayan superado el límite de +10 días de gracia.
+ * Marca como vencidas (4) las órdenes asignadas que pasaron su plazo. Las
+ * devuelve ya marcadas y lo guarda en segundo plano.
  */
-export function processAutoExpiration(ordersList) {
-  if (!Array.isArray(ordersList) || ordersList.length === 0) {
-    return { updatedOrders: [], expiredCodes: [], hasChanges: false };
-  }
-
+function expireOverdueOrders(orders) {
   const now = new Date();
-  const expiredCodes = [];
-  let hasChanges = false;
+  const overdue = orders.filter((order) => {
+    const status = toInt(order?.info?.status) ?? 0;
+    return (status === 0 || status === 1) && isAssigned(order) && isOrderExpired(order, now);
+  });
+  if (!overdue.length) return orders;
 
-  const updatedOrders = ordersList.map((order) => {
-    const currentStatus = toInt(order?.info?.status);
-
-    // Solo evaluar si la orden está activa (0: Sin asignar, 1: Pendiente)
-    if ((currentStatus === 0 || currentStatus === 1) && isOrderExpired(order, now)) {
-      expiredCodes.push(order.code);
-      hasChanges = true;
-
-      const updatedInfo = {
-        ...(order.info || {}),
-        status: 4, // Estado: Vencida
-      };
-
-      const updatedRecord = {
-        ...order,
-        info: updatedInfo,
-        updated_at: nowISO(),
-      };
-
-      if (!navigator.onLine) {
-        enqueueMutation("update-order", {
-          code: order.code,
-          updates: { info: updatedInfo, updated_at: nowISO() },
-        });
-      }
-
-      return updatedRecord;
+  const toSave = overdue.filter((order) => !expiringCodes.has(toInt(order.code)));
+  toSave.forEach((order) => expiringCodes.add(toInt(order.code)));
+  runPool(toSave, 6, async (order) => {
+    try {
+      await changeOrder(order.code, markExpired, {
+        existingOrder: order,
+        skipNotify: true,
+      });
+    } catch (err) {
+      console.warn(`[APIdb] No se pudo marcar vencida la orden ${order.code}:`, err);
+    } finally {
+      expiringCodes.delete(toInt(order.code));
     }
-    return order;
   });
 
-  return { updatedOrders, expiredCodes, hasChanges };
+  const codes = new Set(overdue.map((order) => order.code));
+  return orders.map((order) =>
+    codes.has(order.code) ? { ...order, ...markExpired(order) } : order,
+  );
 }
 
-/**
- * Fuerza o sincroniza el marcado de órdenes vencidas en la DB y IndexedDB
- */
+/** Marca como vencidas las órdenes indicadas que sigan pendientes o en progreso. */
 export async function markOrdersExpired(orderCodes) {
-  if (!Array.isArray(orderCodes) || orderCodes.length === 0) {
-    return { expiredMarked: 0, restored: 0 };
-  }
-
-  const codesToMark = orderCodes.map((c) => toInt(c)).filter(Boolean);
-  if (codesToMark.length === 0) return { expiredMarked: 0, restored: 0 };
-
-  const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-  let markedCount = 0;
-
-  const updatedLocal = localOrders.map((order) => {
-    const code = toInt(order.code);
-    const currentStatus = toInt(order?.info?.status);
-
-    if (codesToMark.includes(code) && (currentStatus === 0 || currentStatus === 1)) {
-      markedCount++;
-      const updatedInfo = { ...(order.info || {}), status: 4 };
-      return { ...order, info: updatedInfo, updated_at: nowISO() };
-    }
-    return order;
+  const wanted = new Set((Array.isArray(orderCodes) ? orderCodes : []).map(toInt));
+  const local = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
+  const codes = local
+    .filter((o) => wanted.has(toInt(o.code)) && [0, 1].includes(toInt(o.info?.status)))
+    .map((o) => toInt(o.code));
+  if (!codes.length) return { expiredMarked: 0, restored: 0 };
+  const { successful } = await changeOrders(codes, markExpired, {
+    reason: "orders-expired",
   });
-
-  await setCacheItem(CACHE_ORDERS_KEY, updatedLocal);
-
-  if (navigator.onLine && markedCount > 0) {
-    try {
-      for (const code of codesToMark) {
-        const target = updatedLocal.find((o) => toInt(o.code) === code);
-        if (target && toInt(target.info?.status) === 4) {
-          await supabase
-            .from("orders")
-            .update({ info: target.info, updated_at: nowISO() })
-            .eq("code", code);
-        }
-      }
-    } catch (err) {
-      console.warn("[APIdb] Falló actualización remota de expiradas, respaldado en cola.", err);
-    }
-  }
-
-  if (markedCount > 0) {
-    notifyOrdersChanged("orders-expired");
-  }
-
-  return { expiredMarked: markedCount, restored: 0 };
+  return { expiredMarked: successful.length, restored: 0 };
 }
 
 // --- EMISORES DE EVENTOS GLOBALES ---
@@ -632,8 +875,7 @@ export async function fetchAllInChunks(queryBuilderFn, chunkSize = SUPABASE_CHUN
 
   while (hasMore) {
     const to = from + chunkSize - 1;
-    const { data, error } = await queryBuilderFn(from, to);
-    if (error) throw error;
+    const data = throwIfError(await queryBuilderFn(from, to));
     if (!data || data.length === 0) {
       break;
     }
@@ -656,8 +898,7 @@ export async function bulkUpsertInChunks(tableName, records, options = {}, chunk
   if (!Array.isArray(records) || records.length === 0) return;
   for (let i = 0; i < records.length; i += chunkSize) {
     const chunk = records.slice(i, i + chunkSize);
-    const { error } = await supabase.from(tableName).upsert(chunk, options);
-    if (error) throw error;
+    throwIfError(await supabase.from(tableName).upsert(chunk, options));
   }
 }
 
@@ -668,8 +909,7 @@ export async function bulkDeleteInChunks(tableName, column, values, chunkSize = 
   if (!Array.isArray(values) || values.length === 0) return;
   for (let i = 0; i < values.length; i += chunkSize) {
     const chunk = values.slice(i, i + chunkSize);
-    const { error } = await supabase.from(tableName).delete().in(column, chunk);
-    if (error) throw error;
+    throwIfError(await supabase.from(tableName).delete().in(column, chunk));
   }
 }
 
@@ -776,108 +1016,264 @@ function getSupabaseSessionFallback() {
   return null;
 }
 
+const readStoredJson = (key) => {
+  try {
+    return JSON.parse(localStorage.getItem(key) || "null");
+  } catch {
+    return null;
+  }
+};
+
 /**
- * Busca un perfil de usuario por su UUID de autenticación con 4 capas de respaldo offline.
+ * Busca el perfil de la cuenta que inició sesión. Sin conexión usa lo último
+ * que se supo de esa misma cuenta, nunca el perfil de otra persona que haya
+ * usado antes el equipo.
  */
 export async function getUserById(uuid) {
   if (!uuid) return null;
+  const profileKey = `sigem_user_profile_${uuid}`;
 
-  // CAPA 1: DETECCIÓN OFFLINE RÁPIDA
-  if (typeof navigator !== "undefined" && !navigator.onLine) {
-    const activeUser =
-      (await getCacheItem("sigem_active_user")) ||
-      (typeof localStorage !== "undefined" &&
-        JSON.parse(localStorage.getItem("sigem_active_user") || "null"));
-    if (activeUser) {
-      console.log("[APIdb] Modo Offline detectado. Cargando active_user.");
-      return activeUser;
-    }
-  }
-
-  // CAPA 2: INTENTO DE CONSULTA ONLINE
   if (navigator.onLine) {
     try {
-      const { data, error } = await supabase
-        .from("usuarios")
-        .select("code, name, role, speciality, state")
-        .eq("id", uuid)
-        .maybeSingle();
-
-      if (error) throw error;
-
-      if (data) {
-        const userProfile = { ...data, active: data.state };
-
-        await setCacheItem("sigem_active_user", userProfile);
-        await setCacheItem(`sigem_user_profile_${uuid}`, userProfile);
-
-        if (typeof localStorage !== "undefined") {
-          try {
-            localStorage.setItem("sigem_active_user", JSON.stringify(userProfile));
-            localStorage.setItem(`sigem_user_profile_${uuid}`, JSON.stringify(userProfile));
-          } catch { }
-        }
-
-        return userProfile;
-      }
-    } catch (err) {
-      console.warn(
-        `[APIdb] Error de red para UUID ${uuid} (Tratado como Offline). Usando fallbacks.`,
-        err,
+      const data = throwIfError(
+        await supabase.from("usuarios").select("*").eq("id", uuid).maybeSingle(),
       );
+      if (!data) return null;
+
+      const { signature: _signature, ...rest } = data;
+      const role = rest.role_id
+        ? (await listRoles()).roles.find((r) => r.id === rest.role_id)
+        : null;
+      const profile = {
+        ...rest,
+        role_name: role?.name ?? null,
+        active: data.state,
+      };
+      await setCacheItem(profileKey, profile);
+      return profile;
+    } catch (err) {
+      if (!isTransientError(err)) throw toRejection(err);
+      console.warn("[APIdb] Sin conexión: se usa el último perfil conocido.", err);
     }
   }
 
-  // CAPA 3: FALLBACK DE CACHÉ DE RESPALDO
-  const activeUser =
-    (await getCacheItem("sigem_active_user")) ||
-    (typeof localStorage !== "undefined" &&
-      JSON.parse(localStorage.getItem("sigem_active_user") || "null"));
-  if (activeUser) {
-    console.log("[APIdb] Recuperado perfil desde 'sigem_active_user'.");
-    return activeUser;
-  }
+  const stored = (await getCacheItem(profileKey)) || readStoredJson(profileKey);
+  if (stored) return stored;
 
-  const individualCache =
-    (await getCacheItem(`sigem_user_profile_${uuid}`)) ||
-    (typeof localStorage !== "undefined" &&
-      JSON.parse(localStorage.getItem(`sigem_user_profile_${uuid}`) || "null"));
-  if (individualCache) {
-    console.log("[APIdb] Recuperado perfil desde 'sigem_user_profile_uuid'.");
-    return individualCache;
-  }
+  const cachedUsers = (await getCacheItem(CACHE_USERS_KEY)) || [];
+  const listed = cachedUsers.find((u) => u.id === uuid);
+  if (listed) return { ...listed, active: listed.state };
 
-  const cachedList = (await getCacheItem(CACHE_USERS_KEY)) || [];
-  const user = cachedList.find((u) => u.id === uuid);
-  if (user) {
-    console.log("[APIdb] Recuperado perfil desde la lista general cacheada.");
-    return { ...user, active: user.state };
-  }
-
-  // CAPA 4: ÚLTIMO RECURSO ABSOLUTO (JWT Local)
+  // Último recurso sin conexión: el código viene en el correo de la sesión. Se
+  // entra con la vista de menos permisos.
   const sessionUser = getSupabaseSessionFallback();
-  if (
-    sessionUser &&
-    sessionUser.email &&
-    sessionUser.email.includes("@sistema.local")
-  ) {
+  if (sessionUser?.id === uuid && sessionUser.email?.includes("@sistema.local")) {
     const code = parseInt(sessionUser.email.split("@")[0], 10);
     if (Number.isFinite(code)) {
-      const fallbackUser = {
+      return {
         code,
         name: "Operario Local",
         role: "mantenedor",
         speciality: null,
         active: true,
       };
-      console.warn(
-        "[APIdb] Perfil de emergencia auto-reconstruido desde el token JWT.",
-      );
-      return fallbackUser;
     }
   }
 
   return null;
+}
+
+// --- ROLES PROPIOS ---
+
+const MIGRATION_HINT =
+  "Falta aplicar en el servidor la actualización de base de datos (supabase/migraciones).";
+
+const isMissingInDatabase = (error) =>
+  ["42P01", "42883", "PGRST202", "PGRST205"].includes(error?.code);
+
+/**
+ * Roles creados por el administrador. Cada uno usa una de las vistas de la
+ * página; la vista se guarda también en usuarios.role, que es lo que revisan
+ * los permisos. `available` es falso si el servidor aún no tiene la tabla.
+ */
+export async function listRoles() {
+  if (navigator.onLine) {
+    try {
+      const roles = throwIfError(
+        await supabase.from("roles").select("*").order("name", { ascending: true }),
+      );
+      await setCacheItem(CACHE_ROLES_KEY, roles);
+      return { available: true, roles };
+    } catch (err) {
+      if (isMissingInDatabase(err)) return { available: false, roles: [] };
+      console.warn("[APIdb] No se pudieron leer los roles, se usa la caché.", err);
+    }
+  }
+  return { available: true, roles: (await getCacheItem(CACHE_ROLES_KEY)) || [] };
+}
+
+const requireConnection = (action) => {
+  if (!navigator.onLine) throw new Error(`Necesitas conexión para ${action}.`);
+};
+
+const explainRoleError = (error) => {
+  if (isMissingInDatabase(error)) return new Error(MIGRATION_HINT);
+  if (error?.code === "23505") return new Error("Ya existe un rol con ese nombre.");
+  if (["23503", "23001"].includes(error?.code)) {
+    return new Error("Hay usuarios con este rol. Cámbialos a otro antes de eliminarlo.");
+  }
+  return toRejection(error);
+};
+
+/** Crea un rol o, si trae id, lo modifica. */
+export async function saveRole({ id, name, view }) {
+  requireConnection("guardar un rol");
+  const values = { name: name.trim(), view };
+  const table = supabase.from("roles");
+  try {
+    const rows = throwIfError(
+      await (id
+        ? table.update(values).eq("id", id).select()
+        : table.insert(values).select()),
+    );
+    if (!rows?.length) {
+      throw Object.assign(new Error("sin permiso"), { status: 403 });
+    }
+    notifyUsersChanged("roles-updated");
+    return rows[0];
+  } catch (err) {
+    throw explainRoleError(err);
+  }
+}
+
+export async function deleteRole(id) {
+  requireConnection("eliminar un rol");
+  try {
+    const rows = throwIfError(
+      await supabase.from("roles").delete().eq("id", id).select(),
+    );
+    if (!rows?.length) {
+      throw Object.assign(new Error("sin permiso"), { status: 403 });
+    }
+    notifyUsersChanged("roles-updated");
+  } catch (err) {
+    throw explainRoleError(err);
+  }
+}
+
+// --- ESPECIALIDADES PROPIAS ---
+
+/** Lee las especialidades propias y actualiza la lista que usa toda la página. */
+export async function loadSpecialities() {
+  if (navigator.onLine) {
+    try {
+      setCustomSpecialities(
+        throwIfError(await supabase.from("especialidades").select("id, name, code")),
+      );
+    } catch (err) {
+      if (isMissingInDatabase(err)) {
+        setCustomSpecialities([]);
+        return { available: false };
+      }
+      console.warn("[APIdb] No se pudieron leer las especialidades, se usan las guardadas.", err);
+    }
+  }
+  return { available: true };
+}
+
+const fetchOrdersWithoutSpeciality = () =>
+  fetchAllInChunks((from, to) =>
+    supabase
+      .from("orders")
+      .select("code, info")
+      .is("info->>Especialidad_id", null)
+      .order("code", { ascending: true })
+      .range(from, to),
+  );
+
+/** Órdenes que nadie ve porque su especialidad no se reconoció, por código. */
+export async function listOrdersWithoutSpeciality() {
+  const groups = new Map();
+  for (const { info } of await fetchOrdersWithoutSpeciality()) {
+    const code = getPdfCode(info?.Especialidad);
+    if (!code) continue;
+    const group = groups.get(code) ?? { code, text: info.Especialidad, count: 0 };
+    group.count += 1;
+    groups.set(code, group);
+  }
+  return [...groups.values()].sort((x, y) => y.count - x.count);
+}
+
+const explainSpecialityError = (error) => {
+  if (isMissingInDatabase(error)) return new Error(MIGRATION_HINT);
+  if (error?.code === "23505") {
+    return new Error("Ya existe una especialidad con ese nombre o ese código.");
+  }
+  if (["23503", "23001"].includes(error?.code)) {
+    return new Error("Hay personas u órdenes con esta especialidad, así que no se puede eliminar.");
+  }
+  return toRejection(error);
+};
+
+/**
+ * Crea una especialidad o, si trae id, la modifica. Si tiene código, también le
+ * corresponden las órdenes ya cargadas con ese código que estaban sin especialidad.
+ */
+export async function saveSpeciality({ id, name, code }) {
+  requireConnection("guardar una especialidad");
+  const values = { name: name.trim(), code: code || null };
+  const table = supabase.from("especialidades");
+  let speciality;
+  try {
+    const rows = throwIfError(
+      await (id
+        ? table.update(values).eq("id", id).select()
+        : table.insert(values).select()),
+    );
+    if (!rows?.length) {
+      throw Object.assign(new Error("sin permiso"), { status: 403 });
+    }
+    speciality = rows[0];
+  } catch (err) {
+    throw explainSpecialityError(err);
+  }
+  await loadSpecialities();
+
+  let movedOrders = 0;
+  if (speciality.code) {
+    try {
+      const codes = (await fetchOrdersWithoutSpeciality())
+        .filter(({ info }) => getPdfCode(info?.Especialidad) === speciality.code)
+        .map((order) => order.code);
+      const { successful } = await changeOrders(
+        codes,
+        (order) => ({
+          info: { ...(order.info || {}), Especialidad_id: speciality.id },
+          tasks: order.tasks,
+        }),
+        { reason: "speciality-saved" },
+      );
+      movedOrders = successful.length;
+    } catch (err) {
+      console.warn("[APIdb] La especialidad se guardó, pero no se actualizaron sus órdenes.", err);
+    }
+  }
+  return { speciality, movedOrders };
+}
+
+export async function deleteSpeciality(id) {
+  requireConnection("eliminar una especialidad");
+  try {
+    const rows = throwIfError(
+      await supabase.from("especialidades").delete().eq("id", id).select(),
+    );
+    if (!rows?.length) {
+      throw Object.assign(new Error("sin permiso"), { status: 403 });
+    }
+  } catch (err) {
+    throw explainSpecialityError(err);
+  }
+  await loadSpecialities();
 }
 
 // CLIENTE AISLADO SINGLETON PARA CREACIÓN DE USUARIOS
@@ -904,6 +1300,7 @@ export async function addUser({
   code,
   name,
   role,
+  roleId,
   speciality = null,
   active = true,
   password,
@@ -918,6 +1315,11 @@ export async function addUser({
       "No hay conexión a internet para crear credenciales de autenticación.",
     );
 
+  // Crear encima de un código existente reemplazaría a esa persona.
+  if (await getUser(numericCode)) {
+    throw new Error(`Ya existe un usuario con el código ${numericCode}.`);
+  }
+
   const authClient = getIsolatedAuthClient();
   let authUserId = null;
 
@@ -927,29 +1329,22 @@ export async function addUser({
       password: password,
     });
 
-    if (authError) {
-      if (
-        authError.status === 422 ||
-        authError.message?.includes("already_exists")
-      ) {
-        console.warn(
-          `[APIdb] El usuario ${numericCode} ya se encuentra registrado en Auth. Intentando sincronizar perfil.`,
+    // La cuenta puede haber quedado creada sin perfil en un intento anterior.
+    if (authError?.status === 422 || authError?.message?.includes("already")) {
+      const { data: signedIn } = await authClient.auth.signInWithPassword({
+        email: fakeEmail,
+        password,
+      });
+      authUserId = signedIn?.user?.id;
+      if (!authUserId) {
+        throw new Error(
+          "ese código ya tiene una cuenta antigua con otra contraseña. Usa otro código o la contraseña anterior",
         );
-      } else {
-        throw authError;
       }
-    }
-
-    authUserId = authData?.user?.id;
-
-    if (!authUserId) {
-      const { data: existingUser } = await supabase
-        .from("usuarios")
-        .select("id")
-        .eq("code", numericCode)
-        .maybeSingle();
-
-      if (existingUser) authUserId = existingUser.id;
+    } else if (authError) {
+      throw authError;
+    } else {
+      authUserId = authData?.user?.id;
     }
   } catch (err) {
     throw new Error(`Error en el registro de credenciales: ${err.message}`);
@@ -966,33 +1361,43 @@ export async function addUser({
     code: numericCode,
     name: name.trim(),
     role: role.trim(),
-    speciality:
-      role === "supervisor" || role === "mantenedor" ? toInt(speciality) : null,
+    speciality: toInt(speciality) ?? null,
     state: !!active,
     signature: signature ?? null,
     created_at: timestamp,
     updated_at: timestamp,
   };
+  if (roleId !== undefined) profile.role_id = roleId;
 
   try {
-    const { error: profileError } = await supabase
-      .from("usuarios")
-      .upsert(profile, { onConflict: "code" });
-
-    if (profileError) throw profileError;
-
-    console.log(
-      `[APIdb] Perfil de usuario ${numericCode} creado/sincronizado exitosamente en la base de datos.`,
+    throwIfError(
+      await supabase.from("usuarios").upsert(profile, { onConflict: "code" }),
     );
   } catch (err) {
-    console.warn(
-      "[APIdb] Falló operación directa de perfil, encolando mutación offline...",
-      err,
+    throw new Error(
+      `La cuenta se creó, pero su perfil no: ${describeRejection(err)} Vuelve a guardar para reintentar.`,
     );
-    enqueueMutation("update-user", { code: numericCode, updates: profile });
   }
 
   notifyUsersChanged("add-user");
+}
+
+/** Cambia la contraseña de otra persona. Solo funciona para administradores. */
+async function changeUserPassword(code, password) {
+  requireConnection("cambiar una contraseña");
+  try {
+    throwIfError(
+      await supabase.rpc("cambiar_clave_usuario", {
+        p_codigo: code,
+        p_clave: password,
+      }),
+    );
+  } catch (err) {
+    if (isMissingInDatabase(err)) {
+      throw new Error(`No se cambió la contraseña. ${MIGRATION_HINT}`);
+    }
+    throw new Error(`No se cambió la contraseña. ${describeRejection(err)}`);
+  }
 }
 
 export async function updateUser(code, patch = {}) {
@@ -1000,205 +1405,147 @@ export async function updateUser(code, patch = {}) {
   const updates = {};
   if (patch.name !== undefined) updates.name = String(patch.name).trim();
   if (patch.role !== undefined) updates.role = String(patch.role).trim();
+  if (patch.roleId !== undefined) updates.role_id = patch.roleId;
   if (patch.active !== undefined) updates.state = !!patch.active;
   if (patch.signature !== undefined) updates.signature = patch.signature;
   if (patch.speciality !== undefined)
     updates.speciality = patch.speciality ? toInt(patch.speciality) : null;
   updates.updated_at = nowISO();
 
+  if (patch.password) await changeUserPassword(numericCode, patch.password);
+
+  let saved = false;
+  if (navigator.onLine) {
+    try {
+      const rows = throwIfError(
+        await supabase
+          .from("usuarios")
+          .update(updates)
+          .eq("code", numericCode)
+          .select("code"),
+      );
+      if (!rows?.length) {
+        throw Object.assign(new Error("sin permiso"), { status: 403 });
+      }
+      saved = true;
+    } catch (err) {
+      if (!isTransientError(err)) throw toRejection(err);
+    }
+  }
+  if (!saved) enqueueMutation("update-user", { code: numericCode, updates });
+
   const cachedUsers = (await getCacheItem(CACHE_USERS_KEY)) || [];
-  const updatedUsers = cachedUsers.map((u) =>
-    toInt(u.code) === numericCode ? { ...u, ...updates } : u,
+  await setCacheItem(
+    CACHE_USERS_KEY,
+    cachedUsers.map((u) =>
+      toInt(u.code) === numericCode ? { ...u, ...updates } : u,
+    ),
   );
-  await setCacheItem(CACHE_USERS_KEY, updatedUsers);
-
-  if (!navigator.onLine) {
-    enqueueMutation("update-user", { code: numericCode, updates });
-    notifyUsersChanged("update-user");
-    return;
-  }
-
-  try {
-    const { error } = await supabase
-      .from("usuarios")
-      .update(updates)
-      .eq("code", numericCode);
-    if (error) throw error;
-  } catch {
-    enqueueMutation("update-user", { code: numericCode, updates });
-  }
 
   notifyUsersChanged("update-user");
 }
 
 // --- SISTEMA DE ÓRDENES Y TAREAS (Híbrido) ---
 
+const readCachedOrders = async (matches = () => true) =>
+  ((await getCacheItem(CACHE_ORDERS_KEY)) || []).filter(matches);
+
+const hasSpeciality = (sid) => (order) =>
+  toInt(
+    order?.info?.Especialidad_id ?? order?.info?.especialidad_id ?? order?.speciality,
+  ) === sid;
+
+const hasStatus = (...statuses) => (order) =>
+  statuses.includes(toInt(order?.info?.status) ?? 0);
+
 /**
- * ADMIN: Consulta genérica con vaciado previo de cola offline
+ * Consulta órdenes enviando antes lo pendiente. Sin conexión responde con la
+ * caché, filtrada igual que la consulta (`matches`).
+ * `replaceCache` solo se usa cuando la consulta trae todas las órdenes completas.
  */
+async function queryOrders(buildQuery, { matches, replaceCache = false }) {
+  if (navigator.onLine) {
+    await flushOfflineQueue();
+    try {
+      const rows = withPendingChanges(
+        await fetchAllInChunks((from, to) =>
+          buildQuery(supabase.from("orders"))
+            .order("code", { ascending: true })
+            .range(from, to),
+        ),
+      );
+      if (replaceCache) await updateOrdersCache(() => rows);
+      else await mergeOrdersIntoCache(rows);
+      return rows;
+    } catch (err) {
+      if (!isTransientError(err)) throw toRejection(err);
+      console.warn("[APIdb] Sin conexión: se usan las órdenes guardadas.", err);
+    }
+  }
+  return readCachedOrders(matches);
+}
+
+/** ADMIN: todas las órdenes. */
 export async function listOrders() {
-  if (navigator.onLine) {
-    await flushOfflineQueue();
-    try {
-      const data = await fetchAllInChunks((from, to) =>
-        supabase
-          .from("orders")
-          .select("*")
-          .order("code", { ascending: true })
-          .range(from, to),
-      );
-      if (data) {
-        await setCacheItem(CACHE_ORDERS_KEY, data);
-        return data;
-      }
-    } catch (err) {
-      console.warn(
-        "[APIdb] Falló consulta de red para Admin, usando caché.",
-        err,
-      );
-    }
-  }
-
-  return (await getCacheItem(CACHE_ORDERS_KEY)) || [];
+  return expireOverdueOrders(
+    await queryOrders((table) => table.select("*"), { replaceCache: true }),
+  );
 }
-/**
- * supervisor: Consulta genérica con vaciado previo de cola offline
- */
+
+/** SUPERVISOR: todas las órdenes de su especialidad, sin el detalle de tareas. */
 export async function listOrdersSupervisor(specialityId) {
-  const sid = Number.isFinite(specialityId) ? toInt(specialityId) : null;
-
-  if (navigator.onLine) {
-    await flushOfflineQueue();
-    try {
-      const data = await fetchAllInChunks((from, to) =>
-        supabase
-          .from("orders")
-          .select("code,info")
-          .filter("info->>Especialidad_id", "eq", String(sid))
-          .order("code", { ascending: true })
-          .range(from, to),
-      );
-      if (data) {
-        await setCacheItem(CACHE_ORDERS_KEY, data);
-        return data;
-      }
-    } catch (err) {
-      console.warn(
-        "[APIdb] Falló consulta de red para Admin, usando caché.",
-        err,
-      );
-    }
-  }
-
-  return (await getCacheItem(CACHE_ORDERS_KEY)) || [];
+  const sid = toInt(specialityId);
+  if (!Number.isFinite(sid)) return [];
+  return expireOverdueOrders(
+    await queryOrders(
+      (table) =>
+        table
+          .select("code,info,updated_at")
+          .filter("info->>Especialidad_id", "eq", String(sid)),
+      { matches: hasSpeciality(sid) },
+    ),
+  );
 }
 
 /**
- * PLANIFICADO: Consulta exclusiva para el componente Planificado.jsx
- * Reemplaza el uso de listOrders y listOrdersSupervisor en dicho componente.
+ * PLANIFICADO: órdenes con responsable, de una especialidad o de todas.
  * @param {number|string|Object|null} [optionsOrSpecId] - specialityId o { specialityId }
- * @returns {Promise<Array>} Lista de órdenes cargadas desde Supabase o caché offline
  */
 export async function listOrdersPlanificado(optionsOrSpecId = null) {
-  let sid = null;
-  if (typeof optionsOrSpecId === "object" && optionsOrSpecId !== null) {
-    if (
-      optionsOrSpecId.specialityId !== undefined &&
-      optionsOrSpecId.specialityId !== null &&
-      optionsOrSpecId.specialityId !== ""
-    ) {
-      sid = toInt(optionsOrSpecId.specialityId);
-    }
-  } else if (
-    optionsOrSpecId !== undefined &&
-    optionsOrSpecId !== null &&
-    optionsOrSpecId !== ""
-  ) {
-    sid = toInt(optionsOrSpecId);
-  }
+  const raw =
+    typeof optionsOrSpecId === "object"
+      ? optionsOrSpecId?.specialityId
+      : optionsOrSpecId;
+  const sid = toInt(raw ?? "");
+  const bySpeciality = Number.isFinite(sid);
 
-  if (navigator.onLine) {
-    await flushOfflineQueue();
-    try {
-      const data = await fetchAllInChunks((from, to) => {
-        let query = supabase
-          .from("orders")
-          .select("code,info,tasks")
-          .not("info->>asignado_a_code", "is", null)
-          .order("code", { ascending: true })
-          .range(from, to);
-
-        if (Number.isFinite(sid)) {
-          query = query.filter("info->>Especialidad_id", "eq", String(sid));
-        }
-
-        return query;
-      });
-
-      if (data) {
-        try {
-          const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-          const localMap = new Map(localOrders.map((o) => [toInt(o.code), o]));
-          data.forEach((o) => localMap.set(toInt(o.code), o));
-          await setCacheItem(CACHE_ORDERS_KEY, Array.from(localMap.values()));
-        } catch (err) {
-          console.warn(
-            "[APIdb] Error actualizando caché local para Planificado:",
-            err,
-          );
-        }
-        return data;
-      }
-    } catch (err) {
-      console.warn(
-        "[APIdb] Falló consulta de red para Planificado, usando caché.",
-        err,
-      );
-    }
-  }
-
-  const cached = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-  if (Number.isFinite(sid)) {
-    return cached.filter((o) => {
-      const spec =
-        o?.info?.["Especialidad_id"] ??
-        o?.info?.especialidad_id ??
-        o?.speciality;
-      return Number(spec) === sid;
-    });
-  }
-  return cached;
+  return expireOverdueOrders(
+    await queryOrders(
+      (table) => {
+        const query = table
+          .select("code,info,tasks,updated_at")
+          .not("info->>asignado_a_code", "is", null);
+        return bySpeciality
+          ? query.filter("info->>Especialidad_id", "eq", String(sid))
+          : query;
+      },
+      {
+        matches: (order) =>
+          isAssigned(order) && (!bySpeciality || hasSpeciality(sid)(order)),
+      },
+    ),
+  );
 }
 
-/**
- * ADMIN: Consulta genérica con vaciado previo de cola offline
- */
+/** ADMIN: órdenes terminadas, anuladas o vencidas. */
 export async function listOrdersReview() {
-  if (navigator.onLine) {
-    await flushOfflineQueue();
-    try {
-      const data = await fetchAllInChunks((from, to) =>
-        supabase
-          .from("orders")
-          .select("code,info,tasks")
-          .in("info->>status", ["2", "3", "4"])
-          .order("code", { ascending: true })
-          .range(from, to)
-      );
-
-      if (data) {
-        await setCacheItem(CACHE_ORDERS_KEY, data);
-        return data;
-      }
-    } catch (err) {
-      console.warn(
-        "[APIdb] Falló consulta de red para Admin, usando caché.",
-        err,
-      );
-    }
-  }
-
-  return (await getCacheItem(CACHE_ORDERS_KEY)) || [];
+  return queryOrders(
+    (table) =>
+      table
+        .select("code,info,tasks,updated_at")
+        .in("info->>status", ["2", "3", "4"]),
+    { matches: hasStatus(2, 3, 4) },
+  );
 }
 
 export async function getOrderByCode(orderCode) {
@@ -1215,7 +1562,7 @@ export async function getOrderByCode(orderCode) {
       .eq("code", code)
       .maybeSingle();
     if (error) throw error;
-    return data;
+    return data ? withPendingChanges([data])[0] : null;
   } catch {
     const local = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
     return local.find((o) => toInt(o.code) === code) || null;
@@ -1305,6 +1652,10 @@ export async function getExistingOrderCodes(codes = []) {
   return Array.from(existing);
 }
 
+/**
+ * Carga órdenes completas (por ejemplo, desde un PDF). Para cambiar una orden
+ * que ya existe se usa changeOrder, que no pisa lo que hicieron otros.
+ */
 export async function bulkUpsertOrders(orders) {
   if (!Array.isArray(orders)) return 0;
 
@@ -1332,26 +1683,18 @@ export async function bulkUpsertOrders(orders) {
 
   if (!recordsToUpsert.length) return 0;
 
-  const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-  const localMap = new Map(localOrders.map((o) => [toInt(o.code), o]));
-  recordsToUpsert.forEach((r) => localMap.set(r.code, r));
-  await setCacheItem(
-    CACHE_ORDERS_KEY,
-    Array.from(localMap.values()),
-  );
-
-  if (!navigator.onLine) {
-    enqueueMutation("bulk-upsert", recordsToUpsert);
-    notifyOrdersChanged("bulk-upsert");
-    return recordsToUpsert.length;
+  let saved = false;
+  if (navigator.onLine) {
+    try {
+      await bulkUpsertInChunks("orders", recordsToUpsert, { onConflict: "code" });
+      saved = true;
+    } catch (err) {
+      if (!isTransientError(err)) throw toRejection(err);
+    }
   }
+  if (!saved) enqueueMutation("bulk-upsert", recordsToUpsert);
 
-  try {
-    await bulkUpsertInChunks("orders", recordsToUpsert, { onConflict: "code" });
-  } catch {
-    enqueueMutation("bulk-upsert", recordsToUpsert);
-  }
-
+  await mergeOrdersIntoCache(recordsToUpsert);
   notifyOrdersChanged("bulk-upsert");
   return recordsToUpsert.length;
 }
@@ -1377,649 +1720,232 @@ function sortByProximoVenc(list) {
   });
 }
 
-export async function fetchOrdersBySpeciality(specialityId) {
+// Órdenes de una especialidad, primero las que vencen antes.
+async function fetchBySpeciality(specialityId, { select = "*", narrow, matches }) {
   const sid = toInt(specialityId);
   if (!Number.isFinite(sid)) return [];
-
-  if (navigator.onLine) {
-    await flushOfflineQueue();
-    try {
-      const data = await fetchAllInChunks((from, to) =>
-        supabase
-          .from("orders")
-          .select("*")
-          .filter("info->>Especialidad_id", "eq", String(sid))
-          .filter("info->>status", "eq", 0)
-          .order("code", { ascending: true })
-          .range(from, to),
-      );
-
-
-      if (data) {
-        const sortedData = sortByProximoVenc(data);
-        const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-        const localMap = new Map(localOrders.map((o) => [toInt(o.code), o]));
-        sortedData.forEach((o) => localMap.set(toInt(o.code), o));
-        try {
-          await setCacheItem(CACHE_ORDERS_KEY, Array.from(localMap.values()));
-        } catch (err) {
-          console.warn(
-            "[APIdb] Falló persistencia de órdenes en caché local.",
-            err,
-          );
-        }
-
-        return sortedData;
-      }
-    } catch (err) {
-      console.warn(
-        "[APIdb] Falló red para Supervisor, usando caché filtrada.",
-        err,
-      );
-    }
-  }
-
-  const all = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-  return sortByProximoVenc(all);
+  return sortByProximoVenc(
+    await queryOrders(
+      (table) =>
+        narrow(
+          table
+            .select(select)
+            .filter("info->>Especialidad_id", "eq", String(sid)),
+        ),
+      { matches: (order) => hasSpeciality(sid)(order) && matches(order) },
+    ),
+  );
 }
 
-export async function fetchOrdersBySpecialityReview(specialityId) {
-  const sid = toInt(specialityId);
-  if (!Number.isFinite(sid)) return [];
+export const fetchOrdersBySpeciality = (specialityId) =>
+  fetchBySpeciality(specialityId, {
+    narrow: (query) => query.filter("info->>status", "eq", "0"),
+    matches: hasStatus(0),
+  });
 
-  if (navigator.onLine) {
-    await flushOfflineQueue();
-    try {
-      const data = await fetchAllInChunks((from, to) =>
-        supabase
-          .from("orders")
-          .select("code, info, tasks")
-          .filter("info->>Especialidad_id", "eq", String(sid))
-          .in("info->>status", ["2", "3", "4"])
-          .order("code", { ascending: true })
-          .range(from, to),
-      );
+export const fetchOrdersBySpecialityReview = (specialityId) =>
+  fetchBySpeciality(specialityId, {
+    select: "code,info,tasks,updated_at",
+    narrow: (query) => query.in("info->>status", ["2", "3", "4"]),
+    matches: hasStatus(2, 3, 4),
+  });
 
+export const fetchOrdersBySpecialityReAssign = (specialityId) =>
+  fetchBySpeciality(specialityId, {
+    narrow: (query) =>
+      query
+        .in("info->>status", ["0", "1"])
+        .not("info->>asignado_a_code", "is", null),
+    matches: (order) => hasStatus(0, 1)(order) && isAssigned(order),
+  });
 
-      if (data) {
-        const sortedData = sortByProximoVenc(data);
-        const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-        const localMap = new Map(localOrders.map((o) => [toInt(o.code), o]));
-        sortedData.forEach((o) => localMap.set(toInt(o.code), o));
-        try {
-          await setCacheItem(CACHE_ORDERS_KEY, Array.from(localMap.values()));
-        } catch (err) {
-          console.warn(
-            "[APIdb] Falló persistencia de órdenes en caché local.",
-            err,
-          );
-        }
+export const fetchMantOrdersBySpecialityAssign = fetchOrdersBySpecialityReAssign;
 
-        return sortedData;
-      }
-    } catch (err) {
-      console.warn(
-        "[APIdb] Falló red para Supervisor, usando caché filtrada.",
-        err,
-      );
-    }
-  }
+export const fetchOrdersBySpecialityAssign = (specialityId) =>
+  fetchBySpeciality(specialityId, {
+    narrow: (query) =>
+      query
+        .filter("info->>status", "eq", "0")
+        .is("info->>asignado_a_code", null),
+    matches: (order) => hasStatus(0)(order) && !isAssigned(order),
+  });
 
-  const all = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-  return sortByProximoVenc(all);
-}
-
-export async function fetchOrdersBySpecialityReAssign(specialityId) {
-  const sid = toInt(specialityId);
-  if (!Number.isFinite(sid)) return [];
-
-  if (navigator.onLine) {
-    await flushOfflineQueue();
-    try {
-      const data = await fetchAllInChunks((from, to) =>
-        supabase
-          .from("orders")
-          .select("*")
-          .filter("info->>Especialidad_id", "eq", String(sid))
-          .in("info->>status", ["0", "1"])
-          .not("info->>asignado_a_code", "is", null)
-          .order("code", { ascending: true })
-          .range(from, to)
-      );
-
-
-      if (data) {
-        const sortedData = sortByProximoVenc(data);
-        const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-        const localMap = new Map(localOrders.map((o) => [toInt(o.code), o]));
-        sortedData.forEach((o) => localMap.set(toInt(o.code), o));
-        try {
-          await setCacheItem(CACHE_ORDERS_KEY, Array.from(localMap.values()));
-        } catch (err) {
-          console.warn(
-            "[APIdb] Falló persistencia de órdenes en caché local.",
-            err,
-          );
-        }
-
-        return sortedData;
-      }
-    } catch (err) {
-      console.warn(
-        "[APIdb] Falló red para Supervisor, usando caché filtrada.",
-        err,
-      );
-    }
-  }
-
-  const all = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-  return sortByProximoVenc(all);
-}
-
-export async function fetchOrdersBySpecialityAssign(specialityId) {
-  const sid = toInt(specialityId);
-  if (!Number.isFinite(sid)) return [];
-
-  if (navigator.onLine) {
-    await flushOfflineQueue();
-    try {
-      const data = await fetchAllInChunks((from, to) =>
-        supabase
-          .from("orders")
-          .select("*")
-          .filter("info->>Especialidad_id", "eq", String(sid))
-          .filter("info->>status", "eq", "0")
-          .is("info->>asignado_a_code", null)
-          .order("code", { ascending: true })
-          .range(from, to)
-      );
-
-      if (data) {
-        const sortedData = sortByProximoVenc(data);
-        const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-        const localMap = new Map(localOrders.map((o) => [toInt(o.code), o]));
-        sortedData.forEach((o) => localMap.set(toInt(o.code), o));
-        try {
-          await setCacheItem(CACHE_ORDERS_KEY, Array.from(localMap.values()));
-        } catch (err) {
-          console.warn(
-            "[APIdb] Falló persistencia de órdenes en caché local.",
-            err,
-          );
-        }
-
-        return sortedData;
-      }
-    } catch (err) {
-      console.warn(
-        "[APIdb] Falló red para Supervisor, usando caché filtrada.",
-        err,
-      );
-    }
-  }
-
-  const all = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-  return sortByProximoVenc(all);
-}
-
-export async function fetchMantOrdersBySpecialityAssign(specialityId) {
-  const sid = toInt(specialityId);
-  if (!Number.isFinite(sid)) return [];
-
-  if (navigator.onLine) {
-    await flushOfflineQueue();
-    try {
-      const data = await fetchAllInChunks((from, to) =>
-        supabase
-          .from("orders")
-          .select("*")
-          .filter("info->>Especialidad_id", "eq", String(sid))
-          .in("info->>status", ["0", "1"])
-          .not("info->>asignado_a_code", "is", null)
-          .order("code", { ascending: true })
-          .range(from, to)
-      );
-
-      if (data) {
-        const sortedData = sortByProximoVenc(data);
-        const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-        const localMap = new Map(localOrders.map((o) => [toInt(o.code), o]));
-        sortedData.forEach((o) => localMap.set(toInt(o.code), o));
-        try {
-          await setCacheItem(CACHE_ORDERS_KEY, Array.from(localMap.values()));
-        } catch (err) {
-          console.warn(
-            "[APIdb] Falló persistencia de órdenes en caché local.",
-            err,
-          );
-        }
-
-        return sortedData;
-      }
-    } catch (err) {
-      console.warn(
-        "[APIdb] Falló red para Supervisor, usando caché filtrada.",
-        err,
-      );
-    }
-  }
-
-  const all = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-  return sortByProximoVenc(all);
-}
-
-/**
- * MANTENEDOR: Consulta con sincronización previa (Flush-Before-Fetch),
- * Merge Guard, Persistencia LocalStorage y Auto-Expiración (+10 días)
- */
+/** MANTENEDOR: sus órdenes pendientes y en progreso. */
 export async function fetchOrdersByAssignedUser(userCode) {
   const uid = toInt(userCode);
-  if (!uid || !Number.isFinite(uid)) {
-    console.warn(
-      "[APIdb] fetchOrdersByAssignedUser invocado con un código de usuario inválido:",
-      userCode,
-    );
-    const localAll = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-    return localAll.filter((o) => {
-      const assignedCode = toInt(
-        o?.info?.asignado_a_code ?? o?.info?.["Asignado a Code"],
-      );
-      return assignedCode === uid;
-    });
-  }
-
-  let orders = [];
-
-  if (navigator.onLine) {
-    // REGLA 1: Forzar sincronización de la cola ANTES de consultar a Supabase
-    await flushOfflineQueue();
-
-    try {
-      const data = await fetchAllInChunks((from, to) =>
-        supabase
-          .from("orders")
+  if (!uid) return [];
+  return expireOverdueOrders(
+    await queryOrders(
+      (table) =>
+        table
           .select("*")
-          .contains("info", { asignado_a_code: uid }) // Aplica @> de forma nativa y segura
-          .or('info->>status.eq.0,info->>status.eq.1') // O si status en JSON es string: .or('info->>status.eq."0",info->>status.eq."1"')
-          .order("code", { ascending: true })
-          .range(from, to)
-      );
-
-      if (data) {
-        // REGLA 2: Merge Guard (Protección contra sobrescritura por carrera)
-        const pendingQueue = getOfflineQueue();
-        const pendingCodes = new Set(
-          pendingQueue
-            .filter((m) => m.type === "update-order")
-            .map((m) => m.payload.code),
-        );
-
-        const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-        const localMap = new Map(localOrders.map((o) => [toInt(o.code), o]));
-
-        orders = data.map((serverOrder) => {
-          const code = toInt(serverOrder.code);
-          if (pendingCodes.has(code) && localMap.has(code)) {
-            console.log(
-              `[APIdb] Protegiendo cambios locales no sincronizados para orden ${code}`,
-            );
-            return localMap.get(code);
-          }
-          return serverOrder;
-        });
-
-        // FIX 1: Persistir las órdenes actualizadas en IndexedDB
-        orders.forEach((o) => localMap.set(toInt(o.code), o));
-        await setCacheItem(
-          CACHE_ORDERS_KEY,
-          Array.from(localMap.values()),
-        );
-      }
-    } catch (err) {
-      console.warn(
-        "[APIdb] Falló red para Mantenedor, operando con caché offline.",
-        err,
-      );
-      const localAll = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-      orders = localAll.filter((o) => {
-        const assignedCode = toInt(
-          o?.info?.asignado_a_code ?? o?.info?.["Asignado a Code"],
-        );
-        return assignedCode === uid;
-      });
-    }
-  } else {
-    // FIX 2: Leer la caché local y filtrar correctamente por el código del mantenedor
-    const localAll = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-    orders = localAll.filter((o) => {
-      const assignedCode = toInt(
-        o?.info?.asignado_a_code ?? o?.info?.["Asignado a Code"],
-      );
-      return assignedCode === uid;
-    });
-  }
-
-  // REGLA 3: Auto-Expiración (+10 Días)
-  const { updatedOrders, expiredCodes, hasChanges } = processAutoExpiration(orders);
-
-  if (hasChanges) {
-    const localAll = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-    const localMap = new Map(localAll.map((o) => [toInt(o.code), o]));
-    updatedOrders.forEach((o) => localMap.set(toInt(o.code), o));
-    await setCacheItem(CACHE_ORDERS_KEY, Array.from(localMap.values()));
-
-    if (navigator.onLine && expiredCodes.length > 0) {
-      markOrdersExpired(expiredCodes);
-    }
-  }
-  return updatedOrders;
+          .contains("info", { asignado_a_code: uid })
+          .in("info->>status", ["0", "1"]),
+      {
+        matches: (order) =>
+          hasStatus(0, 1)(order) &&
+          toInt(order?.info?.asignado_a_code ?? order?.info?.["Asignado a Code"]) === uid,
+      },
+    ),
+  );
 }
+
+const assertOpen = (order) => {
+  const status = toInt(order?.info?.status);
+  if (status === 2) throw new Error(`La orden ${order.code} ya está completada.`);
+  if (status === 3) throw new Error(`La orden ${order.code} está anulada.`);
+};
 
 export async function cancelOrder(orderCode, reason, detail, userCode) {
-  const code = toInt(orderCode);
-  const order = await getOrderByCode(code);
-  if (!order) throw new Error("Orden no encontrada.");
-
-  const updatedInfo = {
-    ...(order.info || {}),
-    status: 3,
-    obs_anulada: [String(reason).trim(), String(detail).trim()],
-    code_orden_anulada: String(userCode)
-  };
-
-  const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-  const updatedLocal = localOrders.map((o) =>
-    toInt(o.code) === code
-      ? { ...o, info: updatedInfo, updated_at: nowISO() }
-      : o,
+  return changeOrder(
+    orderCode,
+    (order) => {
+      assertOpen(order);
+      return {
+        info: {
+          ...(order.info || {}),
+          status: 3,
+          obs_anulada: [String(reason ?? "").trim(), String(detail ?? "").trim()],
+          code_orden_anulada: userCode == null ? null : String(userCode),
+        },
+      };
+    },
+    { reason: "order-cancelled" },
   );
-  await setCacheItem(CACHE_ORDERS_KEY, updatedLocal);
-
-  if (!navigator.onLine) {
-    enqueueMutation("update-order", {
-      code,
-      updates: { info: updatedInfo, updated_at: nowISO() },
-    });
-    notifyOrdersChanged("order-cancelled");
-    return { code, info: updatedInfo, tasks: order.tasks };
-  }
-
-  try {
-    const { data, error } = await supabase
-      .from("orders")
-      .update({ info: updatedInfo, updated_at: nowISO() })
-      .eq("code", code)
-      .select()
-      .single();
-    if (error) throw error;
-    notifyOrdersChanged("order-cancelled");
-    return data;
-  } catch {
-    enqueueMutation("update-order", {
-      code,
-      updates: { info: updatedInfo, updated_at: nowISO() },
-    });
-    notifyOrdersChanged("order-cancelled");
-    return { code, info: updatedInfo, tasks: order.tasks };
-  }
 }
+
+const getTaskAt = (order, index) => {
+  const task = Array.isArray(order?.tasks?.data) ? order.tasks.data[index] : null;
+  if (!task) throw new Error("Tarea no encontrada.");
+  return task;
+};
+
+const replaceTask = (order, index, task) => ({
+  ...(order.tasks || {}),
+  data: order.tasks.data.map((t, i) => (i === index ? task : t)),
+});
 
 export async function startOrderTask(orderCode, taskIndex) {
-  const code = toInt(orderCode);
-  const idx = parseInt(taskIndex, 10);
-  const order = await getOrderByCode(code);
-  if (!order) throw new Error("Orden no encontrada.");
-
-  const taskList = Array.isArray(order?.tasks?.data) ? order.tasks.data : [];
-  const prevTask = taskList[idx];
-  if (!prevTask) throw new Error("Tarea no encontrada.");
-
+  const index = parseInt(taskIndex, 10);
   const timestamp = nowISO();
-  const nextTask = {
-    ...prevTask,
-    init_task: timestamp,
-    accepted_at: prevTask?.accepted_at || timestamp,
-    status: 1,
-  };
+  const order = await changeOrder(
+    orderCode,
+    (current) => {
+      assertOpen(current);
+      if (toInt(current.info?.status) === 4) {
+        throw new Error(
+          "La orden está vencida. Pide que la vuelvan a planificar para poder hacerla.",
+        );
+      }
+      const task = getTaskAt(current, index);
+      // Una tarea ya empezada conserva su hora de inicio.
+      if (task.init_task || Number(task.status) === 2) return current;
 
-  const updatedTasks = taskList.map((t, i) => (i === idx ? nextTask : t));
-  const updatedInfo = {
-    ...(order.info || {}),
-    status: calculateOrderStatus(updatedTasks),
-    fecha_inicio: order.info?.fecha_inicio || timestamp,
-  };
-
-  const nextOrderRecord = {
-    ...order,
-    info: updatedInfo,
-    tasks: { data: updatedTasks },
-    updated_at: timestamp,
-  };
-  const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-  await setCacheItem(
-    CACHE_ORDERS_KEY,
-    localOrders.map((o) => (toInt(o.code) === code ? nextOrderRecord : o)),
+      const tasks = replaceTask(current, index, {
+        ...task,
+        init_task: timestamp,
+        accepted_at: task.accepted_at || timestamp,
+        status: 1,
+      });
+      return {
+        info: {
+          ...(current.info || {}),
+          fecha_inicio: current.info?.fecha_inicio || timestamp,
+        },
+        tasks,
+      };
+    },
+    { reason: "task-started" },
   );
-
-  if (!navigator.onLine) {
-    enqueueMutation("update-order", {
-      code,
-      updates: {
-        info: updatedInfo,
-        tasks: { data: updatedTasks },
-        updated_at: timestamp,
-      },
-    });
-    notifyOrdersChanged("task-started");
-    return { order: nextOrderRecord, task: nextTask, index: idx };
-  }
-
-  try {
-    const { data, error } = await supabase
-      .from("orders")
-      .update({
-        info: updatedInfo,
-        tasks: { data: updatedTasks },
-        updated_at: timestamp,
-      })
-      .eq("code", code)
-      .select()
-      .single();
-    if (error) throw error;
-    notifyOrdersChanged("task-started");
-    return { order: data, task: nextTask, index: idx };
-  } catch {
-    enqueueMutation("update-order", {
-      code,
-      updates: {
-        info: updatedInfo,
-        tasks: { data: updatedTasks },
-        updated_at: timestamp,
-      },
-    });
-    notifyOrdersChanged("task-started");
-    return { order: nextOrderRecord, task: nextTask, index: idx };
-  }
+  return { order, task: getTaskAt(order, index), index };
 }
 
+const hoursBetween = (start, end) => {
+  const hours = (new Date(end) - new Date(start || NaN)) / 3600000;
+  return Number.isFinite(hours) && hours > 0 ? hours : 0;
+};
+
 export async function completeOrderTask(orderCode, taskIndex, updates = {}) {
-  const code = toInt(orderCode);
-  const idx = parseInt(taskIndex, 10);
-  const order = await getOrderByCode(code);
-  if (!order) throw new Error("Orden no encontrada.");
-
-  const taskList = Array.isArray(order?.tasks?.data) ? order.tasks.data : [];
-  const prevTask = taskList[idx];
-  if (!prevTask) throw new Error("Tarea no encontrada.");
-
+  const index = parseInt(taskIndex, 10);
   const timestamp = nowISO();
-  const nextTask = {
-    ...prevTask,
-    status: 2,
-    end_task: timestamp,
-    completed_by: updates.completed_by || order?.info?.asignado_a_code || null,
-    completed_at: timestamp,
-    accepted_protocol: updates.accepted ?? true,
-    accepted_at: prevTask?.accepted_at || timestamp,
-  };
-
-  if (typeof updates.obs === "string") nextTask.obs_assigned_to = updates.obs;
-  if (updates.medicion !== undefined)
-    nextTask.medicion_result = updates.medicion;
-  if (updates.rangoDesde !== undefined)
-    nextTask.medicion_range_from = updates.rangoDesde;
-  if (updates.rangoHasta !== undefined)
-    nextTask.medicion_range_to = updates.rangoHasta;
-
-  const updatedTasks = taskList.map((t, i) => (i === idx ? nextTask : t));
-  const nextStatus = calculateOrderStatus(updatedTasks);
-  // almacenar la diferencia de end_task - init_task en hs_reales
-  const realHours = (new Date(timestamp) - new Date(prevTask.init_task)) / 1000 / 60 / 60;
-  const updatedInfo = {
-    ...(order.info || {}),
-    status: nextStatus,
-    fecha_fin: timestamp,
-    hs_reales: (order.info?.hs_reales || 0) + realHours,
-  };
-
-  // Inyectar checklist diario si la orden se realizó hoy y el mantenedor tiene checklist diario de hoy
-  const mantenedorCode = toInt(order?.info?.asignado_a_code || updates.completed_by);
-  const todayDate = formatChileISODate();
-  const dailyChecklist = mantenedorCode
-    ? await getDailyChecklistLocal(mantenedorCode, todayDate)
+  const today = formatChileISODate();
+  const current = await getOrderByCode(orderCode);
+  if (!current) throw new Error("Orden no encontrada.");
+  const maintainerCode = toInt(current.info?.asignado_a_code ?? updates.completed_by);
+  const dailyChecklist = maintainerCode
+    ? await getDailyChecklistLocal(maintainerCode, today)
     : null;
 
-  if (dailyChecklist && nextStatus === 2) {
-    updatedInfo.checkListDict = {
-      ...dailyChecklist,
-      meta: {
-        ...(dailyChecklist.meta || {}),
-        order_id: code,
-        fecha: dailyChecklist.meta?.fecha || todayDate,
-        detalle_mant:
-          order.info?.Descripcion ||
-          order.info?.detalle_mant ||
-          dailyChecklist.meta?.detalle_mant ||
-          "",
-      },
-    };
-  }
+  const order = await changeOrder(
+    orderCode,
+    (base) => {
+      if (toInt(base.info?.status) === 3) assertOpen(base);
+      const previous = getTaskAt(base, index);
+      // Corregir una tarea ya terminada no es más trabajo: conserva su hora de
+      // término y no vuelve a sumar horas.
+      const isCorrection = Number(previous.status) === 2;
 
-  const nextOrderRecord = {
-    ...order,
-    info: updatedInfo,
-    tasks: { data: updatedTasks },
-    updated_at: timestamp,
-  };
-  const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-  await setCacheItem(
-    CACHE_ORDERS_KEY,
-    localOrders.map((o) => (toInt(o.code) === code ? nextOrderRecord : o)),
+      const task = {
+        ...previous,
+        status: 2,
+        accepted_protocol: updates.accepted ?? true,
+        accepted_at: previous.accepted_at || timestamp,
+        ...(isCorrection
+          ? { corrected_at: timestamp }
+          : {
+              end_task: timestamp,
+              completed_at: timestamp,
+              completed_by: updates.completed_by || base.info?.asignado_a_code || null,
+            }),
+      };
+      if (typeof updates.obs === "string") task.obs_assigned_to = updates.obs;
+      if (updates.medicion !== undefined) task.medicion_result = updates.medicion;
+      if (updates.rangoDesde !== undefined) task.medicion_range_from = updates.rangoDesde;
+      if (updates.rangoHasta !== undefined) task.medicion_range_to = updates.rangoHasta;
+
+      const tasks = replaceTask(base, index, task);
+      const info = { ...(base.info || {}) };
+      if (!isCorrection) {
+        info.fecha_fin = timestamp;
+        info.hs_reales =
+          (Number(info.hs_reales) || 0) + hoursBetween(previous.init_task, timestamp);
+      }
+
+      // El checklist diario de hoy se adjunta al terminar la orden.
+      if (
+        dailyChecklist &&
+        !isCorrection &&
+        calculateOrderStatus(tasks.data) === 2
+      ) {
+        info.checkListDict = {
+          ...dailyChecklist,
+          meta: {
+            ...(dailyChecklist.meta || {}),
+            order_id: toInt(orderCode),
+            fecha: dailyChecklist.meta?.fecha || today,
+            detalle_mant:
+              info.Descripcion ||
+              info.detalle_mant ||
+              dailyChecklist.meta?.detalle_mant ||
+              "",
+          },
+        };
+      }
+      return { info, tasks };
+    },
+    { reason: "task-completed", existingOrder: current },
   );
-
-  if (!navigator.onLine) {
-    enqueueMutation("update-order", {
-      code,
-      updates: {
-        info: updatedInfo,
-        tasks: { data: updatedTasks },
-        updated_at: timestamp,
-      },
-    });
-    notifyOrdersChanged("task-completed");
-    return { order: nextOrderRecord, task: nextTask, index: idx };
-  }
-
-  try {
-    const { data, error } = await supabase
-      .from("orders")
-      .update({
-        info: updatedInfo,
-        tasks: { data: updatedTasks },
-        updated_at: timestamp,
-      })
-      .eq("code", code)
-      .select()
-      .single();
-    if (error) throw error;
-    notifyOrdersChanged("task-completed");
-    return { order: data, task: nextTask, index: idx };
-  } catch {
-    enqueueMutation("update-order", {
-      code,
-      updates: {
-        info: updatedInfo,
-        tasks: { data: updatedTasks },
-        updated_at: timestamp,
-      },
-    });
-    notifyOrdersChanged("task-completed");
-    return { order: nextOrderRecord, task: nextTask, index: idx };
-  }
+  return { order, task: getTaskAt(order, index), index };
 }
 
 export async function saveOrderChecklist(orderCode, checklistData, options = {}) {
-  const {
-    existingOrder = null,
-    skipCache = false,
-    skipNotify = false,
-  } = options;
-
-  const code = toInt(orderCode);
-  const order =
-    existingOrder && toInt(existingOrder.code) === code
-      ? existingOrder
-      : await getOrderByCode(code);
-
-  if (!order) throw new Error("Orden no encontrada.");
-
-  const updatedInfo = { ...(order.info || {}), checkListDict: checklistData };
-
-  if (!skipCache) {
-    const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-    await setCacheItem(
-      CACHE_ORDERS_KEY,
-      localOrders.map((o) =>
-        toInt(o.code) === code
-          ? { ...o, info: updatedInfo, updated_at: nowISO() }
-          : o,
-      ),
-    );
-  }
-
-  if (!navigator.onLine) {
-    enqueueMutation("update-order", {
-      code,
-      updates: { info: updatedInfo, updated_at: nowISO() },
-    });
-    if (!skipNotify) {
-      notifyOrdersChanged("order-checklist-updated");
-    }
-    return { code, info: updatedInfo, tasks: order.tasks };
-  }
-
-  try {
-    const { data, error } = await supabase
-      .from("orders")
-      .update({ info: updatedInfo, updated_at: nowISO() })
-      .eq("code", code)
-      .select()
-      .single();
-    if (error) throw error;
-    if (!skipNotify) {
-      notifyOrdersChanged("order-checklist-updated");
-    }
-    return data;
-  } catch {
-    enqueueMutation("update-order", {
-      code,
-      updates: { info: updatedInfo, updated_at: nowISO() },
-    });
-    if (!skipNotify) {
-      notifyOrdersChanged("order-checklist-updated");
-    }
-    return { code, info: updatedInfo, tasks: order.tasks };
-  }
+  return changeOrder(
+    orderCode,
+    (order) => ({
+      info: { ...(order.info || {}), checkListDict: checklistData },
+    }),
+    { reason: "order-checklist-updated", ...options },
+  );
 }
 
 /**
@@ -2128,91 +2054,31 @@ export async function saveBatchOrderChecklists(items, onProgress = null, concurr
  * @returns {Promise<object>}
  */
 export async function saveOrderReview(orderCode, reviewData, options = {}) {
-  const {
-    existingOrder = null,
-    skipCache = false,
-    skipNotify = false,
-  } = options;
-
-  const code = toInt(orderCode);
-  const order =
-    existingOrder && toInt(existingOrder.code) === code
-      ? existingOrder
-      : await getOrderByCode(code);
-
-  if (!order) throw new Error("Orden no encontrada.");
-
-  const currentInfo = order.info || {};
-  const fechaReview = reviewData?.fecha || formatChileISODate();
-  const revPayload = {
+  const base = {
     nombre: reviewData?.nombre || "",
     firma: reviewData?.firma || "",
-    fecha: fechaReview,
+    fecha: reviewData?.fecha || formatChileISODate(),
     observaciones: reviewData?.observaciones || "",
-    tipo:
-      reviewData?.tipo ||
-      (Number(currentInfo.status) === 3 ? "anulada" : "vencida"),
   };
-
-  const updatedInfo = {
-    ...currentInfo,
-    revision_admin: revPayload,
-    checkListDict: {
-      ...(currentInfo.checkListDict || {}),
-      admin: {
-        nombre: revPayload.nombre,
-        firma: revPayload.firma,
-        fecha: revPayload.fecha,
-        observaciones: revPayload.observaciones,
-      },
+  return changeOrder(
+    orderCode,
+    (order) => {
+      const info = order.info || {};
+      return {
+        info: {
+          ...info,
+          revision_admin: {
+            ...base,
+            tipo:
+              reviewData?.tipo ||
+              (Number(info.status) === 3 ? "anulada" : "vencida"),
+          },
+          checkListDict: { ...(info.checkListDict || {}), admin: base },
+        },
+      };
     },
-  };
-
-  if (!skipCache) {
-    const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-    await setCacheItem(
-      CACHE_ORDERS_KEY,
-      localOrders.map((o) =>
-        toInt(o.code) === code
-          ? { ...o, info: updatedInfo, updated_at: nowISO() }
-          : o,
-      ),
-    );
-  }
-
-  if (!navigator.onLine) {
-    enqueueMutation("update-order", {
-      code,
-      updates: { info: updatedInfo, updated_at: nowISO() },
-    });
-    if (!skipNotify) {
-      notifyOrdersChanged("order-review-updated");
-    }
-    return { code, info: updatedInfo, tasks: order.tasks };
-  }
-
-  try {
-    const { data, error } = await supabase
-      .from("orders")
-      .update({ info: updatedInfo, updated_at: nowISO() })
-      .eq("code", code)
-      .select()
-      .single();
-    if (error) throw error;
-    if (!skipNotify) {
-      notifyOrdersChanged("order-review-updated");
-    }
-    return data;
-  } catch {
-    enqueueMutation("update-order", {
-      code,
-      updates: { info: updatedInfo, updated_at: nowISO() },
-    });
-    if (!skipNotify) {
-      notifyOrdersChanged("order-review-updated");
-    }
-    return { code, info: updatedInfo, tasks: order.tasks };
-  }
+    { reason: "order-review-updated", ...options },
+  );
 }
 
 /**
@@ -2464,70 +2330,37 @@ export async function attachDailyChecklistToMaintainerOrders(
   if (!code || !checklistData) return;
 
   const targetDate = checklistData?.meta?.fecha || fecha || formatChileISODate();
-  const timestamp = nowISO();
-  const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-  const targetOrders = [];
+  // Solo las órdenes que esta persona hizo el mismo día del checklist.
+  const codes = (await readCachedOrders())
+    .filter(
+      (o) =>
+        toInt(o.info?.asignado_a_code) === code &&
+        getOrderRealizationISODate(o) === targetDate,
+    )
+    .map((o) => toInt(o.code));
 
-  const updatedOrders = localOrders.map((o) => {
-    const isAssigned = toInt(o.info?.asignado_a_code) === code;
-    if (!isAssigned) return o;
-
-    // Solo inyectar a órdenes cuya fecha de realización coincida con la fecha del checklist
-    const realizationDate = getOrderRealizationISODate(o);
-    const isRealizedOnSameDay = realizationDate === targetDate;
-
-    if (!isRealizedOnSameDay) return o;
-
-    const attachedChecklist = {
-      ...checklistData,
-      meta: {
-        ...(checklistData.meta || {}),
-        order_id: o.code,
-        fecha: targetDate,
-        detalle_mant:
-          o.info?.Descripcion ||
-          o.info?.detalle_mant ||
-          checklistData.meta?.detalle_mant ||
-          "",
+  await changeOrders(
+    codes,
+    (order) => ({
+      info: {
+        ...(order.info || {}),
+        checkListDict: {
+          ...checklistData,
+          meta: {
+            ...(checklistData.meta || {}),
+            order_id: order.code,
+            fecha: targetDate,
+            detalle_mant:
+              order.info?.Descripcion ||
+              order.info?.detalle_mant ||
+              checklistData.meta?.detalle_mant ||
+              "",
+          },
+        },
       },
-    };
-
-    const updatedInfo = {
-      ...(o.info || {}),
-      checkListDict: attachedChecklist,
-    };
-
-    const updatedOrder = { ...o, info: updatedInfo, updated_at: timestamp };
-    targetOrders.push(updatedOrder);
-    return updatedOrder;
-  });
-
-  await setCacheItem(CACHE_ORDERS_KEY, updatedOrders);
-
-  // Persistir en Supabase o encolar para cada orden asignada
-  for (const order of targetOrders) {
-    const orderCode = toInt(order.code);
-    if (!navigator.onLine) {
-      enqueueMutation("update-order", {
-        code: orderCode,
-        updates: { info: order.info, updated_at: timestamp },
-      });
-    } else {
-      try {
-        await supabase
-          .from("orders")
-          .update({ info: order.info, updated_at: timestamp })
-          .eq("code", orderCode);
-      } catch {
-        enqueueMutation("update-order", {
-          code: orderCode,
-          updates: { info: order.info, updated_at: timestamp },
-        });
-      }
-    }
-  }
-
-  notifyOrdersChanged("daily-checklist-attached");
+    }),
+    { reason: "daily-checklist-attached" },
+  );
 }
 
 /**
@@ -2581,6 +2414,11 @@ export async function deleteUser(code) {
 export async function exportDatabaseBackup(scope = "all") {
   let users = [];
   let orders = [];
+  const roles = scope === "all" || scope === "users" ? (await listRoles()).roles : [];
+  await loadSpecialities();
+  const specialities = getSpecialities()
+    .filter((s) => !s.builtIn)
+    .map(({ id, name, code }) => ({ id, name, code }));
 
   if (navigator.onLine) {
     try {
@@ -2627,6 +2465,8 @@ export async function exportDatabaseBackup(scope = "all") {
     data: {
       users: users.map((u) => ({ ...u, active: u.state ?? u.active })),
       orders,
+      roles,
+      specialities,
     },
   };
 }
@@ -2653,7 +2493,24 @@ export async function importDatabaseBackup(fileText) {
   const usersToRestore = backupObj?.data?.users || [];
   const ordersToRestore = backupObj?.data?.orders || [];
 
+  const rolesToRestore = backupObj?.data?.roles || [];
+  const { available: hasRoles } = await listRoles();
+
+  const specialitiesToRestore = backupObj?.data?.specialities || [];
+  const { available: hasSpecialities } = await loadSpecialities();
+
   if (navigator.onLine) {
+    if (hasSpecialities && specialitiesToRestore.length > 0) {
+      await bulkUpsertInChunks("especialidades", specialitiesToRestore, { onConflict: "id" });
+      await loadSpecialities();
+    }
+    if (hasRoles && rolesToRestore.length > 0) {
+      await bulkUpsertInChunks(
+        "roles",
+        rolesToRestore.map(({ id, name, view }) => ({ id, name, view })),
+        { onConflict: "id" },
+      );
+    }
     if (usersToRestore.length > 0) {
       await bulkUpsertInChunks(
         "usuarios",
@@ -2667,6 +2524,7 @@ export async function importDatabaseBackup(fileText) {
           signature: u.signature || null,
           created_at: u.created_at || nowISO(),
           updated_at: nowISO(),
+          ...(hasRoles ? { role_id: u.role_id ?? null } : {}),
         })),
         { onConflict: "code" },
       );
@@ -2795,122 +2653,172 @@ export async function listAssignedOrdersState01() {
   return (orders || []).filter(isOrderAssignedState01);
 }
 
-/**
- * ADMIN: Libera todas las órdenes asignadas que se encuentren en estado 0 o 1.
- * Desvincula al mantenedor asignado, limpia las fechas de asignación, agrega una entrada
- * de trazabilidad en el historial de asignaciones con acción 'liberada', y restablece el
- * estado a 0 (Pendiente / Sin asignar).
- *
- * @param {Object} [executorUser] - Usuario que ejecuta la acción (generalmente administrador)
- * @returns {Promise<{ count: number, orders: Array }>}
- */
-export async function releaseAllAssignedOrders(executorUser = null) {
-  const assignedOrders = await listAssignedOrdersState01();
+const toPlanDate = (value = new Date()) => {
+  const [year, month, day] = formatChileISODate(value).split("-");
+  return `${day}/${month}/${year}`;
+};
 
-  if (!assignedOrders.length) {
-    return { count: 0, orders: [] };
+const readHistory = (info) =>
+  [info?.historial_asignaciones, info?.asignaciones].find(
+    (list) => Array.isArray(list) && list.length,
+  ) || [];
+
+// Agrega un movimiento al historial. Si la orden estaba asignada pero no tenía
+// historial (órdenes antiguas), deja registrada primero esa asignación.
+const addToHistory = (info, entry) => {
+  let history = readHistory(info);
+  const plannedOn = info.Fecha_Asignada || info.fecha_asignacion;
+  if (!history.length && (info.asignado_a_code || plannedOn)) {
+    history = [
+      {
+        fecha_asignacion: plannedOn || entry.fecha_asignacion,
+        asignado_a_code: info.asignado_a_code ? Number(info.asignado_a_code) : null,
+        asignado_a_name: info.asignado_a_name ?? null,
+        asignado_por_code: info.asignado_por_code ?? null,
+        asignado_por_name: info.asignado_por_name ?? null,
+        timestamp: entry.timestamp,
+      },
+    ];
   }
+  return [...history, entry];
+};
 
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Santiago",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).formatToParts(new Date());
-  const day = parts.find((p) => p.type === "day")?.value;
-  const month = parts.find((p) => p.type === "month")?.value;
-  const year = parts.find((p) => p.type === "year")?.value;
-  const assignedDate = `${day}/${month}/${year}`;
-  const nowStamp = nowISO();
+/**
+ * Planifica órdenes o cambia una planificación existente. Lo que no se indica
+ * se conserva: sin `maintainer` sigue el mismo responsable y sin `date`, la
+ * misma fecha.
+ *
+ * @param {Array<number|string>} orderCodes
+ * @param {{ maintainer?: {code, name}, date?: Date|string, reason?: string, by?: object }} plan
+ * @returns {Promise<{ successful: Array<object>, failed: Array<{code, error}> }>}
+ */
+export async function planOrders(orderCodes, { maintainer, date, reason, by } = {}) {
+  const requestedDate = date
+    ? toPlanDate(typeof date === "string" ? parseChileDateString(date) : date)
+    : null;
+  const timestamp = new Date().toISOString();
 
-  const updates = assignedOrders.map((order) => {
-    let currentHistory = [];
-    if (
-      Array.isArray(order?.info?.historial_asignaciones) &&
-      order.info.historial_asignaciones.length > 0
-    ) {
-      currentHistory = order.info.historial_asignaciones;
-    } else if (
-      Array.isArray(order?.info?.asignaciones) &&
-      order.info.asignaciones.length > 0
-    ) {
-      currentHistory = order.info.asignaciones;
-    }
+  return changeOrders(
+    orderCodes,
+    (order) => {
+      assertOpen(order);
+      const info = order.info || {};
+      const currentDate = parseChileDateString(info.Fecha_Asignada || info.fecha_asignacion);
+      const plannedDate = requestedDate || toPlanDate(currentDate || new Date());
+      const code = maintainer ? Number(maintainer.code) : toInt(info.asignado_a_code);
+      if (!code) {
+        throw new Error(`La orden ${order.code} no tiene responsable. Elige uno.`);
+      }
+      const name = maintainer?.name ?? info.asignado_a_name ?? null;
 
-    if (
-      currentHistory.length === 0 &&
-      (order?.info?.asignado_a_code ||
-        order?.info?.Fecha_Asignada ||
-        order?.info?.fecha_asignacion)
-    ) {
-      currentHistory = [
-        {
-          fecha_asignacion:
-            order?.info?.Fecha_Asignada ||
-            order?.info?.fecha_asignacion ||
-            assignedDate,
-          asignado_a_code: order?.info?.asignado_a_code
-            ? Number(order.info.asignado_a_code)
-            : null,
-          asignado_a_name:
-            order?.info?.asignado_a_name ||
-            (order?.info?.asignado_a_code
-              ? `Mantenedor #${order.info.asignado_a_code}`
-              : null),
-          asignado_por_code: order?.info?.asignado_por_code ?? null,
-          asignado_por_name: order?.info?.asignado_por_name ?? null,
-          timestamp: nowStamp,
+      const wasPlanned = isAssigned(order);
+      if (
+        wasPlanned &&
+        toInt(info.asignado_a_code) === code &&
+        currentDate &&
+        toPlanDate(currentDate) === plannedDate &&
+        toInt(info.status) !== 4
+      ) {
+        return order;
+      }
+
+      const history = addToHistory(info, {
+        fecha_asignacion: plannedDate,
+        asignado_a_code: code,
+        asignado_a_name: name,
+        asignado_por_code: by?.code ?? null,
+        asignado_por_name: by?.name ?? null,
+        timestamp,
+        ...(wasPlanned ? { accion: "modificada" } : {}),
+        ...(reason ? { motivo: reason } : {}),
+      });
+
+      return {
+        info: {
+          ...info,
+          asignado_a_code: code,
+          asignado_a_name: name,
+          asignado_por_code: by?.code ?? null,
+          asignado_por_name: by?.name ?? null,
+          Fecha_Asignada: plannedDate,
+          fecha_asignacion: plannedDate,
+          fecha_planificada: plannedDate,
+          historial_asignaciones: history,
+          asignaciones: history,
+          status: calculateOrderStatus(order.tasks?.data),
         },
-      ];
-    }
+      };
+    },
+    { reason: "orders-planned" },
+  );
+}
 
-    const releaseEntry = {
-      fecha_asignacion: assignedDate,
-      asignado_a_code: null,
-      asignado_a_name: null,
-      asignado_por_code: executorUser?.code ?? null,
-      asignado_por_name: executorUser?.name ?? "Administrador",
-      timestamp: nowStamp,
-      accion: "liberada",
-    };
+/**
+ * Quita órdenes de la planificación: vuelven a la lista de pendientes por
+ * asignar. Lo que ya se terminó se conserva; una tarea a medio hacer vuelve a
+ * quedar pendiente para quien la tome después.
+ */
+export async function releaseOrders(orderCodes, { reason, by } = {}) {
+  const timestamp = new Date().toISOString();
+  const today = toPlanDate();
 
-    const updatedHistory = [...currentHistory, releaseEntry];
-
-    // Restablecer estado de tareas a 0 para que calculateOrderStatus no fuerce status 1
-    const resetTasks = Array.isArray(order?.tasks?.data)
-      ? {
-          ...(order.tasks || {}),
-          data: order.tasks.data.map((t) => ({ ...t, status: 0 })),
-        }
-      : order.tasks || { data: [] };
-
-    return {
-      ...order,
-      info: {
-        ...(order.info || {}),
+  return changeOrders(
+    orderCodes,
+    (order) => {
+      assertOpen(order);
+      const info = order.info || {};
+      const history = addToHistory(info, {
+        fecha_asignacion: today,
+        asignado_a_code: null,
+        asignado_a_name: null,
+        asignado_por_code: by?.code ?? null,
+        asignado_por_name: by?.name ?? null,
+        timestamp,
+        accion: "liberada",
+        ...(reason ? { motivo: reason } : {}),
+      });
+      const next = {
+        ...info,
         asignado_a_code: null,
         asignado_a_name: null,
         asignado_por_code: null,
         asignado_por_name: null,
         Fecha_Asignada: null,
         fecha_asignacion: null,
-        "Asignado a Code": null,
-        "Asignado a Nombre": null,
-        "Fecha Asignada": null,
-        historial_asignaciones: updatedHistory,
-        asignaciones: updatedHistory,
-        status: 0, // Pendiente / Sin asignar
-      },
-      tasks: resetTasks,
-    };
-  });
+        fecha_planificada: null,
+        historial_asignaciones: history,
+        asignaciones: history,
+        status: 0,
+      };
+      ["Asignado a Code", "Asignado a Nombre", "Fecha Asignada"].forEach((key) => {
+        if (key in next) next[key] = null;
+      });
 
-  await bulkUpsertOrders(updates);
+      const tasks = Array.isArray(order.tasks?.data)
+        ? {
+            ...order.tasks,
+            data: order.tasks.data.map((task) =>
+              Number(task.status) === 1
+                ? { ...task, status: 0, init_task: null, accepted_at: null }
+                : task,
+            ),
+          }
+        : undefined;
+      return { info: next, tasks };
+    },
+    { reason: "orders-released" },
+  );
+}
 
-  return {
-    count: updates.length,
-    orders: updates,
-  };
+/** ADMIN: quita de la planificación todas las órdenes pendientes o en progreso. */
+export async function releaseAllAssignedOrders(executorUser = null) {
+  const assigned = await listAssignedOrdersState01();
+  const { successful, failed } = await releaseOrders(
+    assigned.map((order) => order.code),
+    { by: { code: executorUser?.code, name: executorUser?.name ?? "Administrador" } },
+  );
+  if (failed.length && !successful.length) throw failed[0].error;
+  return { count: successful.length, orders: successful, failed: failed.length };
 }
 
 /**
@@ -2998,27 +2906,20 @@ export async function deleteUnassignedOrders(_executorUser = null) {
   }
 
   const codesSet = new Set(codesToDelete);
-
-  // 1. Actualizar caché local IndexedDB eliminando las órdenes
-  const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-  const remainingOrders = localOrders.filter(
-    (o) => !codesSet.has(toInt(o.code)),
-  );
-  await setCacheItem(CACHE_ORDERS_KEY, remainingOrders);
-
-  // 2. Si estamos online, eliminar en chunks desde Supabase; si no, encolar mutación offline
+  let deleted = false;
   if (navigator.onLine) {
     try {
-      await bulkDeleteInChunks("orders", "code", codesToDelete);
+      await deleteOrdersIfUnassigned(codesToDelete);
+      deleted = true;
     } catch (err) {
-      console.warn("[APIdb] Error eliminando órdenes en Supabase, encolando mutación offline:", err);
-      enqueueMutation("bulk-delete-orders", codesToDelete);
+      if (!isTransientError(err)) throw toRejection(err);
     }
-  } else {
-    enqueueMutation("bulk-delete-orders", codesToDelete);
   }
+  if (!deleted) enqueueMutation("bulk-delete-orders", codesToDelete);
+  await updateOrdersCache((current) =>
+    current.filter((o) => !codesSet.has(toInt(o.code))),
+  );
 
-  // 3. Notificar a toda la aplicación
   notifyOrdersChanged("orders-deleted");
 
   return {

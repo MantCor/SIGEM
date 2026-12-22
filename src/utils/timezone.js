@@ -8,7 +8,7 @@ const getDateTimeFormat = (timeZone) => {
       timeZone,
       new Intl.DateTimeFormat("en-US", {
         timeZone,
-        hour12: false,
+        hourCycle: "h23",
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
@@ -56,13 +56,21 @@ export const createZonedDate = (
   const utc = Date.UTC(year, month - 1, day, hour, minute, second, millisecond);
   const base = new Date(utc);
   if (Number.isNaN(base.getTime())) return null;
-  const offsetMinutes = getTimeZoneOffsetMinutes(timeZone, base);
-  return new Date(utc - offsetMinutes * 60000);
+  // El primer cálculo usa el desfase de unas horas antes. Cuando cambia la hora
+  // hay que repetirlo con el desfase del propio instante y quedarse con el
+  // posterior, que es el que cae en el día pedido.
+  const guess = utc - getTimeZoneOffsetMinutes(timeZone, base) * 60000;
+  const adjusted =
+    utc - getTimeZoneOffsetMinutes(timeZone, new Date(guess)) * 60000;
+  return new Date(Math.max(guess, adjusted));
 };
 
 export const startOfDayInTimeZone = (timeZone, value) => {
   if (!value) return null;
-  const date = value instanceof Date ? value : new Date(value);
+  const date =
+    value instanceof Date
+      ? value
+      : parseDateOnly(timeZone, value) || new Date(value);
   if (Number.isNaN(date?.getTime?.())) return null;
   const dtf = getDateTimeFormat(timeZone);
   const parts = dtf.formatToParts(date);
@@ -80,12 +88,31 @@ export const startOfDayInTimeZone = (timeZone, value) => {
 };
 
 export const addDaysInTimeZone = (timeZone, value, days) => {
-  if (!value) return null;
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date?.getTime?.())) return null;
-  const start = startOfDayInTimeZone(timeZone, date);
+  const start = startOfDayInTimeZone(timeZone, value);
   if (!start) return null;
-  return new Date(start.getTime() + Number(days || 0) * 86400000);
+  // Se suma sobre el calendario: con el cambio de hora no todos los días duran 24 h.
+  const parts = getDateTimeFormat(timeZone).formatToParts(start);
+  const read = (type) => Number(parts.find((p) => p.type === type)?.value);
+  const target = new Date(
+    Date.UTC(read("year"), read("month") - 1, read("day") + Number(days || 0))
+  );
+  return createZonedDate(timeZone, {
+    year: target.getUTCFullYear(),
+    month: target.getUTCMonth() + 1,
+    day: target.getUTCDate(),
+  });
+};
+
+// "2026-04-05" es un día, no un instante: new Date() lo leería como UTC y en
+// Chile se mostraría el día anterior.
+const parseDateOnly = (timeZone, value) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value).trim());
+  if (!match) return null;
+  return createZonedDate(timeZone, {
+    year: Number(match[1]),
+    month: Number(match[2]),
+    day: Number(match[3]),
+  });
 };
 
 export const parseDateStringInTimeZone = (timeZone, value) => {
@@ -98,6 +125,9 @@ export const parseDateStringInTimeZone = (timeZone, value) => {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   if (!trimmed) return null;
+
+  const dateOnly = parseDateOnly(timeZone, trimmed);
+  if (dateOnly) return dateOnly;
 
   const normalized = trimmed.replace(/-/g, "/");
   const parts = normalized.split("/");
@@ -146,7 +176,10 @@ export const formatDateInTimeZone = (
   }
 ) => {
   if (!value) return "";
-  const date = value instanceof Date ? value : new Date(value);
+  const date =
+    value instanceof Date
+      ? value
+      : parseDateOnly(timeZone, value) || new Date(value);
   if (Number.isNaN(date?.getTime?.())) return "";
   return new Intl.DateTimeFormat("es-CL", { timeZone, ...options }).format(
     date

@@ -126,7 +126,7 @@ export default function ListOrder({ orders: initialOrders }) {
       });
     } catch (error) {
       console.error("Failed to start task", error);
-      setTaskActionError("No se pudo iniciar la tarea. Inténtalo nuevamente.");
+      setTaskActionError(error?.message || "No se pudo iniciar la tarea. Inténtalo nuevamente.");
     } finally {
       setTaskPending({ orderCode: null, index: null });
     }

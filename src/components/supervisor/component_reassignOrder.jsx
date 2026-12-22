@@ -16,7 +16,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/Context/AuthContext";
 import {
-  bulkUpsertOrders,
+  planOrders,
+  releaseOrders,
   fetchOrdersBySpecialityReAssign,
   getOrderExpirationDetails,
   listUsers,
@@ -34,7 +35,12 @@ import {
   getOrderAssignments,
   getOrderAssignmentInfo,
 } from "@/utils/orderFilters";
-import { parseChileDateString, startOfChileDay } from "@/utils/timezone";
+import {
+  formatChileDate,
+  formatChileISODate,
+  parseChileDateString,
+  startOfChileDay,
+} from "@/utils/timezone";
 
 const ORDER_CANCELLED = {
   0: "NO MANTENCION",
@@ -43,24 +49,6 @@ const ORDER_CANCELLED = {
 };
 
 const N_VIEW_ORDERS = 15;
-
-/**
- * Obtiene la fecha actual en la zona horaria de Chile en formato "dd/mm/yyyy"
- */
-const getChileCurrentDate = () => {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Santiago",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).formatToParts(new Date());
-
-  const day = parts.find((p) => p.type === "day")?.value;
-  const month = parts.find((p) => p.type === "month")?.value;
-  const year = parts.find((p) => p.type === "year")?.value;
-
-  return `${day}/${month}/${year}`;
-};
 
 /**
  * Calcula las horas estimadas de una orden de forma robusta
@@ -197,6 +185,7 @@ export default function ReassignOrder() {
   // Estados de Reasignación A / B
   const [maintainerA, setMaintainerA] = useState(null); // Origen
   const [maintainerB, setMaintainerB] = useState(null); // Destino
+  const [newDate, setNewDate] = useState(""); // Vacío: conserva la fecha planificada
   const [destinationMode, setDestinationMode] = useState("reassign"); // "reassign" | "release"
   const [selectedOrders, setSelectedOrders] = useState([]);
   const [workloadSortDirection, setWorkloadSortDirection] = useState("desc"); // "desc" (mayor carga) | "asc" (menor carga)
@@ -961,150 +950,42 @@ export default function ReassignOrder() {
       return;
     }
 
-    const codesSet = new Set(selectedOrders.map(Number));
     setAssigning(true);
     setAssignError(null);
 
     try {
-      let updates = [];
-      const assignedDate = getChileCurrentDate();
-
-      if (destinationMode === "release") {
-        // Liberar órdenes
-        updates = orders
-          .filter((order) => codesSet.has(Number(order.code)))
-          .map((order) => {
-            let currentHistory = getOrderAssignments(order);
-            if (
-              currentHistory.length === 0 &&
-              (order?.info?.asignado_a_code || order?.info?.Fecha_Asignada)
-            ) {
-              currentHistory = [
-                {
-                  fecha_asignacion:
-                    order?.info?.Fecha_Asignada ||
-                    order?.info?.fecha_asignacion ||
-                    assignedDate,
-                  asignado_a_code: order?.info?.asignado_a_code
-                    ? Number(order.info.asignado_a_code)
-                    : null,
-                  asignado_a_name:
-                    order?.info?.asignado_a_name ||
-                    (order?.info?.asignado_a_code
-                      ? `Mantenedor #${order.info.asignado_a_code}`
-                      : null),
-                  asignado_por_code: order?.info?.asignado_por_code ?? null,
-                  asignado_por_name: order?.info?.asignado_por_name ?? null,
-                  timestamp: new Date().toISOString(),
-                },
-              ];
-            }
-
-            const releaseEntry = {
-              fecha_asignacion: assignedDate,
-              asignado_a_code: null,
-              asignado_a_name: null,
-              asignado_por_code: user?.code ?? null,
-              asignado_por_name: user?.name ?? null,
-              timestamp: new Date().toISOString(),
-              accion: "liberada",
-            };
-
-            const updatedHistory = [...currentHistory, releaseEntry];
-
-            return {
-              ...order,
-              info: {
-                ...(order.info || {}),
-                asignado_a_code: null,
-                asignado_a_name: null,
-                asignado_por_code: null,
-                asignado_por_name: null,
-                Fecha_Asignada: null,
-                historial_asignaciones: updatedHistory,
-                asignaciones: updatedHistory,
-                status: 0, // Pendiente / Sin asignar
-              },
-            };
+      const isRelease = destinationMode === "release";
+      const { successful, failed } = isRelease
+        ? await releaseOrders(selectedOrders, { by: user })
+        : await planOrders(selectedOrders, {
+            maintainer: maintainerB,
+            date: newDate || undefined,
+            by: user,
           });
-      } else {
-        // Reasignar a Mantenedor B
-        const maintCodeB = Number(maintainerB.code);
-        updates = orders
-          .filter((order) => codesSet.has(Number(order.code)))
-          .map((order) => {
-            let currentHistory = getOrderAssignments(order);
-            if (
-              currentHistory.length === 0 &&
-              (order?.info?.asignado_a_code || order?.info?.Fecha_Asignada)
-            ) {
-              currentHistory = [
-                {
-                  fecha_asignacion:
-                    order?.info?.Fecha_Asignada ||
-                    order?.info?.fecha_asignacion ||
-                    assignedDate,
-                  asignado_a_code: order?.info?.asignado_a_code
-                    ? Number(order.info.asignado_a_code)
-                    : null,
-                  asignado_a_name:
-                    order?.info?.asignado_a_name ||
-                    (order?.info?.asignado_a_code
-                      ? `Mantenedor #${order.info.asignado_a_code}`
-                      : null),
-                  asignado_por_code: order?.info?.asignado_por_code ?? null,
-                  asignado_por_name: order?.info?.asignado_por_name ?? null,
-                  timestamp: new Date().toISOString(),
-                },
-              ];
-            }
+      if (failed.length && !successful.length) throw failed[0].error;
 
-            const newEntry = {
-              fecha_asignacion: assignedDate,
-              asignado_a_code: maintCodeB,
-              asignado_a_name: maintainerB.name,
-              asignado_por_code: user?.code ?? null,
-              asignado_por_name: user?.name ?? null,
-              timestamp: new Date().toISOString(),
-            };
-
-            const updatedHistory = [...currentHistory, newEntry];
-
-            return {
-              ...order,
-              info: {
-                ...(order.info || {}),
-                asignado_a_code: maintCodeB,
-                asignado_a_name: maintainerB.name,
-                asignado_por_code: user?.code ?? null,
-                asignado_por_name: user?.name ?? null,
-                Fecha_Asignada: assignedDate,
-                historial_asignaciones: updatedHistory,
-                asignaciones: updatedHistory,
-                status: 1, // Asignada
-              },
-            };
-          });
-      }
-
-      if (!updates.length) {
-        throw new Error("No se encontraron órdenes para procesar.");
-      }
-
-      await bulkUpsertOrders(updates);
-
-      const msg =
-        destinationMode === "release"
-          ? `¡${updates.length} orden${updates.length > 1 ? "es" : ""} liberada${updates.length > 1 ? "s" : ""} exitosamente!`
-          : `¡${updates.length} orden${updates.length > 1 ? "es" : ""} reasignada${updates.length > 1 ? "s" : ""} a ${maintainerB.name}!`;
+      const count = successful.length;
+      const what = `${count} orden${count > 1 ? "es" : ""}`;
+      const plural = count > 1 ? "s" : "";
+      const msg = isRelease
+        ? `¡${what} liberada${plural} exitosamente!`
+        : `¡${what} reasignada${plural} a ${maintainerB.name}${
+            newDate ? ` para el ${formatChileDate(newDate)}` : ", con la misma fecha"
+          }!`;
 
       setSuccessMessage(msg);
       setSelectedOrders([]);
       setExpandedTasksOrder(null);
       setExpandedProtocolOrder(null);
       setExpandedHistoryOrder(null);
+      setNewDate("");
 
       await loadOrders();
+      if (failed.length) {
+        setAssignError(
+          `${failed.length} no se cambiaron: ${failed[0].error.message}`,
+        );
+      }
     } catch (err) {
       setAssignError(
         err?.message || "Ocurrió un error al procesar la reasignación.",
@@ -1166,7 +1047,7 @@ export default function ReassignOrder() {
 
       try {
         for (const numeric of numericCodes) {
-          await cancelOrder(numeric, reasonLabel, trimmedComment);
+          await cancelOrder(numeric, reasonLabel, trimmedComment, user?.code);
         }
 
         setSelectedOrders((prev) =>
@@ -1182,7 +1063,7 @@ export default function ReassignOrder() {
         setCanceling(false);
       }
     },
-    [loadOrders],
+    [loadOrders, user],
   );
 
   const isWeekFiltered = Boolean(selectWeek && selectWeek !== "all");
@@ -2438,6 +2319,23 @@ export default function ReassignOrder() {
                   )}
                 </div>
               </div>
+
+              {destinationMode === "reassign" && maintainerB && (
+                <label className="block pt-0.5 text-[11px] font-bold text-slate-700">
+                  Fecha
+                  <input
+                    type="date"
+                    className="input mt-1 h-8 w-full border-slate-300 bg-white py-0.5 text-xs font-medium"
+                    value={newDate}
+                    min={formatChileISODate()}
+                    onChange={(e) => setNewDate(e.target.value)}
+                    disabled={assigning}
+                  />
+                  <span className="mt-0.5 block font-normal text-slate-600">
+                    Si la dejas vacía, cada orden conserva la fecha que ya tenía.
+                  </span>
+                </label>
+              )}
 
               {/* Botones de acción compactos */}
               <div className="flex items-center gap-1.5 pt-1">

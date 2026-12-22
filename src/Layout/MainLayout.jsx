@@ -2,6 +2,7 @@ import { useRef, useEffect } from "react";
 import { Outlet, useLocation, useSearchParams } from "react-router";
 import Header from "@/Layout/Header";
 import Footer from "@/Layout/Footer";
+import SyncStatus from "@/Layout/SyncStatus";
 
 export default function MainLayout() {
   const mainRef = useRef(null);
@@ -19,12 +20,13 @@ export default function MainLayout() {
   return (
     <div className="h-dvh max-h-dvh w-full flex flex-col overflow-hidden bg-gray-50">
       <Header />
+      <SyncStatus />
       <main
         ref={mainRef}
         id="main-content"
         className="flex-1 min-h-0 w-full overflow-y-auto bg-gray-50 focus:outline-none"
       >
-        <div className="m-1 overflow-hidden">
+        <div className="m-1 overflow-clip">
           <Outlet />
         </div>
       </main>

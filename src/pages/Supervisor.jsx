@@ -3,14 +3,26 @@
  * funciona como modulo central para supervisores y acceso a otras vistas.
  */
 
-import React, { useMemo } from "react";
+import React, { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router";
 import AssignOrden from "@/components/supervisor/component_assignOrden";
 import ReviewOrder from "@/components/supervisor/component_reviewOrder";
 import ReassignOrder from "@/components/supervisor/component_reassignOrder";
-import OrdersStats from "@/components/supervisor/component_ordersStats";
+import OrdersMetrics from "@/components/metricas/OrdersMetrics";
 //import Dashboard from "@/pages/Dashboard";
 import Planificado from "@/components/Planificado";
+import { useAuth } from "@/Context/AuthContext";
+import { listOrdersSupervisor } from "@/utils/APIdb";
+
+function SupervisorMetrics() {
+  const { user } = useAuth();
+  const speciality = Number(user?.speciality);
+  const loadOrders = useCallback(
+    () => listOrdersSupervisor(speciality),
+    [speciality],
+  );
+  return <OrdersMetrics loadOrders={loadOrders} showSpeciality={false} />;
+}
 
 export default function Supervisor() {
   const [searchParams] = useSearchParams();
@@ -34,7 +46,7 @@ export default function Supervisor() {
       {
         id: "ordersStats",
         label: "Métricas",
-        content: <OrdersStats />,
+        content: <SupervisorMetrics />,
       },
       {
         id: "planificado",

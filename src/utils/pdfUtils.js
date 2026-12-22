@@ -1,4 +1,5 @@
 import * as pdfjsLib from "pdfjs-dist";
+import { findSpecialityId } from "@/utils/specialities";
 pdfjsLib.GlobalWorkerOptions.workerSrc = `${import.meta.env.BASE_URL || "/"
   }pdf.worker.min.mjs`;
 
@@ -153,29 +154,8 @@ function extractCamposVariables(texto) {
   orden["asignado_por_name"] = null;
   orden["asignado_por_code"] = null;
 
-  const espRaw = String(orden["Especialidad"] || "").trim().toUpperCase();
-  const espNorm = espRaw.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-
-  if (
-    "ELP ELECTRICO DE PLANTA" === orden["Especialidad"] ||
-    espNorm.startsWith("ELP") ||
-    espNorm.includes("ELECTRICO")
-  ) {
-    orden["Especialidad_id"] = 1;
-  } else if (
-    "MEP MECANICO DE PLANTA" === orden["Especialidad"] ||
-    espNorm.startsWith("MEP") ||
-    espNorm.includes("MECANICO")
-  ) {
-    orden["Especialidad_id"] = 2;
-  } else if (
-    "AUT AUTONOMO" === orden["Especialidad"] ||
-    espNorm.startsWith("AUT") ||
-    espNorm.includes("AUTONOMO")
-  ) {
-    orden["Especialidad_id"] = 3;
-  }
-  // TODO: agregar todas las especialidades
+  const specialityId = findSpecialityId(orden["Especialidad"]);
+  if (specialityId) orden["Especialidad_id"] = specialityId;
   orden["hs_reales"] = 0.0;
   orden["fecha_inicio"] = null;
   orden["fecha_fin"] = null;

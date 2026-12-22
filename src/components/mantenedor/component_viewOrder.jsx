@@ -250,7 +250,7 @@ export default function ViewOrder({ orden, onUpdateOrder, userCode }) {
       });
     } catch (error) {
       console.error("Failed to start task", error);
-      setTaskActionError("No se pudo iniciar la tarea. Inténtalo nuevamente.");
+      setTaskActionError(error?.message || "No se pudo iniciar la tarea. Inténtalo nuevamente.");
     } finally {
       setPendingTaskIndex(null);
     }
@@ -280,7 +280,7 @@ export default function ViewOrder({ orden, onUpdateOrder, userCode }) {
       setShowCancelModal(false);
     } catch (error) {
       console.error("Failed to cancel order", error);
-      setCancelError("No se pudo anular la orden. Inténtalo nuevamente.");
+      setCancelError(error?.message || "No se pudo anular la orden. Inténtalo nuevamente.");
     } finally {
       setIsCancelling(false);
     }

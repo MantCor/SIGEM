@@ -2,11 +2,14 @@ import { createHashRouter, RouterProvider, Navigate } from "react-router";
 import MainLayout from "@/Layout/MainLayout";
 import { AuthProvider, useAuth } from "@/Context/AuthContext";
 import Login from "@/pages/Login";
+import Inicio from "@/pages/Inicio";
 import Admin from "@/pages/Admin";
+import Metricas from "@/pages/Metricas";
 import Supervisor from "@/pages/Supervisor";
 import Mantenedor from "@/pages/Mantenedor";
 import OrderDetail from "@/pages/OrderDetail";
 import TaskDetail from "@/pages/TaskDetail";
+import { getHome } from "@/utils/views";
 
 
 function ProtectedRoute({ children, roles }) {
@@ -14,7 +17,7 @@ function ProtectedRoute({ children, roles }) {
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
   if (roles && !roles.includes(user.role))
-    return <Navigate to="/login" replace />;
+    return <Navigate to={getHome(user.role)} replace />;
   return children;
 }
 
@@ -22,10 +25,7 @@ function DefaultRedirect() {
   const { user, loading } = useAuth();
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role === "admin") return <Navigate to="/admin" replace />;
-  if (user.role === "supervisor") return <Navigate to="/supervisor" replace />;
-  if (user.role === "mantenedor") return <Navigate to="/mantenedor" replace />;
-  return <Navigate to="/login" replace />;
+  return <Navigate to={getHome(user.role)} replace />;
 }
 
 // 1. Declaración de rutas encapsuladas en MainLayout
@@ -36,6 +36,22 @@ const router = createHashRouter([
       {
         path: "/login",
         element: <Login />,
+      },
+      {
+        path: "/inicio",
+        element: (
+          <ProtectedRoute roles={["admin"]}>
+            <Inicio />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/metricas",
+        element: (
+          <ProtectedRoute roles={["admin", "metricas"]}>
+            <Metricas />
+          </ProtectedRoute>
+        ),
       },
       {
         path: "/admin",

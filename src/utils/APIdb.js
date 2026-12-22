@@ -277,7 +277,7 @@ function enqueueMutation(type, payload) {
   );
 }
 
-const throwIfError = (response) => {
+export const throwIfError = (response) => {
   if (!response?.error) return response?.data;
   const error = new Error(response.error.message || "Error del servidor.");
   error.status = response.status;
@@ -287,7 +287,7 @@ const throwIfError = (response) => {
 
 // Solo tiene sentido reintentar lo que falló por la conexión o por el servidor.
 // Un rechazo (permisos, datos inválidos) va a fallar siempre igual.
-const isTransientError = (error) => {
+export const isTransientError = (error) => {
   if (typeof navigator !== "undefined" && !navigator.onLine) return true;
   const status = Number(error?.status) || 0;
   if (status) return status >= 500 || [401, 408, 429].includes(status);
@@ -299,7 +299,7 @@ const describeRejection = (error) =>
     ? "El servidor no permite que tu usuario haga este cambio."
     : `El servidor rechazó el cambio: ${error?.message || "motivo desconocido"}`;
 
-const toRejection = (error) =>
+export const toRejection = (error) =>
   Object.assign(new Error(describeRejection(error)), {
     status: error?.status,
     code: error?.code,
@@ -1541,6 +1541,21 @@ export async function listOrdersReview() {
         .in("info->>status", ["2", "3", "4"]),
     { matches: hasStatus(2, 3, 4) },
   );
+}
+
+/** Órdenes completas a partir de sus códigos, por ejemplo para firmar un lote. */
+export async function getOrdersByCodes(codes, chunkSize = 200) {
+  const orders = [];
+  for (let i = 0; i < codes.length; i += chunkSize) {
+    const chunk = codes.slice(i, i + chunkSize);
+    const wanted = new Set(chunk.map(toInt));
+    orders.push(
+      ...(await queryOrders((table) => table.select("*").in("code", chunk), {
+        matches: (order) => wanted.has(toInt(order.code)),
+      })),
+    );
+  }
+  return orders;
 }
 
 export async function getOrderByCode(orderCode) {

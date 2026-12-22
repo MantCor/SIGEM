@@ -160,11 +160,16 @@ function crearApi({ db, como }) {
 
   async function funcion(nombre, args, params, uid) {
     const { rows } = await db.query(
-      `select proretset from pg_proc where proname = ${lit(nombre)} and pronamespace = 'public'::regnamespace`,
+      `select proretset, coalesce(proargnames, '{}') as nombres, string_to_array(oidvectortypes(proargtypes), ', ') as tipos from pg_proc where proname = ${lit(nombre)} and pronamespace = 'public'::regnamespace`,
     );
     if (!rows.length) return json(404, { code: "PGRST202", message: `Could not find the function public.${nombre}` });
-    const lista = Object.entries(args ?? {})
-      .map(([k, v]) => `${id(k)} => ${lit(v !== null && typeof v === "object" ? JSON.stringify(v) : v)}`)
+    // Como PostgREST: cada argumento se convierte al tipo que declara la función.
+    const { nombres, tipos } = rows[0];
+    const lista = Object.keys(args ?? {})
+      .map((k) => {
+        const campo = `${id(k)} ${tipos[nombres.indexOf(k)]}`;
+        return `${id(k)} => (select ${id(k)} from json_to_record(${lit(JSON.stringify(args))}) as a (${campo}))`;
+      })
       .join(",");
     const llamada = `public.${id(nombre)}(${lista})`;
     const { rows: [fila] } = await como(

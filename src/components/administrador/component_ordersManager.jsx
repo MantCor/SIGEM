@@ -6,18 +6,11 @@
  * especialidad, fecha de ejecución y búsqueda de texto.
  */
 
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useAuth } from "@/Context/AuthContext";
-import { useOrdersChanged } from "@/hooks/useOrdersChanged";
+import { useOrdersReview } from "@/hooks/useOrdersReview";
 import {
-  hasStatus,
-  listOrdersReview,
-  markOrdersExpired,
+  getOrdersByCodes,
   saveOrderChecklist,
   saveBatchOrderChecklists,
   saveOrderReview,
@@ -30,16 +23,14 @@ import {
   SERVICES,
   matchesMachine,
   matchesService,
-  matchesUnit,
-  matchesSearchTerm,
-  getAvailableUnits,
-  extractOrderWeekInfo,
   extractOrderWeek,
-  extractOrderFechaFin,
   formatExecutionDate,
-  isOrderChecklistEmpty,
-  isOrderExecutionDateToday,
 } from "@/utils/orderFilters";
+import {
+  extractOrderComments,
+  getReviewSections,
+  hasAdminReview,
+} from "@/utils/orderReview";
 import OrderCompletionChecklist from "@/components/OrderCompletionChecklist";
 
 const TASK_STATUS_LABEL = {
@@ -52,52 +43,6 @@ const TASK_STATUS_LABEL = {
 const getTaskStatusLabel = (status) => {
   const numeric = Number(status);
   return TASK_STATUS_LABEL[numeric] ?? "Sin estado";
-};
-
-const areAllTasksCompleted = (order) => {
-  const tasks = Array.isArray(order?.tasks?.data) ? order.tasks.data : [];
-  return tasks.length > 0 && tasks.every((task) => Number(task?.status) === 2);
-};
-
-const hasCompletedChecklist = (checklist) => {
-  if (!checklist) return false;
-  const answers = Array.isArray(checklist.answers) ? checklist.answers : [];
-  if (answers.length === 0) return false;
-  return answers.every((answer) => {
-    const value = typeof answer?.estado === "string" ? answer.estado : "";
-    return value.trim().length > 0;
-  });
-};
-
-/**
- * Verifica si el checklist cuenta con la 1ra aprobación del supervisor
- */
-const hasSupervisorSignature = (checklist) => {
-  if (!checklist?.supervisor) return false;
-  const firma = checklist.supervisor?.firma;
-  return typeof firma === "string" && firma.trim().length > 0;
-};
-
-/**
- * Verifica si el checklist cuenta con la 2da aprobación del administrador (entrada auxiliar)
- */
-const hasAdminApproval = (checklist) => {
-  const adminObj = checklist?.admin || checklist?.administrador;
-  if (!adminObj) return false;
-  const firma = adminObj?.firma;
-  return typeof firma === "string" && firma.trim().length > 0;
-};
-
-/**
- * Verifica si la orden cuenta con revisión administrativa (para anuladas y vencidas,
- * o a través de la 2da aprobación de checklist).
- */
-const hasAdminReview = (order) => {
-  const rev = order?.info?.revision_admin;
-  if (rev && typeof rev.firma === "string" && rev.firma.trim().length > 0) {
-    return true;
-  }
-  return hasAdminApproval(order?.info?.checkListDict);
 };
 
 const getSpecialityLabel = (id) => getSpecialityName(id) || "Sin especialidad";
@@ -123,111 +68,6 @@ const getFrequencyLabel = (order) => {
     return "1 día";
   }
   return `${str} días`;
-};
-
-/**
- * Extrae comentarios y observaciones de una orden
- */
-const extractOrderComments = (order) => {
-  const comments = [];
-
-  // 1. Tareas del mantenedor
-  const tasks = Array.isArray(order?.tasks?.data) ? order.tasks.data : [];
-  tasks.forEach((task, idx) => {
-    const obs =
-      typeof task?.obs_assigned_to === "string"
-        ? task.obs_assigned_to.trim()
-        : "";
-    if (obs) {
-      comments.push({
-        id: `task-${idx}`,
-        source: `Tarea ${idx + 1}: ${task?.Descripcion || "Sin título"}`,
-        text: obs,
-        type: "task",
-        badge: "Obs. Tarea",
-      });
-    }
-  });
-
-  // 2. Checklist y respuestas NO
-  const checklist = order?.info?.checkListDict;
-  if (checklist) {
-    if (Array.isArray(checklist.answers)) {
-      checklist.answers.forEach((ans) => {
-        const obs = typeof ans?.obs === "string" ? ans.obs.trim() : "";
-        const isNo = String(ans?.estado || "").toUpperCase() === "NO";
-        if (obs || isNo) {
-          comments.push({
-            id: `chk-${ans.item}`,
-            source: `Checklist Ítem #${ans.item}${isNo ? " (Marcado NO)" : ""}`,
-            text: obs || "Ítem respondido 'NO' sin observación adicional",
-            type: "checklist_item",
-            isWarning: isNo,
-            badge: isNo ? "Ítem NO" : "Obs. Checklist",
-          });
-        }
-      });
-    }
-
-    const generalObs =
-      typeof checklist.otrasObservaciones === "string"
-        ? checklist.otrasObservaciones.trim()
-        : "";
-    if (generalObs) {
-      comments.push({
-        id: "chk-general",
-        source: "Checklist: Observaciones Generales",
-        text: generalObs,
-        type: "checklist_general",
-        badge: "Obs. General",
-      });
-    }
-
-    if (checklist.admin?.observaciones) {
-      comments.push({
-        id: "chk-admin",
-        source: "Observaciones del Administrador (2da Aprobación)",
-        text: checklist.admin.observaciones,
-        type: "admin_obs",
-        badge: "Obs. Admin",
-      });
-    }
-  }
-
-  // 3. Observación general de la orden
-  const orderObs =
-    typeof order?.info?.observaciones === "string"
-      ? order.info.observaciones.trim()
-      : "";
-  if (orderObs) {
-    comments.push({
-      id: "order-obs",
-      source: "Observaciones de la Orden",
-      text: orderObs,
-      type: "order_general",
-      badge: "Obs. Orden",
-    });
-  }
-
-  // 4. Motivo de anulación
-  const obsAnulada = order?.info?.obs_anulada;
-  if (obsAnulada) {
-    const text = Array.isArray(obsAnulada)
-      ? obsAnulada.join(" - ")
-      : String(obsAnulada).trim();
-    if (text) {
-      comments.push({
-        id: "order-anulada",
-        source: "Motivo de Anulación",
-        text,
-        type: "cancellation",
-        isWarning: true,
-        badge: "Anulación",
-      });
-    }
-  }
-
-  return comments;
 };
 
 /**
@@ -308,25 +148,44 @@ const buildBatchAdminSignedChecklist = (order, currentUser, customBatchNote = ""
 };
 
 
-/**
- * Comparador para ordenar órdenes por código ascendente (o.code)
- */
-const compareOrderCodes = (a, b) => {
-  const codeA = Number(a?.code);
-  const codeB = Number(b?.code);
-  if (Number.isFinite(codeA) && Number.isFinite(codeB)) {
-    return codeA - codeB;
-  }
-  return String(a?.code ?? "").localeCompare(String(b?.code ?? ""), undefined, {
-    numeric: true,
-  });
+// Secciones de cada pestaña. La primera es la que se puede firmar por lote.
+const TAB_SECTIONS = {
+  pending: { no_comments: "pending:no_comments", has_comments: "pending:has_comments" },
+  approved: { all: "approved" },
+  awaiting_supervisor: { all: "awaiting_supervisor" },
+  no_checklist: { pending: "no_checklist:pending", reviewed: "no_checklist:reviewed" },
+  annulled: { pending: "annulled:pending", reviewed: "annulled:reviewed" },
+  expired: { pending: "expired:pending", reviewed: "expired:reviewed" },
 };
+
+const getBatchSections = (tab) =>
+  tab === "pending" ? Object.values(TAB_SECTIONS.pending) : [`${tab}:pending`];
+
+/** Las tareas llegan al abrir la orden: el resumen de la lista no las trae. */
+const getEmptyTasksText = (order) =>
+  order.resumen && !order.tasks ? "Cargando tareas..." : "No hay tareas listadas en esta orden.";
+
+function LoadMore({ list, total, onLoad }) {
+  if (!list?.hasMore) return null;
+  return (
+    <div className="flex items-center justify-center gap-3 py-2 text-xs text-slate-500">
+      <span>
+        Mostrando {list.orders.length} de {Math.max(total, list.orders.length)}
+      </span>
+      <button
+        type="button"
+        onClick={onLoad}
+        disabled={list.loading}
+        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+      >
+        {list.loading ? "Cargando..." : "Cargar 50 más"}
+      </button>
+    </div>
+  );
+}
 
 export default function OrdersManager() {
   const { user } = useAuth();
-  const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
 
   // Navegación por estado principal:
   // "pending" (Revisadas por supervisor, esperando 2da aprobación del admin)
@@ -354,6 +213,64 @@ export default function OrdersManager() {
   const [expiredReviewFilter, setExpiredReviewFilter] = useState("all");
   const [noChecklistReviewFilter, setNoChecklistReviewFilter] = useState("all");
 
+  const secondaryFilter = {
+    pending: commentFilter,
+    no_checklist: noChecklistReviewFilter,
+    annulled: annulledReviewFilter,
+    expired: expiredReviewFilter,
+  }[activeTab];
+
+  const sections = useMemo(() => {
+    const options = TAB_SECTIONS[activeTab];
+    return options[secondaryFilter]
+      ? [options[secondaryFilter]]
+      : Object.values(options);
+  }, [activeTab, secondaryFilter]);
+
+  const filters = useMemo(
+    () => ({
+      machine: selectMachine,
+      service: selectServices,
+      unit: selectUnit,
+      speciality: selectSpeciality,
+      week: filterWeek,
+      date: filterDate,
+      search: searchTerm,
+    }),
+    [
+      selectMachine,
+      selectServices,
+      selectUnit,
+      selectSpeciality,
+      filterWeek,
+      filterDate,
+      searchTerm,
+    ],
+  );
+
+  const { mode, loading, error, counts, options, lists, reload, loadMore, getCodes } =
+    useOrdersReview(sections, filters);
+
+  const isReady = sections.every(
+    (section) => lists[section] && (!lists[section].loading || lists[section].orders.length),
+  );
+
+  // Tareas de las tarjetas que se abrieron, por código de orden
+  const [openedTasks, setOpenedTasks] = useState(() => new Map());
+
+  const ordersIn = (section) =>
+    lists[section].orders.map((order) =>
+      order.resumen ? { ...order, tasks: openedTasks.get(order.code) } : order,
+    );
+  const countIn = (section) => counts[section] ?? 0;
+  const loadMoreIn = (section) => (
+    <LoadMore
+      list={lists[section]}
+      total={countIn(section)}
+      onLoad={() => loadMore(section)}
+    />
+  );
+
   const handleChangeMachine = (e) => {
     const val = e.target.value;
     setSelectServices("");
@@ -373,7 +290,8 @@ export default function OrdersManager() {
   };
 
   // Selección individual para detalles / modal checklist
-  const [selectedOrderCode, setSelectedOrderCode] = useState(null);
+  const [currentSelectedOrder, setCurrentSelectedOrder] = useState(null);
+  const [openingCode, setOpeningCode] = useState(null);
   const [expandedCards, setExpandedCards] = useState(() => new Set());
   const [showChecklistModal, setShowChecklistModal] = useState(false);
   const [savingChecklist, setSavingChecklist] = useState(false);
@@ -386,270 +304,29 @@ export default function OrdersManager() {
 
   // Selección múltiple para revisión por lote
   const [selectedBatchCodes, setSelectedBatchCodes] = useState(() => new Set());
+  const [selectedBatchOrders, setSelectedBatchOrders] = useState([]);
+  const [selectingAll, setSelectingAll] = useState(false);
+  const [batchLoading, setBatchLoading] = useState(false);
+  const batchRequest = useRef(0);
   const [batchModalOpen, setBatchModalOpen] = useState(false);
   const [batchProcessing, setBatchProcessing] = useState(false);
   const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0 });
   const [batchMessage, setBatchMessage] = useState(null);
 
-  // Carga de todas las órdenes (vista Administrador para todas las especialidades)
-  const loadOrders = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
-    const fetchAndMaybeRevalidate = async (shouldRevalidate = true) => {
-      const data = await listOrdersReview();
-      const ordersArray = Array.isArray(data)
-        ? [...data].sort(compareOrderCodes)
-        : [];
-      setOrders(ordersArray);
-
-      if (!shouldRevalidate) return;
-
-      const statusFourCodes = ordersArray
-        .filter((order) => Number(order?.info?.status) === 4)
-        .map((order) => order.code)
-        .filter((code) => Number.isFinite(Number(code)));
-
-      if (statusFourCodes.length === 0) return;
-
-      try {
-        const result = await markOrdersExpired(statusFourCodes);
-        if (result?.expiredMarked > 0 || result?.restored > 0) {
-          await fetchAndMaybeRevalidate(false);
-        }
-      } catch (validationError) {
-        console.error(
-          "No se pudo revalidar el estado de las órdenes vencidas",
-          validationError,
-        );
-      }
-    };
-
-    try {
-      await fetchAndMaybeRevalidate(true);
-    } catch (err) {
-      setError(
-        err?.message || "No se pudieron obtener las órdenes para revisión.",
-      );
-      setOrders([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadOrders();
-  }, [loadOrders]);
-
-  useOrdersChanged({ setOrders, reload: loadOrders, belongs: hasStatus(2, 3, 4) });
-
-  // 1. Filtrar solo órdenes con estado != 0 && estado != 1, ordenadas por código (o.code)
-  const relevantOrders = useMemo(() => {
-    if (!Array.isArray(orders)) return [];
-    return orders
-      .filter((o) => {
-        const status = Number(o?.info?.status);
-        return status !== 0 && status !== 1;
-      })
-      .sort(compareOrderCodes);
-  }, [orders]);
-
-  // 2. Separación de Estados para Administrador:
-  // - Órdenes PENDIENTES DE 2DA APROBACIÓN:
-  //   Completadas (status 2), tareas listas, checklist listo,
-  //   CON firma de supervisor (1ra aprobación) y SIN 2da aprobación del admin.
-  const pendingAdminOrders = useMemo(() => {
-    return relevantOrders.filter((order) => {
-      const status = Number(order?.info?.status);
-      const checklist = order?.info?.checkListDict;
-      return (
-        status === 2 &&
-        areAllTasksCompleted(order) &&
-        hasCompletedChecklist(checklist) &&
-        hasSupervisorSignature(checklist) &&
-        !hasAdminApproval(checklist)
-      );
-    });
-  }, [relevantOrders]);
-
-  // - Órdenes APROBADAS POR ADMIN (2DA APROBACIÓN):
-  //   Completadas con 1ra firma de supervisor Y 2da firma de administrador.
-  const approvedAdminOrders = useMemo(() => {
-    return relevantOrders.filter((order) => {
-      const status = Number(order?.info?.status);
-      const checklist = order?.info?.checkListDict;
-      return (
-        status === 2 &&
-        hasSupervisorSignature(checklist) &&
-        hasAdminApproval(checklist)
-      );
-    });
-  }, [relevantOrders]);
-
-  // - Órdenes EN ESPERA DE SUPERVISOR:
-  //   Completadas por el mantenedor pero que todavía NO han sido revisadas ni firmadas por el supervisor.
-  const awaitingSupervisorOrders = useMemo(() => {
-    return relevantOrders.filter((order) => {
-      const status = Number(order?.info?.status);
-      const checklist = order?.info?.checkListDict;
-      return (
-        status === 2 &&
-        areAllTasksCompleted(order) &&
-        hasCompletedChecklist(checklist) &&
-        !hasSupervisorSignature(checklist)
-      );
-    });
-  }, [relevantOrders]);
-
-  // - Órdenes COMPLETADAS SIN CHECKLIST:
-  //   Completadas (status 2) con checklist vacío ({}) y fecha de ejecución != hoy.
-  const noChecklistOrders = useMemo(() => {
-    return relevantOrders.filter((order) => {
-      const status = Number(order?.info?.status);
-      return (
-        status === 2 &&
-        isOrderChecklistEmpty(order) &&
-        !isOrderExecutionDateToday(order)
-      );
-    });
-  }, [relevantOrders]);
-
-  // - Estado 3: Anuladas
-  const annulledOrders = useMemo(() => {
-    return relevantOrders.filter((order) => Number(order?.info?.status) === 3);
-  }, [relevantOrders]);
-
-  // - Estado 4: Vencidas
-  const expiredOrders = useMemo(() => {
-    return relevantOrders.filter((order) => Number(order?.info?.status) === 4);
-  }, [relevantOrders]);
-
-  // 3. Clasificación de órdenes pendientes de 2da aprobación entre Con Comentarios vs Sin Comentarios
-  const pendingClassified = useMemo(() => {
-    const withoutComments = [];
-    const withComments = [];
-
-    pendingAdminOrders.forEach((order) => {
-      const comments = extractOrderComments(order);
-      const orderWithMeta = { ...order, commentsList: comments };
-      if (comments.length > 0) {
-        withComments.push(orderWithMeta);
-      } else {
-        withoutComments.push(orderWithMeta);
-      }
-    });
-
-    return { withoutComments, withComments };
-  }, [pendingAdminOrders]);
-
-  // Orden seleccionada para modal individual
-  const currentSelectedOrder = useMemo(() => {
-    if (!selectedOrderCode) return null;
-    return (
-      orders.find((o) => Number(o.code) === Number(selectedOrderCode)) || null
-    );
-  }, [orders, selectedOrderCode]);
-
-  // Semanas disponibles identificadas en las órdenes cargadas para consulta rápida
-  const availableWeeks = useMemo(() => {
-    if (!Array.isArray(orders) || orders.length === 0) return [];
-    const weekMap = new Map();
-
-    orders.forEach((order) => {
-      const weekInfo = extractOrderWeekInfo(order);
-      if (weekInfo && Number.isFinite(weekInfo.week)) {
-        const key = `${weekInfo.year}-${weekInfo.week}`;
-        if (!weekMap.has(key)) {
-          weekMap.set(key, {
-            week: weekInfo.week,
-            year: weekInfo.year,
-            count: 0,
-          });
-        }
-        weekMap.get(key).count += 1;
-      }
-    });
-
-    return Array.from(weekMap.values()).sort((a, b) => {
-      if (a.year !== b.year) return b.year - a.year;
-      return b.week - a.week;
-    });
-  }, [orders]);
+  const { weeks: availableWeeks } = options;
 
   const hasMultipleYearsInWeeks = useMemo(() => {
     const years = new Set(availableWeeks.map((w) => w.year).filter(Boolean));
     return years.size > 1;
   }, [availableWeeks]);
 
-  const availableUnits = useMemo(() => {
-    return getAvailableUnits(orders, {
-      selectMachine,
-      selectServices,
-      sortBy: "total",
-    });
-  }, [orders, selectMachine, selectServices]);
-
-  // Función de filtrado compuesta (Máquina, Servicio, Unidad, Especialidad, Semana, Fecha de Ejecución y Búsqueda)
-  const applyFilters = useCallback(
-    (orderList) => {
-      let result = orderList;
-
-      // Filtro por Máquina
-      if (selectMachine) {
-        result = result.filter((order) => matchesMachine(order, selectMachine));
-      }
-
-      // Filtro por Servicio
-      if (selectServices) {
-        result = result.filter((order) => matchesService(order, selectServices));
-      }
-
-      // Filtro por N° Unidad
-      if (selectUnit) {
-        result = result.filter((order) => matchesUnit(order, selectUnit));
-      }
-
-      // Filtro por Especialidad
-      if (selectSpeciality) {
-        const specNum = Number(selectSpeciality);
-        result = result.filter(
-          (order) => Number(order?.info?.["Especialidad_id"]) === specNum,
-        );
-      }
-
-      // Filtro por Número de Semana
-      if (filterWeek) {
-        const targetWeek = Number(filterWeek);
-        result = result.filter((order) => {
-          const week = extractOrderWeek(order);
-          return week === targetWeek;
-        });
-      }
-
-      // Filtro por Fecha de Ejecución (fecha_fin)
-      if (filterDate) {
-        result = result.filter((order) => {
-          const orderDate = extractOrderFechaFin(order);
-          return orderDate === filterDate;
-        });
-      }
-
-      // Filtro por texto de búsqueda
-      if (searchTerm) {
-        result = result.filter((order) => matchesSearchTerm(order, searchTerm));
-      }
-
-      return [...result].sort(compareOrderCodes);
-    },
-    [
-      selectMachine,
-      selectServices,
-      selectUnit,
-      selectSpeciality,
-      filterWeek,
-      filterDate,
-      searchTerm,
-    ],
+  const availableUnits = useMemo(
+    () =>
+      options.units.filter(
+        ({ unit }) =>
+          matchesMachine(unit, selectMachine) && matchesService(unit, selectServices),
+      ),
+    [options.units, selectMachine, selectServices],
   );
 
   const hasActiveFilters = useMemo(
@@ -684,80 +361,60 @@ export default function OrdersManager() {
     setSearchTerm("");
   };
 
-  // Listas filtradas según filtros activos
-  const filteredNoComments = useMemo(
-    () => applyFilters(pendingClassified.withoutComments),
-    [applyFilters, pendingClassified.withoutComments],
-  );
+  // Totales por sección según los filtros activos
+  const totals = {
+    noComments: countIn("pending:no_comments"),
+    withComments: countIn("pending:has_comments"),
+    approved: countIn("approved"),
+    awaitingSupervisor: countIn("awaiting_supervisor"),
+    noChecklistPending: countIn("no_checklist:pending"),
+    noChecklistReviewed: countIn("no_checklist:reviewed"),
+    annulledPending: countIn("annulled:pending"),
+    annulledReviewed: countIn("annulled:reviewed"),
+    expiredPending: countIn("expired:pending"),
+    expiredReviewed: countIn("expired:reviewed"),
+  };
+  totals.noChecklist = totals.noChecklistPending + totals.noChecklistReviewed;
+  totals.annulled = totals.annulledPending + totals.annulledReviewed;
+  totals.expired = totals.expiredPending + totals.expiredReviewed;
 
-  const filteredWithComments = useMemo(
-    () => applyFilters(pendingClassified.withComments),
-    [applyFilters, pendingClassified.withComments],
-  );
-
-  const filteredApproved = useMemo(
-    () => applyFilters(approvedAdminOrders),
-    [applyFilters, approvedAdminOrders],
-  );
-
-  const filteredAwaitingSupervisor = useMemo(
-    () => applyFilters(awaitingSupervisorOrders),
-    [applyFilters, awaitingSupervisorOrders],
-  );
-
-  const filteredNoChecklist = useMemo(
-    () => applyFilters(noChecklistOrders),
-    [applyFilters, noChecklistOrders],
-  );
-
-  const filteredNoChecklistPending = useMemo(
-    () => filteredNoChecklist.filter((o) => !hasAdminReview(o)),
-    [filteredNoChecklist],
-  );
-
-  const filteredNoChecklistReviewed = useMemo(
-    () => filteredNoChecklist.filter((o) => hasAdminReview(o)),
-    [filteredNoChecklist],
-  );
-
-  const filteredAnnulled = useMemo(
-    () => applyFilters(annulledOrders),
-    [applyFilters, annulledOrders],
-  );
-
-  const filteredAnnulledPending = useMemo(
-    () => filteredAnnulled.filter((o) => !hasAdminReview(o)),
-    [filteredAnnulled],
-  );
-
-  const filteredAnnulledReviewed = useMemo(
-    () => filteredAnnulled.filter((o) => hasAdminReview(o)),
-    [filteredAnnulled],
-  );
-
-  const filteredExpired = useMemo(
-    () => applyFilters(expiredOrders),
-    [applyFilters, expiredOrders],
-  );
-
-  const filteredExpiredPending = useMemo(
-    () => filteredExpired.filter((o) => !hasAdminReview(o)),
-    [filteredExpired],
-  );
-
-  const filteredExpiredReviewed = useMemo(
-    () => filteredExpired.filter((o) => hasAdminReview(o)),
-    [filteredExpired],
-  );
+  // Con el resumen no se puede ni mostrar todo ni guardar. La orden completa queda
+  // además guardada en el equipo, disponible sin conexión.
+  const openOrder = async (order) => {
+    setOpeningCode(order.code);
+    try {
+      const [full] = await getOrdersByCodes([order.code]);
+      if (!full) throw new Error("La orden no está guardada en este equipo.");
+      return full;
+    } catch (err) {
+      setBatchMessage({
+        type: "warning",
+        text: `No se pudo abrir la orden #${order.code}. ${err?.message || ""}`,
+      });
+      return null;
+    } finally {
+      setOpeningCode(null);
+    }
+  };
 
   // Toggle expandir tarjeta
-  const toggleExpand = (code) => {
+  const setExpanded = (code, isExpanded) => {
     setExpandedCards((prev) => {
       const next = new Set(prev);
-      if (next.has(code)) next.delete(code);
-      else next.add(code);
+      if (isExpanded) next.add(code);
+      else next.delete(code);
       return next;
     });
+  };
+
+  const toggleExpand = async (order) => {
+    const { code } = order;
+    const isOpening = !expandedCards.has(code);
+    setExpanded(code, isOpening);
+    if (!isOpening || !order.resumen) return;
+    const full = await openOrder(order);
+    if (full) setOpenedTasks((prev) => new Map(prev).set(code, full.tasks || {}));
+    else setExpanded(code, false);
   };
 
   // Manejo de selección múltiple (Batch)
@@ -770,30 +427,34 @@ export default function OrdersManager() {
     });
   };
 
-  const handleSelectAllNoComments = () => {
-    setSelectedBatchCodes((prev) => {
-      const next = new Set(prev);
-      filteredNoComments.forEach((o) => next.add(o.code));
-      return next;
-    });
+  // Incluye todas las que cumplen el filtro, aunque todavía no estén en pantalla
+  const handleSelectAll = async (wanted) => {
+    setSelectingAll(true);
+    try {
+      const codes = await getCodes(wanted);
+      setSelectedBatchCodes((prev) => new Set([...prev, ...codes]));
+    } catch (err) {
+      setBatchMessage({
+        type: "warning",
+        text: `No se pudieron seleccionar las órdenes. ${err?.message || ""}`,
+      });
+    } finally {
+      setSelectingAll(false);
+    }
   };
 
-  const handleSelectAllPending = () => {
-    setSelectedBatchCodes((prev) => {
-      const next = new Set(prev);
-      filteredNoComments.forEach((o) => next.add(o.code));
-      filteredWithComments.forEach((o) => next.add(o.code));
-      return next;
-    });
-  };
+  const handleSelectAllNoComments = () => handleSelectAll(["pending:no_comments"]);
+  const handleSelectAllPending = () => handleSelectAll(getBatchSections("pending"));
 
   const handleClearBatchSelection = () => {
     setSelectedBatchCodes(new Set());
   };
 
   // Apertura de modal individual para que el admin dé la 2da aprobación
-  const handleOpenIndividualChecklist = (order) => {
-    setSelectedOrderCode(order.code);
+  const handleOpenIndividualChecklist = async (order) => {
+    const full = await openOrder(order);
+    if (!full) return;
+    setCurrentSelectedOrder(full);
     setChecklistError(null);
     setShowChecklistModal(true);
   };
@@ -830,8 +491,10 @@ export default function OrdersManager() {
   };
 
   // Apertura y gestión de modal individual de revisión SIN checklist (para órdenes anuladas y vencidas)
-  const handleOpenNoChecklistReview = (order) => {
-    setReviewingNoChecklistOrder(order);
+  const handleOpenNoChecklistReview = async (order) => {
+    const full = await openOrder(order);
+    if (!full) return;
+    setReviewingNoChecklistOrder(full);
     setNoChecklistError(null);
   };
 
@@ -886,32 +549,6 @@ export default function OrdersManager() {
   };
 
   // Apertura y ejecución de revisión por lote (2da aprobación o revisión sin checklist según pestaña)
-  const selectedBatchOrders = useMemo(() => {
-    if (activeTab === "annulled") {
-      return filteredAnnulledPending.filter((o) =>
-        selectedBatchCodes.has(o.code),
-      );
-    }
-    if (activeTab === "expired") {
-      return filteredExpiredPending.filter((o) =>
-        selectedBatchCodes.has(o.code),
-      );
-    }
-    if (activeTab === "no_checklist") {
-      return filteredNoChecklistPending.filter((o) =>
-        selectedBatchCodes.has(o.code),
-      );
-    }
-    return pendingAdminOrders.filter((o) => selectedBatchCodes.has(o.code));
-  }, [
-    activeTab,
-    filteredAnnulledPending,
-    filteredExpiredPending,
-    filteredNoChecklistPending,
-    pendingAdminOrders,
-    selectedBatchCodes,
-  ]);
-
   const batchCountNoComments = useMemo(() => {
     return selectedBatchOrders.filter(
       (o) => extractOrderComments(o).length === 0,
@@ -922,10 +559,37 @@ export default function OrdersManager() {
     return selectedBatchOrders.length - batchCountNoComments;
   }, [selectedBatchOrders, batchCountNoComments]);
 
-  const handleOpenBatchModal = () => {
+  // El lote se firma sobre las órdenes completas y como están ahora: puede que
+  // alguien haya revisado alguna desde que se seleccionó.
+  const handleOpenBatchModal = async () => {
     if (selectedBatchCodes.size === 0) return;
+    // Si se cierra y se abre con otra selección, solo vale la última carga
+    batchRequest.current += 1;
+    const request = batchRequest.current;
+    const isCurrent = () => request === batchRequest.current;
     setBatchMessage(null);
+    setSelectedBatchOrders([]);
+    setBatchLoading(true);
     setBatchModalOpen(true);
+    try {
+      const allowed = getBatchSections(activeTab);
+      const found = await getOrdersByCodes([...selectedBatchCodes]);
+      if (!isCurrent()) return;
+      setSelectedBatchOrders(
+        found.filter((order) =>
+          getReviewSections(order).some((section) => allowed.includes(section)),
+        ),
+      );
+    } catch (err) {
+      if (!isCurrent()) return;
+      setBatchModalOpen(false);
+      setBatchMessage({
+        type: "warning",
+        text: `No se pudieron cargar las órdenes seleccionadas. ${err?.message || ""}`,
+      });
+    } finally {
+      if (isCurrent()) setBatchLoading(false);
+    }
   };
 
   const handleExecuteBatchChecklist = async (batchNoteText = "") => {
@@ -1074,6 +738,16 @@ export default function OrdersManager() {
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           <div className="font-medium">Error al cargar las órdenes</div>
           <p className="mt-0.5">{error}</p>
+        </div>
+      )}
+
+      {mode === "offline" && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <div className="font-medium">Sin conexión</div>
+          <p className="mt-0.5">
+            Solo se muestran las órdenes guardadas en este equipo, así que los totales pueden estar
+            incompletos. Lo que apruebes se enviará al volver la conexión.
+          </p>
         </div>
       )}
 
@@ -1300,7 +974,7 @@ export default function OrdersManager() {
               <button
                 type="button"
                 className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-green-500/20 bg-green-500/10 px-3 py-1.5 text-xs font-medium text-green-600 transition hover:bg-green-500 hover:text-white active:scale-95 disabled:opacity-50 cursor-pointer"
-                onClick={loadOrders}
+                onClick={reload}
                 disabled={loading}
                 title="Recargar órdenes de trabajo"
               >
@@ -1447,7 +1121,7 @@ export default function OrdersManager() {
                 : "bg-indigo-100 text-indigo-800"
                 }`}
             >
-              {filteredNoComments.length + filteredWithComments.length}
+              {totals.noComments + totals.withComments}
             </span>
           </button>
 
@@ -1470,7 +1144,7 @@ export default function OrdersManager() {
                 : "bg-emerald-100 text-emerald-800"
                 }`}
             >
-              {filteredApproved.length}
+              {totals.approved}
             </span>
           </button>
 
@@ -1493,7 +1167,7 @@ export default function OrdersManager() {
                 : "bg-slate-200 text-slate-800"
                 }`}
             >
-              {filteredAwaitingSupervisor.length}
+              {totals.awaitingSupervisor}
             </span>
           </button>
 
@@ -1515,14 +1189,14 @@ export default function OrdersManager() {
                 ? "bg-white text-amber-700"
                 : "bg-amber-100 text-amber-800"
                 }`}
-              title={`${filteredNoChecklistPending.length} sin revisión Admin, ${filteredNoChecklistReviewed.length} revisadas`}
+              title={`${totals.noChecklistPending} sin revisión Admin, ${totals.noChecklistReviewed} revisadas`}
             >
-              {filteredNoChecklistPending.length}/{filteredNoChecklist.length}
+              {totals.noChecklistPending}/{totals.noChecklist}
             </span>
-            {filteredNoChecklistPending.length > 0 && activeTab !== "no_checklist" && (
+            {totals.noChecklistPending > 0 && activeTab !== "no_checklist" && (
               <span
                 className="h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white animate-pulse"
-                title={`${filteredNoChecklistPending.length} órdenes sin checklist pendientes de revisión`}
+                title={`${totals.noChecklistPending} órdenes sin checklist pendientes de revisión`}
               />
             )}
           </button>
@@ -1545,14 +1219,14 @@ export default function OrdersManager() {
                 ? "bg-white text-rose-700"
                 : "bg-rose-100 text-rose-800"
                 }`}
-              title={`${filteredAnnulledPending.length} pendientes de revisión, ${filteredAnnulledReviewed.length} revisadas`}
+              title={`${totals.annulledPending} pendientes de revisión, ${totals.annulledReviewed} revisadas`}
             >
-              {filteredAnnulledPending.length}/{filteredAnnulled.length}
+              {totals.annulledPending}/{totals.annulled}
             </span>
-            {filteredAnnulledPending.length > 0 && activeTab !== "annulled" && (
+            {totals.annulledPending > 0 && activeTab !== "annulled" && (
               <span
                 className="h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white animate-pulse"
-                title={`${filteredAnnulledPending.length} órdenes anuladas sin revisar`}
+                title={`${totals.annulledPending} órdenes anuladas sin revisar`}
               />
             )}
           </button>
@@ -1575,24 +1249,30 @@ export default function OrdersManager() {
                 ? "bg-white text-amber-700"
                 : "bg-amber-100 text-amber-800"
                 }`}
-              title={`${filteredExpiredPending.length} pendientes de revisión, ${filteredExpiredReviewed.length} revisadas`}
+              title={`${totals.expiredPending} pendientes de revisión, ${totals.expiredReviewed} revisadas`}
             >
-              {filteredExpiredPending.length}/{filteredExpired.length}
+              {totals.expiredPending}/{totals.expired}
             </span>
-            {filteredExpiredPending.length > 0 && activeTab !== "expired" && (
+            {totals.expiredPending > 0 && activeTab !== "expired" && (
               <span
                 className="h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white animate-pulse"
-                title={`${filteredExpiredPending.length} órdenes vencidas sin revisar`}
+                title={`${totals.expiredPending} órdenes vencidas sin revisar`}
               />
             )}
           </button>
         </nav>
       </div>
 
+      {!isReady && !error && (
+        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+          Cargando órdenes...
+        </div>
+      )}
+
       {/* ============================================================== */}
       {/* VISTA 1: ÓRDENES PENDIENTES DE 2DA APROBACIÓN POR ADMIN */}
       {/* ============================================================== */}
-      {activeTab === "pending" && (
+      {isReady && activeTab === "pending" && (
         <div className="space-y-6">
           {/* Tarjetas de Métricas y Controles de Filtro de Comentarios */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1607,7 +1287,7 @@ export default function OrdersManager() {
               <div className="flex items-center justify-between text-xs font-medium text-slate-500">
                 <span>Total para 2da Aprobación</span>
                 <span className="text-base font-bold text-slate-900">
-                  {filteredNoComments.length + filteredWithComments.length}
+                  {totals.noComments + totals.withComments}
                 </span>
               </div>
               <p className="mt-1 text-xs text-slate-600">
@@ -1628,7 +1308,7 @@ export default function OrdersManager() {
                   <span>Sin comentarios</span>
                 </span>
                 <span className="text-base font-bold text-emerald-900">
-                  {filteredNoComments.length}
+                  {totals.noComments}
                 </span>
               </div>
               <p className="mt-1 text-xs text-emerald-800">
@@ -1649,7 +1329,7 @@ export default function OrdersManager() {
                   <span>Con comentarios</span>
                 </span>
                 <span className="text-base font-bold text-amber-900">
-                  {filteredWithComments.length}
+                  {totals.withComments}
                 </span>
               </div>
               <p className="mt-1 text-xs text-amber-800">
@@ -1685,12 +1365,12 @@ export default function OrdersManager() {
               <button
                 type="button"
                 onClick={handleSelectAllNoComments}
-                disabled={filteredNoComments.length === 0}
+                disabled={selectingAll || totals.noComments === 0}
                 className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
               >
                 <span>Seleccionar sin comentarios</span>
                 <span className="rounded-full bg-emerald-200 px-1.5 py-0.2 text-[10px]">
-                  {filteredNoComments.length}
+                  {totals.noComments}
                 </span>
               </button>
 
@@ -1698,12 +1378,13 @@ export default function OrdersManager() {
                 type="button"
                 onClick={handleSelectAllPending}
                 disabled={
-                  filteredNoComments.length + filteredWithComments.length === 0
+                  selectingAll ||
+                  totals.noComments + totals.withComments === 0
                 }
                 className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
               >
-                Seleccionar todas (
-                {filteredNoComments.length + filteredWithComments.length})
+                {selectingAll ? "Seleccionando" : "Seleccionar todas"} (
+                {totals.noComments + totals.withComments})
               </button>
 
               {selectedBatchCodes.size > 0 && (
@@ -1743,7 +1424,7 @@ export default function OrdersManager() {
           </div>
 
           {/* Lista de Órdenes */}
-          {filteredNoComments.length + filteredWithComments.length === 0 ? (
+          {totals.noComments + totals.withComments === 0 ? (
             <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-xs space-y-1">
               <p className="font-semibold text-slate-700">
                 {hasActiveFilters
@@ -1752,9 +1433,9 @@ export default function OrdersManager() {
               </p>
               <p className="text-xs text-slate-500">
                 Recuerda que solo se muestran órdenes que ya fueron revisadas y validadas por los supervisores.
-                {awaitingSupervisorOrders.length > 0 && (
+                {totals.awaitingSupervisor > 0 && (
                   <span className="block mt-1 font-medium text-indigo-600">
-                    Hay {awaitingSupervisorOrders.length} orden(es) en la pestaña "En Espera de Supervisor".
+                    Hay {totals.awaitingSupervisor} orden(es) en la pestaña "En Espera de Supervisor".
                   </span>
                 )}
               </p>
@@ -1770,10 +1451,10 @@ export default function OrdersManager() {
                         Órdenes Sin Comentarios (2da Aprobación Rápida)
                       </h3>
                       <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
-                        {filteredNoComments.length}
+                        {totals.noComments}
                       </span>
                     </div>
-                    {filteredNoComments.length > 0 && (
+                    {totals.noComments > 0 && (
                       <button
                         type="button"
                         onClick={handleSelectAllNoComments}
@@ -1784,13 +1465,13 @@ export default function OrdersManager() {
                     )}
                   </div>
 
-                  {filteredNoComments.length === 0 ? (
+                  {totals.noComments === 0 ? (
                     <p className="rounded-lg border border-dashed border-slate-200 p-4 text-xs text-slate-500">
                       No hay órdenes sin comentarios que coincidan con los filtros.
                     </p>
                   ) : (
                     <div className="grid grid-cols-1 gap-3">
-                      {filteredNoComments.map((order) => {
+                      {ordersIn("pending:no_comments").map((order) => {
                         const isSelected = selectedBatchCodes.has(order.code);
                         const isExpanded = expandedCards.has(order.code);
                         const chkStats = getChecklistSummary(order);
@@ -1910,7 +1591,7 @@ export default function OrdersManager() {
                               <div className="flex items-center gap-2 self-end sm:self-center">
                                 <button
                                   type="button"
-                                  onClick={() => toggleExpand(order.code)}
+                                  onClick={() => toggleExpand(order)}
                                   className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                                 >
                                   {isExpanded ? "Ocultar" : "Detalles"}
@@ -1921,6 +1602,7 @@ export default function OrdersManager() {
                                   onClick={() =>
                                     handleOpenIndividualChecklist(order)
                                   }
+                                    disabled={openingCode === order.code}
                                   className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 active:scale-95 cursor-pointer"
                                 >
                                   Revisar y Dar 2da Aprobación
@@ -1960,7 +1642,7 @@ export default function OrdersManager() {
                                     ))
                                   ) : (
                                     <p className="text-xs text-slate-500">
-                                      No hay tareas listadas.
+                                      {getEmptyTasksText(order)}
                                     </p>
                                   )}
                                 </div>
@@ -1969,6 +1651,7 @@ export default function OrdersManager() {
                           </div>
                         );
                       })}
+                      {loadMoreIn("pending:no_comments")}
                     </div>
                   )}
                 </section>
@@ -1983,18 +1666,19 @@ export default function OrdersManager() {
                         Órdenes Con Comentarios / Observaciones (Revisión Detallada)
                       </h3>
                       <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
-                        {filteredWithComments.length}
+                        {totals.withComments}
                       </span>
                     </div>
                   </div>
 
-                  {filteredWithComments.length === 0 ? (
+                  {totals.withComments === 0 ? (
                     <p className="rounded-lg border border-dashed border-slate-200 p-4 text-xs text-slate-500">
                       No hay órdenes con comentarios que coincidan con los filtros.
                     </p>
                   ) : (
                     <div className="grid grid-cols-1 gap-3">
-                      {filteredWithComments.map((order) => {
+                      {ordersIn("pending:has_comments").map((order) => {
+                          const comments = extractOrderComments(order);
                         const isSelected = selectedBatchCodes.has(order.code);
                         const isExpanded = expandedCards.has(order.code);
                         const chkStats = getChecklistSummary(order);
@@ -2034,8 +1718,8 @@ export default function OrdersManager() {
                                       Sup: {sup?.nombre || "Supervisor"} ✓
                                     </span>
                                     <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 border border-amber-300">
-                                      {order.commentsList.length}{" "}
-                                      {order.commentsList.length === 1
+                                      {comments.length}{" "}
+                                      {comments.length === 1
                                         ? "comentario"
                                         : "comentarios"}
                                     </span>
@@ -2121,7 +1805,7 @@ export default function OrdersManager() {
                                       Observaciones registradas en terreno:
                                     </div>
                                     <div className="space-y-1">
-                                      {order.commentsList.map((comm, cIdx) => (
+                                      {comments.map((comm, cIdx) => (
                                         <div
                                           key={cIdx}
                                           className="text-xs text-amber-950 flex items-start gap-1.5"
@@ -2143,7 +1827,7 @@ export default function OrdersManager() {
                               <div className="flex items-center gap-2 self-end sm:self-start">
                                 <button
                                   type="button"
-                                  onClick={() => toggleExpand(order.code)}
+                                  onClick={() => toggleExpand(order)}
                                   className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                                 >
                                   {isExpanded ? "Ocultar" : "Detalles"}
@@ -2154,6 +1838,7 @@ export default function OrdersManager() {
                                   onClick={() =>
                                     handleOpenIndividualChecklist(order)
                                   }
+                                    disabled={openingCode === order.code}
                                   className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 active:scale-95 cursor-pointer"
                                 >
                                   Revisar y Dar 2da Aprobación
@@ -2200,7 +1885,7 @@ export default function OrdersManager() {
                                     ))
                                   ) : (
                                     <p className="text-xs text-slate-500">
-                                      No hay tareas listadas.
+                                      {getEmptyTasksText(order)}
                                     </p>
                                   )}
                                 </div>
@@ -2209,6 +1894,7 @@ export default function OrdersManager() {
                           </div>
                         );
                       })}
+                      {loadMoreIn("pending:has_comments")}
                     </div>
                   )}
                 </section>
@@ -2221,7 +1907,7 @@ export default function OrdersManager() {
       {/* ============================================================== */}
       {/* VISTA 2: ÓRDENES APROBADAS POR ADMIN (2DA APROBACIÓN REGISTRADA) */}
       {/* ============================================================== */}
-      {activeTab === "approved" && (
+      {isReady && activeTab === "approved" && (
         <div className="space-y-4">
           <div className="flex items-center justify-between border-b border-slate-200 pb-2">
             <div>
@@ -2233,11 +1919,11 @@ export default function OrdersManager() {
               </p>
             </div>
             <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-              {filteredApproved.length}
+              {totals.approved}
             </span>
           </div>
 
-          {filteredApproved.length === 0 ? (
+          {totals.approved === 0 ? (
             <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
               {hasActiveFilters
                 ? "No hay órdenes aprobadas que coincidan con los filtros."
@@ -2245,7 +1931,7 @@ export default function OrdersManager() {
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredApproved.map((order) => {
+              {ordersIn("approved").map((order) => {
                 const chk = order?.info?.checkListDict;
                 const sup = chk?.supervisor;
                 const adm = chk?.admin || chk?.administrador;
@@ -2341,6 +2027,7 @@ export default function OrdersManager() {
                   </div>
                 );
               })}
+              {loadMoreIn("approved")}
             </div>
           )}
         </div>
@@ -2349,7 +2036,7 @@ export default function OrdersManager() {
       {/* ============================================================== */}
       {/* VISTA 3: ÓRDENES EN ESPERA DE SUPERVISOR */}
       {/* ============================================================== */}
-      {activeTab === "awaiting_supervisor" && (
+      {isReady && activeTab === "awaiting_supervisor" && (
         <div className="space-y-4">
           <div className="flex items-center justify-between border-b border-slate-200 pb-2">
             <div>
@@ -2361,11 +2048,11 @@ export default function OrdersManager() {
               </p>
             </div>
             <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-800">
-              {filteredAwaitingSupervisor.length}
+              {totals.awaitingSupervisor}
             </span>
           </div>
 
-          {filteredAwaitingSupervisor.length === 0 ? (
+          {totals.awaitingSupervisor === 0 ? (
             <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
               {hasActiveFilters
                 ? "No hay órdenes en espera de supervisor que coincidan con los filtros."
@@ -2373,7 +2060,7 @@ export default function OrdersManager() {
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredAwaitingSupervisor.map((order) => {
+              {ordersIn("awaiting_supervisor").map((order) => {
                 const specId = order?.info?.["Especialidad_id"];
                 const specLabel = getSpecialityLabel(specId);
                 const specBadge = getSpecialityBadgeStyle(specId);
@@ -2443,6 +2130,7 @@ export default function OrdersManager() {
                   </div>
                 );
               })}
+              {loadMoreIn("awaiting_supervisor")}
             </div>
           )}
         </div>
@@ -2451,7 +2139,7 @@ export default function OrdersManager() {
       {/* ============================================================== */}
       {/* VISTA: ÓRDENES COMPLETADAS SIN CHECKLIST */}
       {/* ============================================================== */}
-      {activeTab === "no_checklist" && (
+      {isReady && activeTab === "no_checklist" && (
         <div className="space-y-5">
           {/* Encabezado y Métricas */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-3">
@@ -2470,18 +2158,18 @@ export default function OrdersManager() {
             </div>
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800 border border-amber-200">
-                Total: {filteredNoChecklist.length}
+                Total: {totals.noChecklist}
               </span>
               <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-800 border border-rose-200">
-                Sin revisar: {filteredNoChecklistPending.length}
+                Sin revisar: {totals.noChecklistPending}
               </span>
               <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
-                Revisadas: {filteredNoChecklistReviewed.length}
+                Revisadas: {totals.noChecklistReviewed}
               </span>
             </div>
           </div>
 
-          {filteredNoChecklist.length === 0 ? (
+          {totals.noChecklist === 0 ? (
             <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
               {hasActiveFilters
                 ? "No hay órdenes completadas sin checklist que coincidan con los filtros."
@@ -2500,7 +2188,7 @@ export default function OrdersManager() {
                       : "text-slate-600 hover:text-slate-900"
                       }`}
                   >
-                    Todas ({filteredNoChecklist.length})
+                    Todas ({totals.noChecklist})
                   </button>
                   <button
                     type="button"
@@ -2510,7 +2198,7 @@ export default function OrdersManager() {
                       : "text-slate-600 hover:text-amber-700"
                       }`}
                   >
-                    Sin revisar ({filteredNoChecklistPending.length})
+                    Sin revisar ({totals.noChecklistPending})
                   </button>
                   <button
                     type="button"
@@ -2520,7 +2208,7 @@ export default function OrdersManager() {
                       : "text-slate-600 hover:text-emerald-700"
                       }`}
                   >
-                    Revisadas por Admin ({filteredNoChecklistReviewed.length})
+                    Revisadas por Admin ({totals.noChecklistReviewed})
                   </button>
                 </div>
 
@@ -2554,21 +2242,14 @@ export default function OrdersManager() {
                           Órdenes Sin Revisión de Administración
                         </h4>
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
-                          {filteredNoChecklistPending.length}
+                          {totals.noChecklistPending}
                         </span>
                       </div>
-                      {filteredNoChecklistPending.length > 0 && (
+                      {totals.noChecklistPending > 0 && (
                         <button
                           type="button"
-                          onClick={() => {
-                            setSelectedBatchCodes((prev) => {
-                              const next = new Set(prev);
-                              filteredNoChecklistPending.forEach((o) =>
-                                next.add(o.code),
-                              );
-                              return next;
-                            });
-                          }}
+                          onClick={() => handleSelectAll(["no_checklist:pending"])}
+                          disabled={selectingAll}
                           className="text-xs font-medium text-amber-800 hover:underline cursor-pointer"
                         >
                           Marcar todas para lote
@@ -2576,13 +2257,13 @@ export default function OrdersManager() {
                       )}
                     </div>
 
-                    {filteredNoChecklistPending.length === 0 ? (
+                    {totals.noChecklistPending === 0 ? (
                       <p className="rounded-lg border border-dashed border-slate-200 p-4 text-xs text-slate-500">
                         No hay órdenes sin checklist pendientes de revisión.
                       </p>
                     ) : (
                       <div className="grid grid-cols-1 gap-3">
-                        {filteredNoChecklistPending.map((order) => {
+                        {ordersIn("no_checklist:pending").map((order) => {
                           const specId = order?.info?.["Especialidad_id"];
                           const specLabel = getSpecialityLabel(specId);
                           const specBadge = getSpecialityBadgeStyle(specId);
@@ -2703,7 +2384,7 @@ export default function OrdersManager() {
                                 <div className="flex flex-wrap items-center gap-2 self-end sm:self-center">
                                   <button
                                     type="button"
-                                    onClick={() => toggleExpand(order.code)}
+                                    onClick={() => toggleExpand(order)}
                                     className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                                   >
                                     {isExpanded ? "Ocultar" : "Detalles"}
@@ -2713,6 +2394,7 @@ export default function OrdersManager() {
                                     onClick={() =>
                                       handleOpenIndividualChecklist(order)
                                     }
+                                    disabled={openingCode === order.code}
                                     className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 active:scale-95 cursor-pointer whitespace-nowrap"
                                   >
                                     Completar / Editar CheckList
@@ -2722,6 +2404,7 @@ export default function OrdersManager() {
                                     onClick={() =>
                                       handleOpenNoChecklistReview(order)
                                     }
+                                    disabled={openingCode === order.code}
                                     className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 active:scale-95 cursor-pointer whitespace-nowrap"
                                   >
                                     Revisión Admin
@@ -2753,7 +2436,7 @@ export default function OrdersManager() {
                                       ))
                                     ) : (
                                       <p className="text-xs text-slate-500">
-                                        No hay tareas listadas en esta orden.
+                                        {getEmptyTasksText(order)}
                                       </p>
                                     )}
                                   </div>
@@ -2762,6 +2445,7 @@ export default function OrdersManager() {
                             </div>
                           );
                         })}
+                        {loadMoreIn("no_checklist:pending")}
                       </div>
                     )}
                   </section>
@@ -2777,18 +2461,18 @@ export default function OrdersManager() {
                           Órdenes Sin CheckList Revisadas por Administración
                         </h4>
                         <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
-                          {filteredNoChecklistReviewed.length}
+                          {totals.noChecklistReviewed}
                         </span>
                       </div>
                     </div>
 
-                    {filteredNoChecklistReviewed.length === 0 ? (
+                    {totals.noChecklistReviewed === 0 ? (
                       <p className="rounded-lg border border-dashed border-slate-200 p-4 text-xs text-slate-500">
                         No hay órdenes sin checklist revisadas aún.
                       </p>
                     ) : (
                       <div className="grid grid-cols-1 gap-3">
-                        {filteredNoChecklistReviewed.map((order) => {
+                        {ordersIn("no_checklist:reviewed").map((order) => {
                           const specId = order?.info?.["Especialidad_id"];
                           const specLabel = getSpecialityLabel(specId);
                           const specBadge = getSpecialityBadgeStyle(specId);
@@ -2895,7 +2579,7 @@ export default function OrdersManager() {
 
                                   <button
                                     type="button"
-                                    onClick={() => toggleExpand(order.code)}
+                                    onClick={() => toggleExpand(order)}
                                     className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
                                   >
                                     {isExpanded ? "Ocultar" : "Detalles"}
@@ -2905,6 +2589,7 @@ export default function OrdersManager() {
                                     onClick={() =>
                                       handleOpenIndividualChecklist(order)
                                     }
+                                    disabled={openingCode === order.code}
                                     className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer whitespace-nowrap"
                                   >
                                     Ver / Editar CheckList
@@ -2914,6 +2599,7 @@ export default function OrdersManager() {
                                     onClick={() =>
                                       handleOpenNoChecklistReview(order)
                                     }
+                                    disabled={openingCode === order.code}
                                     className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
                                   >
                                     Ver / Editar Revisión
@@ -2945,7 +2631,7 @@ export default function OrdersManager() {
                                       ))
                                     ) : (
                                       <p className="text-xs text-slate-500">
-                                        No hay tareas listadas en esta orden.
+                                        {getEmptyTasksText(order)}
                                       </p>
                                     )}
                                   </div>
@@ -2954,6 +2640,7 @@ export default function OrdersManager() {
                             </div>
                           );
                         })}
+                        {loadMoreIn("no_checklist:reviewed")}
                       </div>
                     )}
                   </section>
@@ -2966,7 +2653,7 @@ export default function OrdersManager() {
       {/* ============================================================== */}
       {/* VISTA 4: ÓRDENES ANULADAS (ESTADO 3) */}
       {/* ============================================================== */}
-      {activeTab === "annulled" && (
+      {isReady && activeTab === "annulled" && (
         <div className="space-y-5">
           {/* Encabezado y Métricas */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-3">
@@ -2980,18 +2667,18 @@ export default function OrdersManager() {
             </div>
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-800">
-                Total: {filteredAnnulled.length}
+                Total: {totals.annulled}
               </span>
               <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
-                Sin revisar: {filteredAnnulledPending.length}
+                Sin revisar: {totals.annulledPending}
               </span>
               <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-                Revisadas: {filteredAnnulledReviewed.length}
+                Revisadas: {totals.annulledReviewed}
               </span>
             </div>
           </div>
 
-          {filteredAnnulled.length === 0 ? (
+          {totals.annulled === 0 ? (
             <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
               {hasActiveFilters
                 ? "No hay órdenes截 anuladas que coincidan con los filtros."
@@ -3010,7 +2697,7 @@ export default function OrdersManager() {
                       : "text-slate-600 hover:text-slate-900"
                       }`}
                   >
-                    Todas ({filteredAnnulled.length})
+                    Todas ({totals.annulled})
                   </button>
                   <button
                     type="button"
@@ -3020,7 +2707,7 @@ export default function OrdersManager() {
                       : "text-slate-600 hover:text-rose-700"
                       }`}
                   >
-                    Sin revisar ({filteredAnnulledPending.length})
+                    Sin revisar ({totals.annulledPending})
                   </button>
                   <button
                     type="button"
@@ -3030,7 +2717,7 @@ export default function OrdersManager() {
                       : "text-slate-600 hover:text-emerald-700"
                       }`}
                   >
-                    Revisadas por Admin ({filteredAnnulledReviewed.length})
+                    Revisadas por Admin ({totals.annulledReviewed})
                   </button>
                 </div>
 
@@ -3064,21 +2751,14 @@ export default function OrdersManager() {
                           Órdenes Anuladas Sin Revisar
                         </h4>
                         <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-800">
-                          {filteredAnnulledPending.length}
+                          {totals.annulledPending}
                         </span>
                       </div>
-                      {filteredAnnulledPending.length > 0 && (
+                      {totals.annulledPending > 0 && (
                         <button
                           type="button"
-                          onClick={() => {
-                            setSelectedBatchCodes((prev) => {
-                              const next = new Set(prev);
-                              filteredAnnulledPending.forEach((o) =>
-                                next.add(o.code),
-                              );
-                              return next;
-                            });
-                          }}
+                          onClick={() => handleSelectAll(["annulled:pending"])}
+                          disabled={selectingAll}
                           className="text-xs font-medium text-rose-700 hover:underline cursor-pointer"
                         >
                           Marcar todas para lote
@@ -3086,13 +2766,13 @@ export default function OrdersManager() {
                       )}
                     </div>
 
-                    {filteredAnnulledPending.length === 0 ? (
+                    {totals.annulledPending === 0 ? (
                       <p className="rounded-lg border border-dashed border-slate-200 p-4 text-xs text-slate-500">
                         No hay órdenes anuladas pendientes de revisión.
                       </p>
                     ) : (
                       <div className="grid grid-cols-1 gap-3">
-                        {filteredAnnulledPending.map((order) => {
+                        {ordersIn("annulled:pending").map((order) => {
                           const obsAnulada = order?.info?.obs_anulada;
                           const motivo = Array.isArray(obsAnulada)
                             ? obsAnulada.join(" - ")
@@ -3196,6 +2876,7 @@ export default function OrdersManager() {
                                     onClick={() =>
                                       handleOpenNoChecklistReview(order)
                                     }
+                                    disabled={openingCode === order.code}
                                     className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 active:scale-95 cursor-pointer whitespace-nowrap"
                                   >
                                     Revisar Orden Anulada
@@ -3205,6 +2886,7 @@ export default function OrdersManager() {
                             </div>
                           );
                         })}
+                        {loadMoreIn("annulled:pending")}
                       </div>
                     )}
                   </section>
@@ -3220,18 +2902,18 @@ export default function OrdersManager() {
                           Órdenes Anuladas Revisadas por Administración
                         </h4>
                         <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
-                          {filteredAnnulledReviewed.length}
+                          {totals.annulledReviewed}
                         </span>
                       </div>
                     </div>
 
-                    {filteredAnnulledReviewed.length === 0 ? (
+                    {totals.annulledReviewed === 0 ? (
                       <p className="rounded-lg border border-dashed border-slate-200 p-4 text-xs text-slate-500">
                         No hay órdenes anuladas revisadas aún.
                       </p>
                     ) : (
                       <div className="grid grid-cols-1 gap-3">
-                        {filteredAnnulledReviewed.map((order) => {
+                        {ordersIn("annulled:reviewed").map((order) => {
                           const obsAnulada = order?.info?.obs_anulada;
                           const motivo = Array.isArray(obsAnulada)
                             ? obsAnulada.join(" - ")
@@ -3342,6 +3024,7 @@ export default function OrdersManager() {
                                     onClick={() =>
                                       handleOpenNoChecklistReview(order)
                                     }
+                                    disabled={openingCode === order.code}
                                     className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
                                   >
                                     Ver / Editar Revisión
@@ -3351,6 +3034,7 @@ export default function OrdersManager() {
                             </div>
                           );
                         })}
+                        {loadMoreIn("annulled:reviewed")}
                       </div>
                     )}
                   </section>
@@ -3363,7 +3047,7 @@ export default function OrdersManager() {
       {/* ============================================================== */}
       {/* VISTA 5: ÓRDENES VENCIDAS (ESTADO 4) */}
       {/* ============================================================== */}
-      {activeTab === "expired" && (
+      {isReady && activeTab === "expired" && (
         <div className="space-y-5">
           {/* Encabezado y Métricas */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-3">
@@ -3377,18 +3061,18 @@ export default function OrdersManager() {
             </div>
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
-                Total: {filteredExpired.length}
+                Total: {totals.expired}
               </span>
               <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-800">
-                Sin revisar: {filteredExpiredPending.length}
+                Sin revisar: {totals.expiredPending}
               </span>
               <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-                Revisadas: {filteredExpiredReviewed.length}
+                Revisadas: {totals.expiredReviewed}
               </span>
             </div>
           </div>
 
-          {filteredExpired.length === 0 ? (
+          {totals.expired === 0 ? (
             <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
               {hasActiveFilters
                 ? "No hay órdenes vencidas que coincidan con los filtros."
@@ -3407,7 +3091,7 @@ export default function OrdersManager() {
                       : "text-slate-600 hover:text-slate-900"
                       }`}
                   >
-                    Todas ({filteredExpired.length})
+                    Todas ({totals.expired})
                   </button>
                   <button
                     type="button"
@@ -3417,7 +3101,7 @@ export default function OrdersManager() {
                       : "text-slate-600 hover:text-amber-700"
                       }`}
                   >
-                    Sin revisar ({filteredExpiredPending.length})
+                    Sin revisar ({totals.expiredPending})
                   </button>
                   <button
                     type="button"
@@ -3427,7 +3111,7 @@ export default function OrdersManager() {
                       : "text-slate-600 hover:text-emerald-700"
                       }`}
                   >
-                    Revisadas por Admin ({filteredExpiredReviewed.length})
+                    Revisadas por Admin ({totals.expiredReviewed})
                   </button>
                 </div>
 
@@ -3461,21 +3145,14 @@ export default function OrdersManager() {
                           Órdenes Vencidas Sin Revisar
                         </h4>
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
-                          {filteredExpiredPending.length}
+                          {totals.expiredPending}
                         </span>
                       </div>
-                      {filteredExpiredPending.length > 0 && (
+                      {totals.expiredPending > 0 && (
                         <button
                           type="button"
-                          onClick={() => {
-                            setSelectedBatchCodes((prev) => {
-                              const next = new Set(prev);
-                              filteredExpiredPending.forEach((o) =>
-                                next.add(o.code),
-                              );
-                              return next;
-                            });
-                          }}
+                          onClick={() => handleSelectAll(["expired:pending"])}
+                          disabled={selectingAll}
                           className="text-xs font-medium text-amber-700 hover:underline cursor-pointer"
                         >
                           Marcar todas para lote
@@ -3483,13 +3160,13 @@ export default function OrdersManager() {
                       )}
                     </div>
 
-                    {filteredExpiredPending.length === 0 ? (
+                    {totals.expiredPending === 0 ? (
                       <p className="rounded-lg border border-dashed border-slate-200 p-4 text-xs text-slate-500">
                         No hay órdenes vencidas pendientes de revisión.
                       </p>
                     ) : (
                       <div className="grid grid-cols-1 gap-3">
-                        {filteredExpiredPending.map((order) => {
+                        {ordersIn("expired:pending").map((order) => {
                           const specId = order?.info?.["Especialidad_id"];
                           const specLabel = getSpecialityLabel(specId);
                           const specBadge = getSpecialityBadgeStyle(specId);
@@ -3586,6 +3263,7 @@ export default function OrdersManager() {
                                     onClick={() =>
                                       handleOpenNoChecklistReview(order)
                                     }
+                                    disabled={openingCode === order.code}
                                     className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 active:scale-95 cursor-pointer whitespace-nowrap"
                                   >
                                     Revisar Orden Vencida
@@ -3595,6 +3273,7 @@ export default function OrdersManager() {
                             </div>
                           );
                         })}
+                        {loadMoreIn("expired:pending")}
                       </div>
                     )}
                   </section>
@@ -3610,18 +3289,18 @@ export default function OrdersManager() {
                           Órdenes Vencidas Revisadas por Administración
                         </h4>
                         <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
-                          {filteredExpiredReviewed.length}
+                          {totals.expiredReviewed}
                         </span>
                       </div>
                     </div>
 
-                    {filteredExpiredReviewed.length === 0 ? (
+                    {totals.expiredReviewed === 0 ? (
                       <p className="rounded-lg border border-dashed border-slate-200 p-4 text-xs text-slate-500">
                         No hay órdenes vencidas revisadas aún.
                       </p>
                     ) : (
                       <div className="grid grid-cols-1 gap-3">
-                        {filteredExpiredReviewed.map((order) => {
+                        {ordersIn("expired:reviewed").map((order) => {
                           const specId = order?.info?.["Especialidad_id"];
                           const specLabel = getSpecialityLabel(specId);
                           const specBadge = getSpecialityBadgeStyle(specId);
@@ -3725,6 +3404,7 @@ export default function OrdersManager() {
                                     onClick={() =>
                                       handleOpenNoChecklistReview(order)
                                     }
+                                    disabled={openingCode === order.code}
                                     className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
                                   >
                                     Ver / Editar Revisión
@@ -3734,6 +3414,7 @@ export default function OrdersManager() {
                             </div>
                           );
                         })}
+                        {loadMoreIn("expired:reviewed")}
                       </div>
                     )}
                   </section>
@@ -3748,6 +3429,8 @@ export default function OrdersManager() {
       {/* ============================================================== */}
       <BatchApprovalModal
         isOpen={batchModalOpen}
+        loading={batchLoading}
+        selectedCount={selectedBatchCodes.size}
         activeTab={activeTab}
         selectedBatchOrders={selectedBatchOrders}
         batchCountWithComments={batchCountWithComments}
@@ -3796,6 +3479,8 @@ export default function OrdersManager() {
  */
 function BatchApprovalModal({
   isOpen,
+  loading,
+  selectedCount,
   activeTab,
   selectedBatchOrders,
   batchCountWithComments,
@@ -3809,6 +3494,8 @@ function BatchApprovalModal({
 
   return (
     <BatchApprovalModalContent
+      loading={loading}
+      selectedCount={selectedCount}
       activeTab={activeTab}
       selectedBatchOrders={selectedBatchOrders}
       batchCountWithComments={batchCountWithComments}
@@ -3822,6 +3509,8 @@ function BatchApprovalModal({
 }
 
 function BatchApprovalModalContent({
+  loading,
+  selectedCount,
   activeTab,
   selectedBatchOrders,
   batchCountWithComments,
@@ -3836,6 +3525,9 @@ function BatchApprovalModalContent({
     activeTab === "annulled" ||
     activeTab === "expired" ||
     activeTab === "no_checklist";
+
+  // Dejaron de estar pendientes entre que se seleccionaron y ahora
+  const skipped = loading ? 0 : selectedCount - selectedBatchOrders.length;
 
   const handleConfirm = () => {
     onExecute(localBatchNote);
@@ -3878,8 +3570,19 @@ function BatchApprovalModalContent({
 
         {/* Contenido del Modal */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          {skipped > 0 && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900">
+              {skipped} de las seleccionadas ya no están pendientes y no se incluyen: alguien las
+              revisó o cambió mientras tanto.
+            </div>
+          )}
+
           {/* Alerta contextual */}
-          {activeTab === "annulled" ? (
+          {loading ? (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
+              Cargando las {selectedCount} órdenes seleccionadas...
+            </div>
+          ) : activeTab === "annulled" ? (
             <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-950">
               <div className="font-bold flex items-center gap-1.5 text-rose-900">
                 <span>Órdenes Anuladas Seleccionadas ({selectedBatchOrders.length}):</span>

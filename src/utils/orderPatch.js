@@ -99,7 +99,8 @@ const resolveStatus = (order, patch, tasks) => {
   // Anular o vencer no puede borrar un trabajo que ya se terminó.
   if (wanted === 3) return current === 2 ? 2 : 3;
   if (wanted === 4) return current === 2 || current === 3 ? current : 4;
-  if (current === 3) return 3;
+  // Una anulada solo vuelve si alguien la reactiva a propósito.
+  if (current === 3) return set.obs_anulada === null ? calculateOrderStatus(tasks) : 3;
   if (current === 2 && !tasksChanged) return 2;
   // Al quitar al responsable la orden vuelve a la lista de pendientes por
   // asignar, aunque ya tenga alguna tarea hecha.

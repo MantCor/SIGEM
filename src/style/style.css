@@ -161,7 +161,7 @@
   @apply inline-flex items-center gap-0.5 rounded-lg bg-hover p-0.5;
 
   & > button {
-    @apply min-h-8 cursor-pointer rounded-md px-3 text-sm font-medium text-ink-2 transition-colors hover:text-ink pointer-coarse:min-h-10;
+    @apply min-h-8 cursor-pointer rounded-md px-3 text-sm font-medium whitespace-nowrap text-ink-2 transition-colors hover:text-ink pointer-coarse:min-h-10;
   }
 
   & > button[aria-pressed="true"] {

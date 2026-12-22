@@ -944,7 +944,7 @@ export default function AssignOrden({
 
       try {
         for (const numeric of numericCodes) {
-          await cancelOrder(numeric, reasonLabel, trimmedComment, user?.code);
+          await cancelOrder(numeric, reasonLabel, trimmedComment, user);
         }
 
         setOrders((prev) =>

@@ -1,12 +1,29 @@
-/** Agrega o modifica una especialidad. Se usa en el usuario nuevo y en la lista. */
-import { useEffect, useState } from "react";
+/** Agrega o modifica una especialidad. Se usa en su ventana y en la de usuario. */
+import { useEffect, useId, useRef, useState } from "react";
+import { ModalError, ModalFooter } from "@/components/Modal";
+import { inputClass } from "@/components/metricas/controls";
 import { listOrdersWithoutSpeciality, saveSpeciality } from "@/utils/APIdb";
-import { getPdfCode, getSpecialities, normalizeSpeciality } from "@/utils/specialities";
-import { Field, buttonClass, inputClass, primaryButtonClass } from "@/components/metricas/controls";
+import { MAX_NAME_LENGTH, cleanName, getNameError } from "@/utils/names";
+import { getPdfCode, normalizeSpeciality, useSpecialities } from "@/utils/specialities";
 
-export default function SpecialityForm({ speciality, onSaved, onCancel }) {
+function getCodeError(code, others) {
+  if (!code) return "";
+  if (getPdfCode(code) !== code || code.length < 2 || code.length > 10) {
+    return "Usa entre 2 y 10 letras o números, sin espacios ni signos.";
+  }
+  const owner = others.find((speciality) => speciality.code === code);
+  return owner ? `Ya existe: el código ${code} es de «${owner.name}».` : "";
+}
+
+export default function SpecialityForm({ speciality, inline = false, onBusy, onSaved, onCancel }) {
+  const id = useId();
+  const nameInput = useRef(null);
+  const codeInput = useRef(null);
+  const saving = useRef(false);
+  const specialities = useSpecialities();
   const [name, setName] = useState(speciality?.name ?? "");
   const [code, setCode] = useState(speciality?.code ?? "");
+  const [checked, setChecked] = useState(false);
   const [unknown, setUnknown] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -21,112 +38,157 @@ export default function SpecialityForm({ speciality, onSaved, onCancel }) {
     };
   }, []);
 
-  const handleSave = async () => {
-    if (busy) return;
-    const cleanName = name.trim();
-    const cleanCode = normalizeSpeciality(code);
-    const others = getSpecialities().filter((s) => s.id !== speciality?.id);
+  const others = specialities.filter((other) => other.id !== speciality?.id);
+  const cleanCode = normalizeSpeciality(code);
+  const nameProblem = getNameError(name, others.map((other) => other.name), "de la especialidad");
+  const codeProblem = getCodeError(cleanCode, others);
+  const show = (problem) => (checked || problem.startsWith("Ya existe") ? problem : "");
+  const nameError = show(nameProblem);
+  const codeError = show(codeProblem);
 
-    if (!cleanName) return setError("Escribe un nombre para la especialidad.");
-    if (others.some((s) => normalizeSpeciality(s.name) === normalizeSpeciality(cleanName))) {
-      return setError("Ya existe una especialidad con ese nombre.");
-    }
-    if (cleanCode && (getPdfCode(cleanCode) !== cleanCode || cleanCode.length < 2 || cleanCode.length > 10)) {
-      return setError("El código debe tener entre 2 y 10 letras o números, sin espacios.");
-    }
-    const sameCode = cleanCode && others.find((s) => s.code === cleanCode);
-    if (sameCode) return setError(`El código ${cleanCode} ya es de ${sameCode.name}.`);
-
-    setBusy(true);
+  const save = async () => {
+    if (saving.current) return;
+    setChecked(true);
     setError("");
+    if (nameProblem) return nameInput.current?.focus();
+    if (codeProblem) return codeInput.current?.focus();
+
+    saving.current = true;
+    setBusy(true);
+    onBusy?.(true);
     try {
-      onSaved(await saveSpeciality({ id: speciality?.id, name: cleanName, code: cleanCode }));
+      const result = await saveSpeciality({
+        id: speciality?.id,
+        name: cleanName(name),
+        code: cleanCode,
+      });
+      onBusy?.(false);
+      const { speciality: saved, movedOrders } = result;
+      onSaved({
+        speciality: saved,
+        message:
+          `Especialidad «${saved.name}» guardada.` +
+          (movedOrders
+            ? ` Ahora le corresponden ${movedOrders} órdenes que estaban sin especialidad.`
+            : ""),
+      });
     } catch (err) {
       setError(err?.message || "No se pudo guardar la especialidad.");
       setBusy(false);
+      onBusy?.(false);
+    } finally {
+      saving.current = false;
     }
   };
 
-  // No es un <form>: puede ir dentro del formulario del usuario.
+  // No es un <form>: puede ir dentro del formulario de usuario.
   const handleKeyDown = (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
-      handleSave();
+      save();
     }
   };
 
+  const actions = (
+    <>
+      <button type="button" className="btn" disabled={busy} onClick={onCancel}>
+        {inline ? "Cancelar" : "Volver"}
+      </button>
+      <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>
+        {busy ? "Guardando…" : speciality ? "Guardar cambios" : "Crear especialidad"}
+      </button>
+    </>
+  );
+
   return (
-    <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label={speciality ? "Nombre" : "Nueva especialidad"}>
-          <input
-            type="text"
-            className={inputClass}
-            value={name}
-            maxLength={40}
-            autoFocus
-            placeholder="Ej.: Mantenedores"
-            disabled={busy}
-            onChange={(e) => {
-              setName(e.target.value);
-              setError("");
-            }}
-            onKeyDown={handleKeyDown}
-          />
-        </Field>
-        <Field label="Código en el PDF de órdenes (opcional)">
-          <input
-            type="text"
-            className={`${inputClass} uppercase placeholder:normal-case`}
-            value={code}
-            maxLength={10}
-            placeholder="Ej.: ELP es Eléctrico"
-            disabled={busy}
-            onChange={(e) => {
-              setCode(e.target.value);
-              setError("");
-            }}
-            onKeyDown={handleKeyDown}
-          />
-        </Field>
+    <div className={inline ? "space-y-4 rounded-lg border border-line-strong p-3" : "space-y-4"}>
+      <div>
+        <label htmlFor={`${id}-name`} className="mb-1 block text-sm font-semibold">
+          {inline ? "Nombre de la especialidad nueva" : "Nombre"}
+        </label>
+        <input
+          ref={nameInput}
+          id={`${id}-name`}
+          type="text"
+          className={inputClass}
+          value={name}
+          maxLength={MAX_NAME_LENGTH}
+          autoFocus
+          data-autofocus
+          autoComplete="off"
+          placeholder="Ej.: Lubricación"
+          aria-invalid={Boolean(nameError)}
+          aria-describedby={nameError ? `${id}-name-error` : undefined}
+          disabled={busy}
+          onChange={(event) => {
+            setName(event.target.value);
+            setError("");
+          }}
+          onKeyDown={handleKeyDown}
+        />
+        {nameError ? (
+          <p id={`${id}-name-error`} role="alert" className="mt-1 text-sm text-bad-ink">
+            {nameError}
+          </p>
+        ) : null}
       </div>
-      <p className="text-xs text-slate-600">
-        Con el código, SIGEM reconoce las órdenes de esta especialidad. Sin él, se puede
-        asignar a personas, pero no recibirá órdenes.
-      </p>
-      {unknown.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
-          <span>Órdenes cargadas sin especialidad:</span>
-          {unknown.map((group) => (
-            <button
-              key={group.code}
-              type="button"
-              className="cursor-pointer rounded border border-slate-300 bg-white px-2 py-1 font-semibold hover:bg-slate-100"
-              title={`Usar el código ${group.code}: ${group.text}`}
-              disabled={busy}
-              onClick={() => {
-                setCode(group.code);
-                setError("");
-              }}
-            >
-              {group.code} ({group.count})
-            </button>
-          ))}
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="rounded-lg bg-rose-50 p-2 text-sm text-rose-800">
-          {error}
+
+      <div>
+        <label htmlFor={`${id}-code`} className="mb-1 block text-sm font-semibold">
+          Código en el PDF de órdenes (opcional)
+        </label>
+        <input
+          ref={codeInput}
+          id={`${id}-code`}
+          type="text"
+          className={`${inputClass} uppercase placeholder:normal-case`}
+          value={code}
+          maxLength={10}
+          autoComplete="off"
+          placeholder="Ej.: LUB"
+          aria-invalid={Boolean(codeError)}
+          aria-describedby={codeError ? `${id}-code-error` : `${id}-code-help`}
+          disabled={busy}
+          onChange={(event) => {
+            setCode(event.target.value);
+            setError("");
+          }}
+          onKeyDown={handleKeyDown}
+        />
+        {codeError ? (
+          <p id={`${id}-code-error`} role="alert" className="mt-1 text-sm text-bad-ink">
+            {codeError}
+          </p>
+        ) : null}
+        <p id={`${id}-code-help`} className="muted mt-1">
+          Es la primera palabra de la especialidad en el PDF (ELP es Eléctrico). Sin código se puede
+          asignar a personas, pero no recibe órdenes.
         </p>
-      )}
-      <div className="flex justify-end gap-2">
-        <button type="button" className={buttonClass} disabled={busy} onClick={onCancel}>
-          Cancelar
-        </button>
-        <button type="button" className={primaryButtonClass} disabled={busy} onClick={handleSave}>
-          {busy ? "Guardando…" : speciality ? "Guardar especialidad" : "Agregar especialidad"}
-        </button>
+        {unknown.length ? (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-ink-2">Códigos cargados que nadie tiene:</span>
+            {unknown.map((group) => (
+              <button
+                key={group.code}
+                type="button"
+                className="chip"
+                aria-pressed={cleanCode === group.code}
+                title={group.text}
+                disabled={busy}
+                onClick={() => {
+                  setCode(group.code);
+                  setError("");
+                }}
+              >
+                {group.code} ({group.count} {group.count === 1 ? "orden" : "órdenes"})
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
+
+      <ModalError>{error}</ModalError>
+      {inline ? <div className="flex flex-wrap justify-end gap-2">{actions}</div> : <ModalFooter>{actions}</ModalFooter>}
     </div>
   );
 }

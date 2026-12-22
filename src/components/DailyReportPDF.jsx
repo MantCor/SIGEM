@@ -718,6 +718,7 @@ export const DailyReportDocument = ({
     plannedCount = 0,
     reprogrammedCount = 0,
     overdueCount = 0,
+    cancelledCount = 0,
     completedCount = 0,
     inProgressCount = 0,
     pctPlanned = 0,
@@ -901,7 +902,7 @@ export const DailyReportDocument = ({
               </View>
               <View style={styles.kpiCardDivider} />
               <Text style={[styles.kpiCardFooter, { color: COLORS.slateText }]}>
-                Incluye planificadas, reprogramadas y vencidas
+                Incluye planificadas, reprogramadas, vencidas y {cancelledCount} anuladas
               </Text>
             </View>
 

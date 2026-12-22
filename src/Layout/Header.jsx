@@ -23,40 +23,6 @@ const ROLE_TABS = {
       ),
     },
     {
-      id: "ordersManager",
-      label: "Órdenes",
-      title: "Todas las órdenes y su segunda aprobación",
-      icon: (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          className="size-4 shrink-0"
-        >
-          <path
-            fillRule="evenodd"
-            d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z"
-            clipRule="evenodd"
-          />
-        </svg>
-      ),
-    },
-    {
-      id: "planificado",
-      label: "Planificado",
-      title: "Planificado",
-      icon: (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          className="size-4 shrink-0"
-        >
-          <path d="M15.5 2A1.5 1.5 0 0 0 14 3.5v13a1.5 1.5 0 0 0 1.5 1.5h1a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 16.5 2h-1ZM9.5 6A1.5 1.5 0 0 0 8 7.5v9A1.5 1.5 0 0 0 9.5 18h1a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 10.5 6h-1ZM3.5 10A1.5 1.5 0 0 0 2 11.5v5A1.5 1.5 0 0 0 3.5 18h1A1.5 1.5 0 0 0 6 16.5v-5A1.5 1.5 0 0 0 4.5 10h-1Z" />
-        </svg>
-      ),
-    },
-    {
       id: "adminTools",
       label: "Herramientas",
       title: "Herramientas y Respaldos",
@@ -89,6 +55,42 @@ const ROLE_TABS = {
           className="size-4 shrink-0"
         >
           <path d="M12 3.75a.75.75 0 0 1 .75.75v11a.75.75 0 0 1-1.5 0v-11A.75.75 0 0 1 12 3.75ZM6 8.25a.75.75 0 0 1 .75.75v6.5a.75.75 0 0 1-1.5 0V9a.75.75 0 0 1 .75-.75ZM18 11.25a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0V12a.75.75 0 0 1 .75-.75ZM2 14.25a.75.75 0 0 1 .75.75v.5a.75.75 0 0 1-1.5 0V15a.75.75 0 0 1 .75-.75Z" />
+        </svg>
+      ),
+    },
+    {
+      id: "planificado",
+      onlyAdmin: true,
+      label: "Planificado",
+      title: "Plan de mantención",
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          className="size-4 shrink-0"
+        >
+          <path d="M15.5 2A1.5 1.5 0 0 0 14 3.5v13a1.5 1.5 0 0 0 1.5 1.5h1a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 16.5 2h-1ZM9.5 6A1.5 1.5 0 0 0 8 7.5v9A1.5 1.5 0 0 0 9.5 18h1a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 10.5 6h-1ZM3.5 10A1.5 1.5 0 0 0 2 11.5v5A1.5 1.5 0 0 0 3.5 18h1A1.5 1.5 0 0 0 6 16.5v-5A1.5 1.5 0 0 0 4.5 10h-1Z" />
+        </svg>
+      ),
+    },
+    {
+      id: "ordenes",
+      onlyAdmin: true,
+      label: "Órdenes",
+      title: "Todas las órdenes y su segunda aprobación",
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          className="size-4 shrink-0"
+        >
+          <path
+            fillRule="evenodd"
+            d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z"
+            clipRule="evenodd"
+          />
         </svg>
       ),
     },
@@ -306,7 +308,9 @@ export default function Header() {
 
   const currentTabs = (() => {
     if (!user?.role || isInicio) return [];
-    if (isMetricas) return ROLE_TABS.metricas;
+    if (isMetricas) {
+      return ROLE_TABS.metricas.filter((tab) => !tab.onlyAdmin || user.role === "admin");
+    }
     return ROLE_TABS[user.role] || [];
   })();
 

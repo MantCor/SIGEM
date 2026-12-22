@@ -356,13 +356,15 @@ export default function TaskDetail() {
                 </span>
                 <span>Anexo y Protocolo de Seguridad</span>
               </div>
-              <button
-                type="button"
-                className="text-xs text-blue-700 font-semibold underline"
-                onClick={() => setShowFullAnnex(!showFullAnnex)}
-              >
-                {showFullAnnex ? "Ocultar documento" : "Ver documento completo"}
-              </button>
+              {annex ? (
+                <button
+                  type="button"
+                  className="text-xs text-blue-700 font-semibold underline"
+                  onClick={() => setShowFullAnnex(!showFullAnnex)}
+                >
+                  {showFullAnnex ? "Ocultar documento" : "Ver documento completo"}
+                </button>
+              ) : null}
             </div>
 
             <div
@@ -389,7 +391,9 @@ export default function TaskDetail() {
                 disabled={isFinalizing}
               />
               <span className="text-xs font-bold text-slate-800">
-                Certifico haber leído y comprendido el protocolo de la tarea
+                {annex
+                  ? "Certifico haber leído y comprendido el protocolo de la tarea"
+                  : "Revisé que esta tarea no trae anexo de seguridad"}
               </span>
             </label>
           </section>
@@ -420,7 +424,9 @@ export default function TaskDetail() {
 
             {!form.checkbox ? (
               <div className="text-center py-2 text-xs text-slate-500">
-                Debes confirmar la lectura del anexo arriba para habilitar el formulario.
+                {annex
+                  ? "Debes confirmar la lectura del anexo arriba para habilitar el formulario."
+                  : "Marca la casilla de arriba para habilitar el formulario."}
               </div>
             ) : (
               <div className="space-y-3">

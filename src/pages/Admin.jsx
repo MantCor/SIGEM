@@ -6,12 +6,12 @@
 import React, { useMemo } from "react";
 import { Navigate, useSearchParams } from "react-router";
 import UserManager from "@/components/administrador/component_userManager";
-import OrdersManager from "@/components/administrador/component_ordersManager";
-import Planificado from "@/components/Planificado";
 import AdminTools from "@/components/administrador/component_adminTools";
 
 // Enlaces guardados de cuando estas pestañas vivían aquí
 const MOVED_TABS = {
+  ordersManager: "/metricas?tab=ordenes",
+  planificado: "/metricas?tab=planificado",
   ordersStats: "/metricas",
   ordersPDF: "/metricas?tab=pdf",
 };
@@ -23,16 +23,6 @@ export default function Admin() {
         id: "userManager",
         label: "Administración de Usuarios",
         content: <UserManager />,
-      },
-      {
-        id: "ordersManager",
-        label: "Órdenes",
-        content: <OrdersManager />,
-      },
-      {
-        id: "planificado",
-        label: "Planificado",
-        content: <Planificado />,
       },
       {
         id: "adminTools",
@@ -53,8 +43,7 @@ export default function Admin() {
 
   return (
     <div className="max-w-8xl">
-      {/* Planificado trae su propio margen */}
-      <div className={currentTab.id === "planificado" ? "" : "p-4"}>{currentTab.content}</div>
+      <div className="p-4">{currentTab.content}</div>
     </div>
   );
 }

@@ -2,7 +2,8 @@
  * Cambia una orden que ya está planificada: otra fecha, otra persona, o
  * sacarla de la planificación.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import Modal, { ModalError, ModalFooter } from "@/components/Modal";
 import { getOrderExpirationDetails, planOrders, releaseOrders } from "@/utils/APIdb";
 import { formatChileDate, formatChileISODate, parseChileDateString } from "@/utils/timezone";
 import {
@@ -29,14 +30,6 @@ export default function ChangePlanDialog({ order, maintainers, user, onClose, on
   const [confirmingRelease, setConfirmingRelease] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape" && !busy) onClose();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [busy, onClose]);
 
   // Solo personas de la especialidad de la orden.
   const options = useMemo(() => {
@@ -67,13 +60,12 @@ export default function ChangePlanDialog({ order, maintainers, user, onClose, on
     }
   };
 
-  const handleSave = (event) => {
-    event.preventDefault();
+  const handleSave = () => {
     if (!selected) {
       setError("Elige quién la va a hacer.");
       return;
     }
-    run(
+    return run(
       () =>
         planOrders([order.code], {
           maintainer: selected,
@@ -92,21 +84,16 @@ export default function ChangePlanDialog({ order, maintainers, user, onClose, on
     );
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="change-plan-title"
+    <Modal
+      size="md"
+      title={`Cambiar planificación de la orden ${order.code}`}
+      description={info.Descripcion}
+      busy={busy}
+      onClose={onClose}
+      onSubmit={handleSave}
     >
-      <form
-        onSubmit={handleSave}
-        className="w-full max-w-lg rounded-xl border border-line bg-surface p-5"
-      >
-        <h2 id="change-plan-title" className="text-lg font-bold">
-          Cambiar planificación de la orden {order.code}
-        </h2>
-        <p className="mt-1 text-sm text-ink-2">{info.Descripcion}</p>
-        <p className="mt-2 text-sm">
+      <div>
+        <p className="text-sm">
           Ahora: {plannedDate ? formatChileDate(plannedDate) : "sin fecha"}, con{" "}
           {info.asignado_a_name || "nadie"}.
           {dueDate ? ` Vence el ${formatChileDate(dueDate)}.` : ""}
@@ -166,14 +153,9 @@ export default function ChangePlanDialog({ order, maintainers, user, onClose, on
             día elegido.
           </p>
         ) : null}
-        {error ? (
-          <p role="alert" className="mt-3 rounded-lg bg-bad-soft p-3 text-sm text-bad-ink">
-            {error}
-          </p>
-        ) : null}
 
         {confirmingRelease ? (
-          <div className="mt-5 rounded-lg border border-bad p-3">
+          <div className="mt-3 rounded-lg border border-bad p-3">
             <p className="text-sm">
               La orden quedará sin fecha ni responsable y volverá a la lista de
               Planificar.
@@ -198,16 +180,15 @@ export default function ChangePlanDialog({ order, maintainers, user, onClose, on
             </div>
           </div>
         ) : (
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+          <ModalFooter>
             <button
               type="button"
-              className="btn btn-ghost px-2 text-bad-ink"
+              className="btn btn-ghost mr-auto px-2 text-bad-ink"
               onClick={() => setConfirmingRelease(true)}
               disabled={busy}
             >
               Quitar de la planificación
             </button>
-            <div className="flex gap-2">
               <button type="button" className={buttonClass} onClick={onClose} disabled={busy}>
                 Cancelar
               </button>
@@ -218,10 +199,10 @@ export default function ChangePlanDialog({ order, maintainers, user, onClose, on
               >
                 {busy ? "Guardando…" : "Guardar cambio"}
               </button>
-            </div>
-          </div>
+          </ModalFooter>
         )}
-      </form>
-    </div>
+        <ModalError>{error}</ModalError>
+      </div>
+    </Modal>
   );
 }

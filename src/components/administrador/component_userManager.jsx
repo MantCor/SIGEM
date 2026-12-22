@@ -12,7 +12,9 @@ import { useAuth } from "@/Context/AuthContext";
 import { VIEWS } from "@/utils/views";
 import { getSpeciality, getSpecialityName, useSpecialities } from "@/utils/specialities";
 import RolesManager from "@/components/administrador/RolesManager";
+import RoleForm from "@/components/administrador/RoleForm";
 import SpecialitiesManager from "@/components/administrador/SpecialitiesManager";
+import Modal, { ModalError, ModalFooter } from "@/components/Modal";
 import SpecialityForm from "@/components/administrador/SpecialityForm";
 
 let Activity = ActivityStable ?? unstable_Activity;
@@ -65,8 +67,14 @@ export default function UserManager() {
 
   // Filtros
   const [searchTerm, setSearchTerm] = useState("");
-  const [specialityFilter, setSpecialityFilter] = useState("all");
-  const [roleFilter, setRoleFilter] = useState("all");
+  const [chosenSpeciality, setSpecialityFilter] = useState("all");
+  const [chosenRole, setRoleFilter] = useState("all");
+  // Si se eliminó lo que se estaba filtrando, se vuelve a mostrar todo.
+  const specialityFilter =
+    chosenSpeciality === "none" || specialities.some((s) => String(s.id) === chosenSpeciality)
+      ? chosenSpeciality
+      : "all";
+  const roleFilter = roleLabels[chosenRole] ? chosenRole : "all";
   const [statusFilter, setStatusFilter] = useState("all");
 
   // Ordenamiento de columnas
@@ -75,7 +83,10 @@ export default function UserManager() {
     direction: "asc",
   });
 
+  const lastRefresh = useRef(0);
   const refresh = useCallback(async () => {
+    // Si llega tarde una respuesta anterior, no reemplaza a la más nueva.
+    const turn = ++lastRefresh.current;
     setUsersError(null);
     setActionError(null);
     try {
@@ -85,15 +96,17 @@ export default function UserManager() {
         listRoles(),
         loadSpecialities(),
       ]);
+      if (turn !== lastRefresh.current) return;
       setCanAddSpecialities(available);
       setUsers(Array.isArray(list) ? list : []);
       setCustomRoles(roles);
     } catch (error) {
+      if (turn !== lastRefresh.current) return;
       setUsersError(
         error?.message || "No se pudieron obtener los usuarios registrados."
       );
     } finally {
-      setLoadingUsers(false);
+      if (turn === lastRefresh.current) setLoadingUsers(false);
     }
   }, []);
 
@@ -1070,7 +1083,15 @@ function getInitials(name) {
 function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSelf, onClose }) {
   const specialities = useSpecialities();
   const [addingSpeciality, setAddingSpeciality] = useState(false);
-  const [specialityNotice, setSpecialityNotice] = useState("");
+  const [addingRole, setAddingRole] = useState(false);
+  const [nestedBusy, setNestedBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  // El rol recién creado se puede elegir antes de que se actualice la lista.
+  const [createdRole, setCreatedRole] = useState(null);
+  const roles =
+    createdRole && !customRoles.roles.some((r) => r.id === createdRole.id)
+      ? [...customRoles.roles, createdRole]
+      : customRoles.roles;
   const isEdit = mode === "edit" && user;
   const initialForm = useMemo(() => {
     if (isEdit) {
@@ -1103,14 +1124,16 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
       setBusy(false);
       setSignatureTouched(false);
       setAddingSpeciality(false);
-      setSpecialityNotice("");
+      setAddingRole(false);
+      setNestedBusy(false);
+      setNotice("");
     }
   }, [initialForm, visible]);
 
   if (!visible) return null;
 
   const getView = (roleKey) =>
-    customRoles.roles.find((r) => r.id === roleKey)?.view ?? roleKey;
+    roles.find((r) => r.id === roleKey)?.view ?? roleKey;
   const view = getView(form.role);
   const isSpecialityRequired = Boolean(VIEWS[view]?.needsSpeciality);
 
@@ -1142,6 +1165,12 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
     if (busy) return;
 
     setError(null);
+    if (addingRole || addingSpeciality) {
+      setError(
+        `Termina o cancela ${addingRole ? "el rol nuevo" : "la especialidad nueva"} antes de guardar el usuario.`,
+      );
+      return;
+    }
 
     const numericCode = Number.parseInt(form.code, 10);
     if (!Number.isFinite(numericCode) || numericCode <= 0) {
@@ -1234,95 +1263,36 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
   };
 
   const modalTitle = isEdit
-    ? `Editar Usuario #${user?.code ?? ""}`
-    : "Agregar Nuevo Usuario";
+    ? `Editar usuario ${user?.code ?? ""}`
+    : "Nuevo usuario";
   const submitLabel = isEdit ? "Guardar cambios" : "Crear usuario";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-      <div className="w-full max-w-xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
-        {/* Cabecera del Modal */}
-        <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth="2"
-                stroke="currentColor"
-                className="size-5"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z"
-                />
-              </svg>
-            </span>
-            <div>
-              <h2 className="text-base font-bold text-slate-900">
-                {modalTitle}
-              </h2>
-              <p className="text-xs text-slate-500">
-                {isEdit
-                  ? "Actualiza los datos del usuario y gestiona su firma digital"
-                  : "Completa la información requerida para dar de alta el perfil"}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleClose}
-            disabled={busy}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-600 transition"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-              strokeWidth="2"
-              stroke="currentColor"
-              className="size-5"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        {/* Formulario */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[calc(85vh-5rem)] overflow-y-auto">
-          {error ? (
-            <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth="2"
-                stroke="currentColor"
-                className="size-4 shrink-0 text-red-600"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
-              </svg>
-              <span>{error}</span>
-            </div>
-          ) : null}
-
+    <Modal
+      title={modalTitle}
+      description={
+        isEdit
+          ? "Cambia sus datos, su contraseña o su firma."
+          : "Con el código y la contraseña podrá entrar a SIGEM."
+      }
+      busy={busy || nestedBusy}
+      onClose={handleClose}
+      onSubmit={handleSubmit}
+    >
           {/* Grilla de Campos: Código y Nombre */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label
                 htmlFor="user-code"
-                className="mb-1 block text-xs font-semibold text-slate-700"
+                className="mb-1 block text-sm font-semibold text-slate-700"
               >
-                Código / Legajo <span className="text-rose-500">*</span>
+                Código <span className="text-rose-500">*</span>
               </label>
               <input
                 id="user-code"
                 type="number"
                 min="1"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100 disabled:text-slate-500 transition"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100 disabled:text-slate-500 transition"
                 value={form.code}
                 onChange={handleFieldChange("code")}
                 disabled={busy || isEdit}
@@ -1330,7 +1300,7 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
                 required
               />
               {isEdit && (
-                <span className="mt-1 block text-[10px] text-slate-400">
+                <span className="mt-1 block text-xs text-ink-2">
                   El código no puede modificarse una vez creado.
                 </span>
               )}
@@ -1339,14 +1309,14 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
             <div className="sm:col-span-2">
               <label
                 htmlFor="user-name"
-                className="mb-1 block text-xs font-semibold text-slate-700"
+                className="mb-1 block text-sm font-semibold text-slate-700"
               >
-                Nombre Completo <span className="text-rose-500">*</span>
+                Nombre completo <span className="text-rose-500">*</span>
               </label>
               <input
                 id="user-name"
                 type="text"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 transition"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 transition"
                 value={form.name}
                 onChange={handleFieldChange("name")}
                 disabled={busy}
@@ -1361,13 +1331,13 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
             <div>
               <label
                 htmlFor="user-role"
-                className="mb-1 block text-xs font-semibold text-slate-700"
+                className="mb-1 block text-sm font-semibold text-slate-700"
               >
-                Rol Asignado <span className="text-rose-500">*</span>
+                Rol <span className="text-rose-500">*</span>
               </label>
               <select
                 id="user-role"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 transition"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 transition"
                 value={form.role}
                 onChange={handleFieldChange("role")}
                 disabled={busy || (isEdit && isSelf)}
@@ -1379,9 +1349,9 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
                     {label}
                   </option>
                 ))}
-                {customRoles.roles.length ? (
+                {roles.length ? (
                   <optgroup label="Roles propios">
-                    {customRoles.roles.map((role) => (
+                    {roles.map((role) => (
                       <option key={role.id} value={role.id}>
                         {role.name}
                       </option>
@@ -1393,21 +1363,37 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
                 {isEdit && isSelf
                   ? "No puedes cambiar tu propio rol."
                   : VIEWS[view]
-                    ? `Verá la página de ${VIEWS[view].label}.`
+                    ? view === "metricas"
+                      ? `Verá ${VIEWS[view].label.toLowerCase()}.`
+                      : `Verá lo mismo que ${VIEWS[view].label}.`
                     : ""}
               </span>
+              {customRoles.available && !(isEdit && isSelf) && !addingRole ? (
+                <button
+                  type="button"
+                  className="mt-1 min-h-8 cursor-pointer text-sm font-semibold text-accent-ink hover:underline"
+                  disabled={busy}
+                  onClick={() => {
+                    setNotice("");
+                    setAddingSpeciality(false);
+                    setAddingRole(true);
+                  }}
+                >
+                  Crear otro rol
+                </button>
+              ) : null}
             </div>
 
             <div>
               <label
                 htmlFor="user-speciality"
-                className="mb-1 block text-xs font-semibold text-slate-700"
+                className="mb-1 block text-sm font-semibold text-slate-700"
               >
                 Especialidad {isSpecialityRequired && <span className="text-rose-500">*</span>}
               </label>
               <select
                 id="user-speciality"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100 disabled:text-slate-400 transition"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100 disabled:text-slate-400 transition"
                 value={form.speciality}
                 onChange={handleFieldChange("speciality")}
                 disabled={busy || !isSpecialityRequired}
@@ -1426,55 +1412,73 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
               </select>
               {!isSpecialityRequired ? (
                 <span className="mt-1 block text-xs text-slate-600">
-                  Solo se pide para las vistas de Supervisor y Mantenedor.
+                  Solo se pide a quienes ven la página de Supervisor o Mantenedor.
                 </span>
               ) : canAddSpecialities && !addingSpeciality ? (
                 <button
                   type="button"
-                  className="mt-1 cursor-pointer text-xs font-semibold text-blue-700 hover:underline"
+                  className="mt-1 min-h-8 cursor-pointer text-sm font-semibold text-accent-ink hover:underline"
                   disabled={busy}
                   onClick={() => {
-                    setSpecialityNotice("");
+                    setNotice("");
+                    setAddingRole(false);
                     setAddingSpeciality(true);
                   }}
                 >
-                  + Agregar otra especialidad
+                  Crear otra especialidad
                 </button>
               ) : null}
             </div>
           </div>
 
-          {addingSpeciality && isSpecialityRequired && (
-            <SpecialityForm
-              onCancel={() => setAddingSpeciality(false)}
-              onSaved={({ speciality, movedOrders }) => {
-                setForm((prev) => ({ ...prev, speciality: String(speciality.id) }));
-                setAddingSpeciality(false);
-                setSpecialityNotice(
-                  `"${speciality.name}" quedó guardada y elegida.` +
-                    (movedOrders ? ` Órdenes ya cargadas que ahora le corresponden: ${movedOrders}.` : ""),
-                );
+          {addingRole ? (
+            <RoleForm
+              inline
+              roles={roles}
+              onBusy={setNestedBusy}
+              onCancel={() => setAddingRole(false)}
+              onSaved={(role) => {
+                setCreatedRole(role);
+                setForm((prev) => ({
+                  ...prev,
+                  role: role.id,
+                  speciality: VIEWS[role.view]?.needsSpeciality ? prev.speciality : "",
+                }));
+                setAddingRole(false);
+                setNotice(`Rol «${role.name}» creado y elegido.`);
               }}
             />
-          )}
-          {specialityNotice && (
-            <p role="status" className="rounded-lg bg-emerald-50 p-2 text-sm text-emerald-900">
-              {specialityNotice}
+          ) : null}
+          {addingSpeciality && isSpecialityRequired ? (
+            <SpecialityForm
+              inline
+              onBusy={setNestedBusy}
+              onCancel={() => setAddingSpeciality(false)}
+              onSaved={({ speciality, message }) => {
+                setForm((prev) => ({ ...prev, speciality: String(speciality.id) }));
+                setAddingSpeciality(false);
+                setNotice(message);
+              }}
+            />
+          ) : null}
+          {notice ? (
+            <p role="status" className="rounded-lg bg-ok-soft p-3 text-sm text-ok-ink">
+              {notice}
             </p>
-          )}
+          ) : null}
 
           {/* Campo Contraseña */}
           <div>
             <label
               htmlFor="user-password"
-              className="mb-1 block text-xs font-semibold text-slate-700"
+              className="mb-1 block text-sm font-semibold text-slate-700"
             >
-              {isEdit ? "Actualizar Contraseña" : "Contraseña Temporal"} {!isEdit && <span className="text-rose-500">*</span>}
+              {isEdit ? "Nueva contraseña" : "Contraseña temporal"} {!isEdit && <span className="text-rose-500">*</span>}
             </label>
             <input
               id="user-password"
               type="password"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 transition"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 transition"
               value={form.password}
               onChange={handleFieldChange("password")}
               disabled={busy}
@@ -1491,10 +1495,10 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
           <div>
             <div className="mb-1 flex items-center justify-between">
               <label className="block text-xs font-semibold text-slate-700">
-                Firma Digitalizada (Opcional)
+                Firma (opcional)
               </label>
               {form.signature && (
-                <span className="text-[11px] font-medium text-emerald-600 flex items-center gap-1">
+                <span className="text-xs font-medium text-emerald-600 flex items-center gap-1">
                   <span className="size-1.5 rounded-full bg-emerald-500"></span>
                   Firma presente
                 </span>
@@ -1505,52 +1509,21 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
               onChange={handleSignatureChange}
               disabled={busy}
             />
-            <p className="mt-1.5 text-[11px] text-slate-500">
-              Dibuja la firma en el recuadro con el mouse o en pantalla táctil. Quedará guardada en el perfil local para su uso en firmas de órdenes.
+            <p className="mt-1.5 text-xs text-slate-500">
+              Dibújala con el mouse o con el dedo. Se usa para firmar las órdenes.
             </p>
           </div>
 
-          {/* Pie de Acciones */}
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
-            <button
-              type="button"
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
-              onClick={handleClose}
-              disabled={busy}
-            >
+          <ModalError>{error}</ModalError>
+          <ModalFooter>
+            <button type="button" className="btn" onClick={handleClose} disabled={busy || nestedBusy}>
               Cancelar
             </button>
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-500 active:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 transition disabled:opacity-50"
-              disabled={busy}
-            >
-              {busy ? (
-                <>
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    strokeWidth="2"
-                    stroke="currentColor"
-                    className="size-3.5 animate-spin"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"
-                    />
-                  </svg>
-                  <span>Guardando...</span>
-                </>
-              ) : (
-                <span>{submitLabel}</span>
-              )}
+            <button type="submit" className="btn btn-primary" disabled={busy || nestedBusy}>
+              {busy ? "Guardando…" : submitLabel}
             </button>
-          </div>
-        </form>
-      </div>
-    </div>
+          </ModalFooter>
+    </Modal>
   );
 }
 
@@ -1674,16 +1647,13 @@ function SignaturePad({ value, onChange, disabled = false }) {
           onPointerLeave={handlePointerLeave}
         />
         {!value && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-300 select-none">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-slate-500 select-none">
             Dibuja tu firma aquí
           </div>
         )}
       </div>
 
-      <div className="mt-2.5 flex items-center justify-between">
-        <span className="text-[10px] text-slate-400">
-          Formato digital PNG transparente
-        </span>
+      <div className="mt-2.5 flex items-center justify-end">
         <button
           type="button"
           className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-800 transition disabled:opacity-50"

@@ -4,6 +4,8 @@
  * gestión de colas de mutación, autenticación aislada y evaluador de expiración.
  */
 import { getPdfCode, getSpecialities, setCustomSpecialities } from "./specialities";
+import { cleanName, getNameKey } from "@/utils/names";
+import { BUILT_IN_ROLES, VIEWS } from "@/utils/views";
 import { supabase } from "@/utils/supabase";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -293,10 +295,18 @@ const isTransientError = (error) => {
   return /fetch|network|load failed|timeout|abort/i.test(error?.message || "");
 };
 
-const describeRejection = (error) =>
-  error?.status === 403 || error?.code === "42501"
-    ? "El servidor no permite que tu usuario haga este cambio."
-    : `El servidor rechazó el cambio: ${error?.message || "motivo desconocido"}`;
+const describeRejection = (error) => {
+  if (error?.status === 403 || error?.code === "42501") {
+    return "El servidor no permite que tu usuario haga este cambio.";
+  }
+  if (Number(error?.status) === 401) {
+    return "Tu sesión venció. Sal, vuelve a entrar e intenta de nuevo.";
+  }
+  if (isTransientError(error)) {
+    return "El servidor no respondió. Revisa la conexión e intenta de nuevo.";
+  }
+  return `El servidor rechazó el cambio: ${error?.message || "motivo desconocido"}`;
+};
 
 const toRejection = (error) =>
   Object.assign(new Error(describeRejection(error)), {
@@ -1091,6 +1101,11 @@ const MIGRATION_HINT =
 const isMissingInDatabase = (error) =>
   ["42P01", "42883", "PGRST202", "PGRST205"].includes(error?.code);
 
+// Sin este límite, un servidor que no contesta dejaría la ventana esperando.
+const CATALOG_TIMEOUT_MS = 10000;
+const runCatalogQuery = async (query) =>
+  throwIfError(await query.abortSignal(AbortSignal.timeout(CATALOG_TIMEOUT_MS)));
+
 /**
  * Roles creados por el administrador. Cada uno usa una de las vistas de la
  * página; la vista se guarda también en usuarios.role, que es lo que revisan
@@ -1099,8 +1114,8 @@ const isMissingInDatabase = (error) =>
 export async function listRoles() {
   if (navigator.onLine) {
     try {
-      const roles = throwIfError(
-        await supabase.from("roles").select("*").order("name", { ascending: true }),
+      const roles = await runCatalogQuery(
+        supabase.from("roles").select("*").order("name", { ascending: true }),
       );
       await setCacheItem(CACHE_ROLES_KEY, roles);
       return { available: true, roles };
@@ -1117,47 +1132,73 @@ const requireConnection = (action) => {
 };
 
 const explainRoleError = (error) => {
+  if (error?.isExplained) return error;
   if (isMissingInDatabase(error)) return new Error(MIGRATION_HINT);
-  if (error?.code === "23505") return new Error("Ya existe un rol con ese nombre.");
+  if (["23505", "23514"].includes(error?.code)) {
+    return new Error("Ya existe un rol con ese nombre.");
+  }
   if (["23503", "23001"].includes(error?.code)) {
     return new Error("Hay usuarios con este rol. Cámbialos a otro antes de eliminarlo.");
   }
   return toRejection(error);
 };
 
+const explained = (message) => Object.assign(new Error(message), { isExplained: true });
+
+/**
+ * Compara con lo que hay ahora en el servidor: la lista en pantalla puede tener
+ * minutos y otra persona pudo crear, renombrar o eliminar algo.
+ */
+async function checkCatalog(table, { id, name, builtInNames }) {
+  const rows = await runCatalogQuery(supabase.from(table).select("id, name"));
+  if (id && !rows.some((row) => row.id === id)) {
+    throw explained("Ya no existe: otra persona lo eliminó.");
+  }
+  if (name === undefined) return;
+  const key = getNameKey(name);
+  const taken = [...builtInNames, ...rows.filter((row) => row.id !== id).map((row) => row.name)]
+    .find((other) => getNameKey(other) === key);
+  if (taken) throw explained(`Ya existe «${taken}». Usa otro nombre.`);
+}
+
+const requireSavedRow = (rows) => {
+  if (!rows?.length) throw Object.assign(new Error("sin permiso"), { status: 403 });
+  return rows[0];
+};
+
 /** Crea un rol o, si trae id, lo modifica. */
 export async function saveRole({ id, name, view }) {
   requireConnection("guardar un rol");
-  const values = { name: name.trim(), view };
+  const values = { name: cleanName(name), view };
   const table = supabase.from("roles");
   try {
-    const rows = throwIfError(
-      await (id
-        ? table.update(values).eq("id", id).select()
-        : table.insert(values).select()),
+    await checkCatalog("roles", {
+      id,
+      name: values.name,
+      builtInNames: BUILT_IN_ROLES.map((key) => VIEWS[key].label),
+    });
+    return requireSavedRow(
+      await runCatalogQuery(
+        id ? table.update(values).eq("id", id).select() : table.insert(values).select(),
+      ),
     );
-    if (!rows?.length) {
-      throw Object.assign(new Error("sin permiso"), { status: 403 });
-    }
-    notifyUsersChanged("roles-updated");
-    return rows[0];
   } catch (err) {
     throw explainRoleError(err);
+  } finally {
+    // También si falló: la lista en pantalla puede estar atrasada.
+    notifyUsersChanged("roles-updated");
   }
 }
 
 export async function deleteRole(id) {
   requireConnection("eliminar un rol");
   try {
-    const rows = throwIfError(
-      await supabase.from("roles").delete().eq("id", id).select(),
-    );
-    if (!rows?.length) {
-      throw Object.assign(new Error("sin permiso"), { status: 403 });
-    }
-    notifyUsersChanged("roles-updated");
+    await checkCatalog("roles", { id });
+    requireSavedRow(await runCatalogQuery(supabase.from("roles").delete().eq("id", id).select()));
   } catch (err) {
     throw explainRoleError(err);
+  } finally {
+    notifyUsersChanged("roles-updated");
   }
 }
 
@@ -1168,7 +1209,7 @@ export async function loadSpecialities() {
   if (navigator.onLine) {
     try {
       setCustomSpecialities(
-        throwIfError(await supabase.from("especialidades").select("id, name, code")),
+        await runCatalogQuery(supabase.from("especialidades").select("id, name, code")),
       );
     } catch (err) {
       if (isMissingInDatabase(err)) {
@@ -1205,8 +1246,9 @@ export async function listOrdersWithoutSpeciality() {
 }
 
 const explainSpecialityError = (error) => {
+  if (error?.isExplained) return error;
   if (isMissingInDatabase(error)) return new Error(MIGRATION_HINT);
-  if (error?.code === "23505") {
+  if (["23505", "23514"].includes(error?.code)) {
     return new Error("Ya existe una especialidad con ese nombre o ese código.");
   }
   if (["23503", "23001"].includes(error?.code)) {
@@ -1221,23 +1263,25 @@ const explainSpecialityError = (error) => {
  */
 export async function saveSpeciality({ id, name, code }) {
   requireConnection("guardar una especialidad");
-  const values = { name: name.trim(), code: code || null };
+  const values = { name: cleanName(name), code: code || null };
   const table = supabase.from("especialidades");
   let speciality;
   try {
-    const rows = throwIfError(
-      await (id
-        ? table.update(values).eq("id", id).select()
-        : table.insert(values).select()),
+    await checkCatalog("especialidades", {
+      id,
+      name: values.name,
+      builtInNames: getSpecialities().filter((s) => s.builtIn).map((s) => s.name),
+    });
+    speciality = requireSavedRow(
+      await runCatalogQuery(
+        id ? table.update(values).eq("id", id).select() : table.insert(values).select(),
+      ),
     );
-    if (!rows?.length) {
-      throw Object.assign(new Error("sin permiso"), { status: 403 });
-    }
-    speciality = rows[0];
   } catch (err) {
     throw explainSpecialityError(err);
+  } finally {
+    await loadSpecialities();
   }
-  await loadSpecialities();
 
   let movedOrders = 0;
   if (speciality.code) {
@@ -1264,16 +1308,15 @@ export async function saveSpeciality({ id, name, code }) {
 export async function deleteSpeciality(id) {
   requireConnection("eliminar una especialidad");
   try {
-    const rows = throwIfError(
-      await supabase.from("especialidades").delete().eq("id", id).select(),
+    await checkCatalog("especialidades", { id });
+    requireSavedRow(
+      await runCatalogQuery(supabase.from("especialidades").delete().eq("id", id).select()),
     );
-    if (!rows?.length) {
-      throw Object.assign(new Error("sin permiso"), { status: 403 });
-    }
   } catch (err) {
     throw explainSpecialityError(err);
+  } finally {
+    await loadSpecialities();
   }
-  await loadSpecialities();
 }
 
 // CLIENTE AISLADO SINGLETON PARA CREACIÓN DE USUARIOS
@@ -1507,32 +1550,20 @@ export async function listOrdersSupervisor(specialityId) {
   );
 }
 
-/**
- * PLANIFICADO: órdenes con responsable, de una especialidad o de todas.
- * @param {number|string|Object|null} [optionsOrSpecId] - specialityId o { specialityId }
- */
-export async function listOrdersPlanificado(optionsOrSpecId = null) {
-  const raw =
-    typeof optionsOrSpecId === "object"
-      ? optionsOrSpecId?.specialityId
-      : optionsOrSpecId;
-  const sid = toInt(raw ?? "");
+/** PLANIFICADO: órdenes de una especialidad o de todas, con o sin responsable. */
+export async function listOrdersPlanificado(specialityId = null) {
+  const sid = toInt(specialityId ?? "");
   const bySpeciality = Number.isFinite(sid);
 
   return expireOverdueOrders(
     await queryOrders(
       (table) => {
-        const query = table
-          .select("code,info,tasks,updated_at")
-          .not("info->>asignado_a_code", "is", null);
+        const query = table.select("code,info,tasks,updated_at");
         return bySpeciality
           ? query.filter("info->>Especialidad_id", "eq", String(sid))
           : query;
       },
-      {
-        matches: (order) =>
-          isAssigned(order) && (!bySpeciality || hasSpeciality(sid)(order)),
-      },
+      { matches: (order) => !bySpeciality || hasSpeciality(sid)(order) },
     ),
   );
 }
@@ -1796,21 +1827,80 @@ const assertOpen = (order) => {
   if (status === 3) throw new Error(`La orden ${order.code} está anulada.`);
 };
 
-export async function cancelOrder(orderCode, reason, detail, userCode) {
+const cancelWith = ({ reason, detail, by }) => {
+  const timestamp = new Date().toISOString();
+  const texts = [reason, detail].map((text) => String(text ?? "").trim());
+  return (order) => {
+    assertOpen(order);
+    const info = order.info || {};
+    const history = addToHistory(info, {
+      fecha_asignacion:
+        info.Fecha_Asignada || info.fecha_asignacion || info["F inicial"] || toPlanDate(),
+      asignado_a_code: toInt(info.asignado_a_code) || null,
+      asignado_a_name: info.asignado_a_name ?? null,
+      asignado_por_code: by?.code ?? null,
+      asignado_por_name: by?.name ?? null,
+      timestamp,
+      accion: "anulada",
+      motivo: texts.filter(Boolean).join(": "),
+    });
+    return {
+      info: {
+        ...info,
+        status: 3,
+        obs_anulada: texts,
+        code_orden_anulada: by?.code == null ? null : String(by.code),
+        historial_asignaciones: history,
+        asignaciones: history,
+      },
+    };
+  };
+};
+
+export async function cancelOrder(orderCode, reason, detail, by) {
+  return changeOrder(orderCode, cancelWith({ reason, detail, by }), {
+    reason: "order-cancelled",
+  });
+}
+
+/** Anula varias órdenes. Queda en su historial y se pueden reactivar. */
+export async function cancelOrders(orderCodes, options) {
+  return changeOrders(orderCodes, cancelWith(options), { reason: "order-cancelled" });
+}
+
+/** Deshace una anulación: conserva la fecha y la persona que tenía. */
+export async function restoreOrder(orderCode, { reason, by } = {}) {
+  const timestamp = new Date().toISOString();
   return changeOrder(
     orderCode,
     (order) => {
-      assertOpen(order);
+      const info = order.info || {};
+      if (toInt(info.status) !== 3) {
+        throw new Error(`La orden ${order.code} ya no está anulada.`);
+      }
+      const history = addToHistory(info, {
+        fecha_asignacion:
+          info.Fecha_Asignada || info.fecha_asignacion || info["F inicial"] || toPlanDate(),
+        asignado_a_code: toInt(info.asignado_a_code) || null,
+        asignado_a_name: info.asignado_a_name ?? null,
+        asignado_por_code: by?.code ?? null,
+        asignado_por_name: by?.name ?? null,
+        timestamp,
+        accion: "reactivada",
+        ...(reason ? { motivo: reason } : {}),
+      });
       return {
         info: {
-          ...(order.info || {}),
-          status: 3,
-          obs_anulada: [String(reason ?? "").trim(), String(detail ?? "").trim()],
-          code_orden_anulada: userCode == null ? null : String(userCode),
+          ...info,
+          status: calculateOrderStatus(order.tasks?.data),
+          obs_anulada: null,
+          code_orden_anulada: null,
+          historial_asignaciones: history,
+          asignaciones: history,
         },
       };
     },
-    { reason: "order-cancelled" },
+    { reason: "order-restored" },
   );
 }
 
@@ -2689,10 +2779,12 @@ const addToHistory = (info, entry) => {
  * misma fecha.
  *
  * @param {Array<number|string>} orderCodes
- * @param {{ maintainer?: {code, name}, date?: Date|string, reason?: string, by?: object }} plan
+ * Con `extra` queda marcada como trabajo extra.
+ *
+ * @param {{ maintainer?: {code, name}, date?: Date|string, reason?: string, by?: object, extra?: boolean }} plan
  * @returns {Promise<{ successful: Array<object>, failed: Array<{code, error}> }>}
  */
-export async function planOrders(orderCodes, { maintainer, date, reason, by } = {}) {
+export async function planOrders(orderCodes, { maintainer, date, reason, by, extra } = {}) {
   const requestedDate = date
     ? toPlanDate(typeof date === "string" ? parseChileDateString(date) : date)
     : null;
@@ -2731,11 +2823,13 @@ export async function planOrders(orderCodes, { maintainer, date, reason, by } = 
         timestamp,
         ...(wasPlanned ? { accion: "modificada" } : {}),
         ...(reason ? { motivo: reason } : {}),
+        ...(extra ? { extra: true } : {}),
       });
 
       return {
         info: {
           ...info,
+          ...(extra ? { trabajo_extra: true } : {}),
           asignado_a_code: code,
           asignado_a_name: name,
           asignado_por_code: by?.code ?? null,
@@ -2751,6 +2845,165 @@ export async function planOrders(orderCodes, { maintainer, date, reason, by } = 
     },
     { reason: "orders-planned" },
   );
+}
+
+// Las órdenes que vienen del PDF traen su propio número. Los trabajos que se
+// escriben en SIGEM usan uno aparte para no chocar con ellas.
+const EXTRA_CODE_START = 900000001;
+const EXTRA_CODE_ATTEMPTS = 5;
+
+/**
+ * Crea un trabajo que no viene de una pauta y lo deja planificado.
+ * @param {{ title, unit, speciality: {id, name, code}, date: string, maintainer: {code, name}, hours: number, tasks: string[], by: object }} work
+ */
+export async function createExtraOrder({
+  title,
+  unit,
+  speciality,
+  date,
+  maintainer,
+  hours,
+  tasks,
+  by,
+}) {
+  requireConnection("crear un trabajo extra");
+  const plannedDate = toPlanDate(parseChileDateString(date));
+  const steps = tasks.length ? tasks : [title];
+  const entry = {
+    fecha_asignacion: plannedDate,
+    asignado_a_code: Number(maintainer.code),
+    asignado_a_name: maintainer.name,
+    asignado_por_code: by?.code ?? null,
+    asignado_por_name: by?.name ?? null,
+    timestamp: nowISO(),
+    accion: "creada",
+    extra: true,
+  };
+  const info = {
+    Descripcion: title,
+    "N Unidad": unit,
+    Especialidad: speciality.code || speciality.name,
+    Especialidad_id: speciality.id,
+    "F inicial": plannedDate.replace(/\/20(\d\d)$/, "/$1"),
+    "Frec. Dias": null,
+    Clase: "TRABAJO EXTRA",
+    trabajo_extra: true,
+    prioridad: 3,
+    h_estimadas: hours,
+    hs_reales: 0,
+    fecha_inicio: null,
+    fecha_fin: null,
+    status: 0,
+    obs_anulada: null,
+    code_orden_anulada: null,
+    checkListDict: {},
+    asignado_a_code: entry.asignado_a_code,
+    asignado_a_name: entry.asignado_a_name,
+    asignado_por_code: entry.asignado_por_code,
+    asignado_por_name: entry.asignado_por_name,
+    Fecha_Asignada: plannedDate,
+    fecha_asignacion: plannedDate,
+    fecha_planificada: plannedDate,
+    historial_asignaciones: [entry],
+    asignaciones: [entry],
+  };
+  const taskRows = {
+    data: steps.map((step) => ({
+      Taller: speciality.code || "",
+      Descripcion: step,
+      "Hs Estim": Math.round((hours / steps.length) * 100) / 100,
+      status: 0,
+      init_task: null,
+      end_task: null,
+    })),
+    Tasks_N: steps.length,
+    h_estimadas: hours,
+  };
+
+  try {
+    const [last] = throwIfError(
+      await supabase
+        .from("orders")
+        .select("code")
+        .gte("code", EXTRA_CODE_START)
+        .order("code", { ascending: false })
+        .limit(1),
+    );
+    let code = last ? toInt(last.code) + 1 : EXTRA_CODE_START;
+    for (let attempt = 1; ; attempt += 1) {
+      const response = await supabase
+        .from("orders")
+        .insert({
+          code,
+          info: { ...info, "Numero orden": String(code) },
+          tasks: taskRows,
+          protocolos: [],
+          updated_at: nowISO(),
+        })
+        .select();
+      // Otra persona pudo tomar el mismo número recién.
+      if (response.error?.code === "23505" && attempt < EXTRA_CODE_ATTEMPTS) {
+        code += 1;
+        continue;
+      }
+      const [saved] = throwIfError(response) || [];
+      if (!saved) throw Object.assign(new Error("sin permiso"), { status: 403 });
+      await mergeOrdersIntoCache([saved]);
+      notifyOrdersChanged("extra-order-created");
+      return saved;
+    }
+  } catch (err) {
+    throw toRejection(err);
+  }
+}
+
+// --- MÁQUINAS CON MANTENCIÓN ---
+
+/**
+ * Cada cambio es una fila nueva: vale la última de cada día y máquina, y las
+ * anteriores quedan como historial. `available` es falso si el servidor aún no
+ * tiene la tabla.
+ */
+export async function listMachinePlan({ from, to }) {
+  if (!navigator.onLine) return { available: true, offline: true, changes: [] };
+  try {
+    const changes = await fetchAllInChunks((start, end) =>
+      supabase
+        .from("plan_maquinas")
+        .select("*")
+        .gte("fecha", from)
+        .lte("fecha", to)
+        .order("id", { ascending: true })
+        .range(start, end),
+    );
+    return { available: true, changes };
+  } catch (err) {
+    if (isMissingInDatabase(err)) return { available: false, changes: [] };
+    throw toRejection(err);
+  }
+}
+
+/**
+ * @param {Array<{ fecha: string, maquina: string, estado: "con"|"sin"|"quitada" }>} changes
+ */
+export async function saveMachinePlan(changes, { reason, by } = {}) {
+  if (!changes.length) return;
+  requireConnection("guardar las máquinas de la semana");
+  try {
+    throwIfError(
+      await supabase.from("plan_maquinas").insert(
+        changes.map((change) => ({
+          ...change,
+          motivo: reason || null,
+          por_code: by?.code ?? null,
+          por_name: by?.name ?? null,
+        })),
+      ),
+    );
+  } catch (err) {
+    throw isMissingInDatabase(err) ? new Error(MIGRATION_HINT) : toRejection(err);
+  }
+  window.dispatchEvent(new Event("machine-plan:changed"));
 }
 
 /**

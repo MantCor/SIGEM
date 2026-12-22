@@ -39,6 +39,26 @@ revoke all on function public.sigem_es_admin() from public, anon;
 grant execute on function public.sigem_vista() to authenticated;
 grant execute on function public.sigem_es_admin() to authenticated;
 
+-- Dos nombres con la misma clave son el mismo: no cuentan mayúsculas, tildes,
+-- signos ni el plural. Es la misma regla de getNameKey() en la página.
+create or replace function public.sigem_clave_nombre(p_nombre text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select regexp_replace(
+    btrim(regexp_replace(
+      translate(
+        lower(translate(p_nombre, 'ÁÉÍÓÚÀÈÌÒÙÄËÏÖÜÂÊÎÔÛÑÇ', 'AEIOUAEIOUAEIOUAEIOUNC')),
+        'áéíóúàèìòùäëïöüâêîôûñç', 'aeiouaeiouaeiouaeiounc'
+      ),
+      '[^a-z0-9]+', ' ', 'g'
+    )),
+    '([a-z]{3})(es|s|e)(?= |$)', '\1', 'g'
+  )
+$$;
+
 -- 2. Roles propios ----------------------------------------------------------
 
 create table if not exists public.roles (
@@ -48,7 +68,14 @@ create table if not exists public.roles (
   created_at timestamptz not null default now()
 );
 
-create unique index if not exists roles_name_unico on public.roles (lower(btrim(name)));
+-- Si esto falla, ya hay dos roles con el mismo nombre: cambia uno y repite.
+drop index if exists public.roles_name_unico;
+create unique index if not exists roles_nombre_unico
+  on public.roles (public.sigem_clave_nombre(name));
+alter table public.roles drop constraint if exists roles_nombre_libre;
+alter table public.roles add constraint roles_nombre_libre
+  check (public.sigem_clave_nombre(name) not in
+    ('', 'administrador', 'supervisor', 'mantenedor'));
 
 alter table public.usuarios
   add column if not exists role_id uuid references public.roles (id) on delete restrict;
@@ -205,8 +232,13 @@ create table if not exists public.especialidades (
   created_at timestamptz not null default now()
 );
 
-create unique index if not exists especialidades_name_unico
-  on public.especialidades (lower(btrim(name)));
+drop index if exists public.especialidades_name_unico;
+create unique index if not exists especialidades_nombre_unico
+  on public.especialidades (public.sigem_clave_nombre(name));
+alter table public.especialidades drop constraint if exists especialidades_nombre_libre;
+alter table public.especialidades add constraint especialidades_nombre_libre
+  check (public.sigem_clave_nombre(name) not in
+    ('', 'electrico', 'mecanico', 'autonomo'));
 create unique index if not exists especialidades_code_unico
   on public.especialidades (code);
 

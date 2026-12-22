@@ -1,13 +1,9 @@
 /**
- * Módulo de Planificación de Mantenimiento - SIGEM
- * 
- * Layout de 12 columnas:
- * - Fila 1: Selector Año+Semana (2 cols) | Calendario 5 días con día seleccionado al centro (10 cols)
- * - Fila 2: Filtro Especialidad (2 cols) | Día seleccionado (8 cols) | Botón Planificar (1 col) | Botón Inicio/Fin (1 col)
- * - Filas 3-7: Segmento Horario (2 cols) | Segregación Máquinas 1..N (8 cols) | Métricas generales y desglose (2 cols)
- * 
- * Pop-up de Planificación:
- * Implementa AssignOrden (component_assignOrden.jsx).
+ * Planificado: el plan de mantención de los días elegidos en el calendario.
+ *
+ * - Seguimiento: cómo va el plan, órdenes por máquina y cronología de un día.
+ * - Planificar: máquinas con mantención, pautas y trabajos extra.
+ * - Historial: quién cambió qué.
  */
 
 import { getSpeciality, useSpecialities } from "@/utils/specialities";
@@ -19,20 +15,21 @@ import {
     SERVICES,
     parseMachineCode,
     getOrderUnidad,
-    matchesMachine,
     getISOWeekAndYear,
     parseAnyOrderDate,
-    extractOrderWeekInfo,
 } from "@/utils/orderFilters";
 import {
     formatChileISODate,
-    startOfChileDay,
-    addChileDays,
     formatChileDate,
     parseChileDateString,
 } from "@/utils/timezone";
-import AssignOrden from "@/components/supervisor/component_assignOrden";
+import { formatDayNumeric, formatDayShort, formatRange, getWeekRange, isInRange, listDays } from "@/utils/dateRange";
+import { getMachineKey, isAssignedOrder, isExtra, listMachineKeys } from "@/utils/maintenancePlan";
 import ChangePlanDialog from "@/components/planificacion/ChangePlanDialog";
+import PlanHistory from "@/components/planificacion/PlanHistory";
+import PlanningView from "@/components/planificacion/PlanningView";
+import RangeCalendar, { DateRangeField } from "@/components/planificacion/RangeCalendar";
+import { useMachinePlan } from "@/components/planificacion/useMachinePlan";
 import { downloadDailyReportPdf } from "@/components/DailyReportPDF";
 
 // ==========================================
@@ -641,128 +638,43 @@ const getOrderTargetISODate = (order) => {
 };
 
 /**
- * Evalúa si una orden coincide con una fecha ISO (YYYY-MM-DD).
- * Verifica si alguna asignación en historial_asignaciones / asignaciones coincide con esa fecha,
- * o si la fecha objetivo principal de la orden coincide.
+ * Días en que una orden estuvo planificada (según su historial) más su fecha
+ * principal. Se calcula una vez por orden: el calendario la consulta por día.
  */
-const orderMatchesDate = (order, targetIso) => {
-    if (!targetIso) return false;
-    const assignments = getOrderAssignments(order);
-    if (assignments.length > 0) {
-        const hasMatch = assignments.some((a) => {
-            // Quitarla de la planificación no la planifica para ese día.
-            if (a?.accion === "liberada") return false;
-            const raw = a?.fecha_asignacion || a?.timestamp;
-            const iso = parseISODateString(raw);
-            if (iso && iso === targetIso) return true;
-            const d = parseAnyOrderDate(raw);
-            return d && formatChileISODate(d) === targetIso;
-        });
-        if (hasMatch) return true;
+const orderDates = new WeakMap();
+const getOrderDates = (order) => {
+    let dates = orderDates.get(order);
+    if (!dates) {
+        dates = new Set(
+            getOrderAssignments(order)
+                // Quitarla de la planificación no la planifica para ese día.
+                .filter((a) => a?.accion !== "liberada")
+                .map((a) => parseISODateString(a?.fecha_asignacion || a?.timestamp)),
+        );
+        dates.add(getOrderTargetISODate(order));
+        dates.delete(null);
+        orderDates.set(order, dates);
     }
-    return getOrderTargetISODate(order) === targetIso;
+    return dates;
 };
 
-/**
- * Obtiene todas las semanas { week, year, key } a las que pertenece una orden
- * evaluando historial_asignaciones / asignaciones, fecha_fin y extractOrderWeekInfo.
- */
-const getOrderWeeks = (order) => {
-    const weeks = [];
-    const seen = new Set();
-
-    const addDate = (d) => {
-        if (!d) return;
-        let parsed = null;
-        if (d instanceof Date && !isNaN(d.getTime())) {
-            parsed = d;
-        } else if (typeof d === "string") {
-            const trimmed = d.trim();
-            if (trimmed.includes("T") || trimmed.includes("Z")) {
-                const temp = new Date(trimmed);
-                if (!isNaN(temp.getTime())) parsed = temp;
-            }
-            if (!parsed) parsed = parseAnyOrderDate(trimmed);
-        }
-        if (parsed) {
-            const w = getISOWeekAndYear(parsed);
-            if (w && Number.isFinite(w.week) && Number.isFinite(w.year)) {
-                const key = `${w.year}-${w.week}`;
-                if (!seen.has(key)) {
-                    seen.add(key);
-                    weeks.push({ ...w, key });
-                }
-            }
-        }
-    };
-
-    const status = Number(order?.info?.status ?? order?.status);
-    const assignments = getOrderAssignments(order);
-    if (assignments.length > 0) {
-        assignments.forEach((a) => {
-            addDate(a?.fecha_asignacion || a?.timestamp);
-        });
-    } else if (status === 4) {
-        // Para órdenes en estado 4 ("No Realizadas"): si no tiene fecha de asignación, a "F inicial"
-        const fAsig = order?.info?.Fecha_Asignada || order?.info?.fecha_asignacion;
-        const fIni =
-            order?.info?.["F inicial"] ??
-            order?.info?.["F_inicial"] ??
-            order?.info?.["Fecha Inicio"] ??
-            order?.info?.fecha_inicio;
-        if (fAsig) {
-            addDate(fAsig);
-        } else if (fIni) {
-            addDate(fIni);
-        }
-    } else {
-        // Para los demás estados: si no existen historial_asignaciones ni asignaciones, usar info.fecha_fin
-        const rawFin =
-            order?.info?.fecha_fin ??
-            order?.fecha_fin ??
-            order?.info?.["F Real Ejecucion"] ??
-            order?.info?.["Fecha Real Ejecucion"];
-        if (rawFin) {
-            addDate(rawFin);
-        }
-    }
-
-    const targetIso = getOrderTargetISODate(order);
-    if (targetIso) {
-        addDate(targetIso);
-    }
-
-    if (status !== 4) {
-        const fallbackW = extractOrderWeekInfo(order);
-        if (fallbackW && Number.isFinite(fallbackW.week) && Number.isFinite(fallbackW.year)) {
-            const key = `${fallbackW.year}-${fallbackW.week}`;
-            if (!seen.has(key)) {
-                seen.add(key);
-                weeks.push({ ...fallbackW, key });
-            }
-        }
-    }
-
-    return weeks;
-};
-
-/**
- * Evalúa si una orden pertenece a una semana específica (formato "YYYY-WW")
- */
-const orderMatchesWeek = (order, weekKey) => {
-    if (!weekKey) return false;
-    const weeks = getOrderWeeks(order);
-    return weeks.some((w) => w.key === weekKey);
-};
+const orderMatchesDate = (order, targetIso) => Boolean(targetIso) && getOrderDates(order).has(targetIso);
+const orderMatchesRange = (order, range) =>
+    [...getOrderDates(order)].some((iso) => isInRange(iso, range));
 
 /**
  * Determina si una orden está reprogramada:
  * 1. Tiene más de un historial_asignaciones o asignaciones.
  * 2. O no se realizó en la fecha asignada y está en estado 1 (Asignada).
  * 3. O tiene banderas de reprogramada/reasignada en el historial o info.
+ *
+ * Anular o reactivar no es reprogramar.
  */
 const isOrderReprogrammed = (order, referenceDate = null) => {
-    const hist = getOrderAssignments(order);
+    if (Number(order?.info?.status ?? order?.status) === 3) return false;
+    const hist = getOrderAssignments(order).filter(
+        (h) => !["anulada", "reactivada"].includes(h?.accion),
+    );
     if (hist.length > 1) return true;
     if (hist.some((h) => h?.reprogramada || h?.reasignada || h?.motivo)) return true;
     if (order?.info?.reprogramada || order?.info?.reprogramado || order?.info?.reasignada) return true;
@@ -965,7 +877,7 @@ const describeOrderState = (status, isReprogrammed = false) => {
 };
 
 const NOTICE_CLASS =
-    "fixed right-3 bottom-8 left-3 z-50 rounded-xl border border-current px-4 py-3 text-sm font-semibold shadow-xl sm:left-auto sm:max-w-sm";
+    "fixed top-28 right-3 left-3 z-50 mx-auto w-fit max-w-md rounded-xl border border-current px-4 py-3 text-sm font-semibold shadow-xl md:top-16";
 
 function Chevron({ left, down }) {
     return (
@@ -983,6 +895,12 @@ function Chevron({ left, down }) {
         </svg>
     );
 }
+
+const SECTIONS = [
+    { id: "tracking", label: "Seguimiento" },
+    { id: "planning", label: "Planificar pautas" },
+    { id: "history", label: "Historial" },
+];
 
 export default function Planificado() {
     const { user } = useAuth();
@@ -1004,14 +922,28 @@ export default function Planificado() {
     }, [activeUser, isSupervisor]);
 
     // Estados de datos
-    const [orders, setOrders] = useState([]);
+    const [allOrders, setAllOrders] = useState([]);
+    // El seguimiento es de lo que tiene responsable; planificar usa también el resto.
+    const orders = useMemo(() => allOrders.filter(isAssignedOrder), [allOrders]);
     const [maintainers, setMaintainers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
     // Estados de calendario y navegación
-    const [selectedDate, setSelectedDate] = useState(() => startOfChileDay(new Date()) || new Date());
-    const [viewScope, setViewScope] = useState("day"); // "day" o "week"
+    const [range, setRange] = useState(() => getWeekRange(formatChileISODate()));
+    const days = useMemo(() => listDays(range), [range]);
+    const isSingleDay = range.from === range.to;
+    // Día que muestran la cronología, la jornada y el reporte diario.
+    const [selectedDateISO, setSelectedDateISO] = useState(() => formatChileISODate());
+    const selectedDate = useMemo(() => parseChileDateString(selectedDateISO), [selectedDateISO]);
+    const [section, setSection] = useState("tracking"); // "tracking" | "planning" | "history"
+    const machinePlan = useMachinePlan(range);
+
+    const changeRange = useCallback((next) => {
+        const today = formatChileISODate();
+        setRange(next);
+        setSelectedDateISO(isInRange(today, next) ? today : next.from);
+    }, []);
 
     // Filtros
     const [specialityFilter, setSpecialityFilter] = useState([]); // Array de IDs numéricos seleccionados por admin: [] = todas
@@ -1063,8 +995,6 @@ export default function Planificado() {
 
     const effectiveSpecialityKey = useMemo(() => effectiveSpecialityFilter.join(","), [effectiveSpecialityFilter]);
 
-    // Estado del modal de planificación
-    const [showAssignModal, setShowAssignModal] = useState(false);
     const [changingOrder, setChangingOrder] = useState(null);
     const [planNotice, setPlanNotice] = useState("");
 
@@ -1076,7 +1006,6 @@ export default function Planificado() {
     const [pdfNotice, setPdfNotice] = useState(null);
 
     // Sesión de Mantenimiento (Inicio/Fin) persistida por fecha
-    const selectedDateISO = useMemo(() => formatChileISODate(selectedDate), [selectedDate]);
     const [maintenanceActive, setMaintenanceActive] = useState(false);
     const [maintenanceStartTime, setMaintenanceStartTime] = useState(null);
     const [elapsedMinutes, setElapsedMinutes] = useState(0);
@@ -1103,7 +1032,7 @@ export default function Planificado() {
     // cambio automatico del filtro de maquinas a Todas al cambiar de dia o cambiar de vista diaria/semana o especialidad
     useEffect(() => {
         setSelectedMachine("all");
-    }, [selectedDate, viewScope, effectiveSpecialityKey]);
+    }, [range, effectiveSpecialityKey]);
 
     // Temporizador de sesión de mantenimiento activa
     useEffect(() => {
@@ -1170,7 +1099,7 @@ export default function Planificado() {
                 listUsers(),
             ]);
 
-            setOrders(Array.isArray(ordersData) ? ordersData : []);
+            setAllOrders(Array.isArray(ordersData) ? ordersData : []);
 
             const maintUsers = (Array.isArray(usersData) ? usersData : []).filter(
                 (u) => u.role === "mantenedor" && u.active !== false
@@ -1204,8 +1133,6 @@ export default function Planificado() {
         };
     }, [selectedDate]);
 
-    const currentWeekKey = `${currentWeekInfo.year}-${currentWeekInfo.week}`;
-
     // Órdenes base para el usuario:
     // Supervisores: solo órdenes de su especialidad asignada.
     // Administradores: todas las órdenes (ambas especialidades).
@@ -1215,27 +1142,6 @@ export default function Planificado() {
         }
         return orders;
     }, [orders, isAdmin, supervisorSpecId]);
-
-    // Semanas disponibles calculadas a partir de las órdenes visibles + semana actual
-    const availableWeeks = useMemo(() => {
-        const weekMap = new Map();
-        const todayWeek = getISOWeekAndYear(new Date());
-        if (todayWeek) {
-            weekMap.set(`${todayWeek.year}-${todayWeek.week}`, todayWeek);
-        }
-
-        userBaseOrders.forEach((o) => {
-            const weeks = getOrderWeeks(o);
-            weeks.forEach((w) => {
-                weekMap.set(w.key, { week: w.week, year: w.year });
-            });
-        });
-
-        return Array.from(weekMap.values()).sort((a, b) => {
-            if (b.year !== a.year) return b.year - a.year;
-            return b.week - a.week;
-        });
-    }, [userBaseOrders]);
 
     const specialities = useSpecialities();
     // Lista dinámica de especialidades (soporta N especialidades desde configuración y datos de órdenes/usuarios)
@@ -1270,115 +1176,21 @@ export default function Planificado() {
         return Array.from(map.values()).sort((a, b) => a.id - b.id);
     }, [specialities, orders, maintainers]);
 
-    // Generación del calendario de 5 días con el día seleccionado al centro
-    // al centro el dia seleccionado (0), a la derecha +1, +2, a la izquierda -1, -2
-    const calendarDays = useMemo(() => {
-        const base = startOfChileDay(selectedDate) || new Date();
-        const todayIso = formatChileISODate(new Date());
-
-        const offsets = [-2, -1, 0, 1, 2];
-        return offsets.map((offset) => {
-            const date = addChileDays(base, offset);
-            const iso = formatChileISODate(date);
-            const isCenter = offset === 0;
-            const isToday = iso === todayIso;
-
-            // Calcular órdenes de ese día (filtradas por especialidad para supervisor o filtro activo de admin)
-            const dayOrdersCount = userBaseOrders.filter((o) => {
-                if (!orderMatchesDate(o, iso)) return false;
-                if (isAdmin && specialityFilter.length > 0) {
-                    const spec = getOrderSpeciality(o);
-                    return spec !== null && specialityFilter.includes(spec);
-                }
-                return true;
-            }).length;
-
-            const dayName = new Intl.DateTimeFormat("es-CL", {
-                timeZone: "America/Santiago",
-                weekday: "short",
-            })
-                .format(date)
-                .toUpperCase()
-                .replace(".", "");
-
-            const monthName = new Intl.DateTimeFormat("es-CL", {
-                timeZone: "America/Santiago",
-                month: "short",
-            })
-                .format(date)
-                .toUpperCase()
-                .replace(".", "");
-
-            const dayNumber = date.getDate();
-
-            return {
-                offset,
-                date,
-                iso,
-                isCenter,
-                isToday,
-                dayName,
-                monthName,
-                dayNumber,
-                dayOrdersCount,
-            };
+    // Órdenes por día que muestra el calendario, con el filtro de especialidad activo.
+    const dayCounts = useMemo(() => {
+        const counts = new Map();
+        userBaseOrders.forEach((o) => {
+            if (isAdmin && specialityFilter.length > 0 && !specialityFilter.includes(getOrderSpeciality(o))) return;
+            getOrderDates(o).forEach((iso) => counts.set(iso, (counts.get(iso) || 0) + 1));
         });
-    }, [selectedDate, userBaseOrders, isAdmin, specialityFilter]);
+        return counts;
+    }, [userBaseOrders, isAdmin, specialityFilter]);
 
-    // Navegación de días y semanas
-    const handleSelectDay = (targetDate) => {
-        setSelectedDate(startOfChileDay(targetDate) || targetDate);
-    };
-
-    const handlePrevDay = () => {
-        setSelectedDate((prev) => addChileDays(prev, -1));
-    };
-
-    const handleNextDay = () => {
-        setSelectedDate((prev) => addChileDays(prev, 1));
-    };
-
-    const handlePrevWeek = () => {
-        setSelectedDate((prev) => addChileDays(prev, -7));
-    };
-
-    const handleNextWeek = () => {
-        setSelectedDate((prev) => addChileDays(prev, 7));
-    };
-
-    const handleJumpToToday = () => {
-        setSelectedDate(startOfChileDay(new Date()) || new Date());
-    };
-
-    const handleSelectWeekChange = (e) => {
-        const val = e.target.value;
-        if (!val) return;
-        const [yStr, wStr] = val.split("-");
-        const year = parseInt(yStr, 10);
-        const week = parseInt(wStr, 10);
-        if (!year || !week) return;
-
-        // Calcular fecha del lunes de esa semana
-        const simple = new Date(year, 0, 1 + (week - 1) * 7);
-        const dow = simple.getDay();
-        const isoMon = simple;
-        if (dow <= 4) {
-            isoMon.setDate(simple.getDate() - simple.getDay() + 1);
-        } else {
-            isoMon.setDate(simple.getDate() + 8 - simple.getDay());
-        }
-        setSelectedDate(startOfChileDay(isoMon) || isoMon);
-    };
-
-    // Filtrado de órdenes para el contexto actual (Día seleccionado o toda la Semana)
+    // Filtrado de órdenes para el contexto actual (los días elegidos)
     const scopedOrders = useMemo(() => {
         return userBaseOrders.filter((o) => {
             // 1. Filtro temporal
-            if (viewScope === "week") {
-                if (!orderMatchesWeek(o, currentWeekKey)) return false;
-            } else {
-                if (!orderMatchesDate(o, selectedDateISO)) return false;
-            }
+            if (!orderMatchesRange(o, range)) return false;
 
             // 2. Filtro de Especialidad (para administrador cuando selecciona 1 o N especialidades)
             if (isAdmin && specialityFilter.length > 0) {
@@ -1392,7 +1204,7 @@ export default function Planificado() {
                 const code = String(o?.code || "").toLowerCase();
                 const unidad = String(getOrderUnidad(o)).toLowerCase();
                 const desc = String(o?.info?.Descripcion || o?.info?.descripcion || "").toLowerCase();
-                const asigInfo = getOrderAssignmentInfo(o, viewScope === "week" ? null : selectedDateISO);
+                const asigInfo = getOrderAssignmentInfo(o, isSingleDay ? selectedDateISO : null);
                 const mant = String(asigInfo.name || o?.info?.asignado_a_name || "").toLowerCase();
                 const histMants = getOrderAssignments(o)
                     .map((a) => a?.asignado_a_name || "")
@@ -1406,16 +1218,14 @@ export default function Planificado() {
 
             return true;
         });
-    }, [userBaseOrders, viewScope, currentWeekKey, selectedDateISO, isAdmin, specialityFilter, searchTerm]);
+    }, [userBaseOrders, range, isSingleDay, selectedDateISO, isAdmin, specialityFilter, searchTerm]);
 
     // Lista de máquinas detectadas en las órdenes filtradas
     const machineGroups = useMemo(() => {
         const groups = {};
 
         scopedOrders.forEach((order) => {
-            const unidad = getOrderUnidad(order);
-            const { machineName } = parseMachineCode(unidad);
-            const mKey = machineName || "OTRAS";
+            const mKey = getMachineKey(order);
 
             if (!groups[mKey]) {
                 groups[mKey] = {
@@ -1436,12 +1246,14 @@ export default function Planificado() {
         let completed = 0;
         let reprogrammed = 0;
         let notDone = 0;
+        let cancelled = 0;
+        let extra = 0;
         let totalEstHours = 0;
 
         const bySpec = Object.fromEntries(
             availableSpecialities.map(({ id }) => [
                 id,
-                { total: 0, completed: 0, reprogrammed: 0, notDone: 0, estHours: 0, orders: [] },
+                { total: 0, cancelled: 0, completed: 0, reprogrammed: 0, notDone: 0, estHours: 0, orders: [] },
             ]),
         );
 
@@ -1450,12 +1262,16 @@ export default function Planificado() {
             const estH = getOrderHours(order);
             const spec = getOrderSpeciality(order);
 
-            totalEstHours += estH;
+            // Lo anulado no es trabajo por hacer.
+            if (status !== 3) totalEstHours += estH;
 
             const isComp = status === 2;
             const isReprog = isOrderReprogrammed(order, selectedDateISO);
-            const isNot = status === 4 || status === 3;
+            const isNot = status === 4;
+            const isCancelled = status === 3;
 
+            if (isCancelled) cancelled++;
+            if (isExtra(order)) extra++;
             if (isComp) completed++;
             if (isReprog) reprogrammed++;
             if (isNot) notDone++;
@@ -1465,20 +1281,22 @@ export default function Planificado() {
                 if (isComp) bySpec[spec].completed++;
                 if (isReprog) bySpec[spec].reprogrammed++;
                 if (isNot) bySpec[spec].notDone++;
-                bySpec[spec].estHours += estH;
+                if (isCancelled) bySpec[spec].cancelled++;
+                else bySpec[spec].estHours += estH;
                 bySpec[spec].orders.push(order);
             }
         });
 
-        const targetDay = viewScope === "week" ? null : selectedDateISO;
+        const targetDay = isSingleDay ? selectedDateISO : null;
         const totalRealHours = calculateRealHoursDelta(scopedOrders, targetDay);
 
-        const pctCompleted = total > 0 ? Math.round((completed / total) * 100) : 0;
-        const pctReprogrammed = total > 0 ? Math.round((reprogrammed / total) * 100) : 0;
-        const pctNotDone = total > 0 ? Math.round((notDone / total) * 100) : 0;
+        const active = total - cancelled;
+        const pctCompleted = active > 0 ? Math.round((completed / active) * 100) : 0;
+        const pctReprogrammed = active > 0 ? Math.round((reprogrammed / active) * 100) : 0;
+        const pctNotDone = active > 0 ? Math.round((notDone / active) * 100) : 0;
 
         const calcSpecPct = (specObj, realH) => {
-            const t = specObj.total;
+            const t = specObj.total - specObj.cancelled;
             return {
                 ...specObj,
                 estHours: Math.round(specObj.estHours * 10) / 10,
@@ -1491,9 +1309,12 @@ export default function Planificado() {
 
         return {
             total,
+            active,
             completed,
             reprogrammed,
             notDone,
+            cancelled,
+            extra,
             totalEstHours: Math.round(totalEstHours * 10) / 10,
             totalRealHours,
             pctCompleted,
@@ -1507,7 +1328,7 @@ export default function Planificado() {
                 ),
             })),
         };
-    }, [scopedOrders, selectedDateISO, viewScope, availableSpecialities]);
+    }, [scopedOrders, selectedDateISO, isSingleDay, availableSpecialities]);
 
     // Agrupación de mantenedores por máquina y especialidad
     const getMaintainerBreakdownForMachine = useCallback((machineOrders) => {
@@ -1525,7 +1346,7 @@ export default function Planificado() {
             const maintMap = new Map();
 
             specOrders.forEach((o) => {
-                const asigInfo = getOrderAssignmentInfo(o, viewScope === "week" ? null : selectedDateISO);
+                const asigInfo = getOrderAssignmentInfo(o, isSingleDay ? selectedDateISO : null);
                 const mCode = asigInfo.code;
                 const mName = asigInfo.name || (mCode ? `Mantenedor #${mCode}` : "Sin Asignar");
                 const key = mCode ? String(mCode) : "unassigned";
@@ -1538,12 +1359,14 @@ export default function Planificado() {
                         estHours: 0,
                         realHours: 0,
                         completedCount: 0,
+                        cancelledCount: 0,
                     });
                 }
 
                 const entry = maintMap.get(key);
                 entry.orders.push(o);
-                entry.estHours += getOrderHours(o);
+                if (Number(o?.info?.status) === 3) entry.cancelledCount += 1;
+                else entry.estHours += getOrderHours(o);
                 entry.realHours += getOrderRealHours(o);
                 if (Number(o?.info?.status ?? o?.status) === 2) {
                     entry.completedCount += 1;
@@ -1551,7 +1374,7 @@ export default function Planificado() {
             });
 
             const maintainersList = Array.from(maintMap.values()).map((m) => {
-                const totalOrd = m.orders.length;
+                const totalOrd = m.orders.length - m.cancelledCount;
                 const compliance = totalOrd > 0 ? Math.round((m.completedCount / totalOrd) * 100) : 0;
                 return {
                     ...m,
@@ -1568,7 +1391,7 @@ export default function Planificado() {
                 maintainers: maintainersList,
             };
         });
-    }, [isAdmin, supervisorSpecId, selectedDateISO, viewScope, availableSpecialities]);
+    }, [isAdmin, supervisorSpecId, selectedDateISO, isSingleDay, availableSpecialities]);
 
     // Mantenedores activos visibles según especialidad del supervisor o filtro de admin
     const visibleMaintainers = useMemo(() => {
@@ -1648,10 +1471,7 @@ export default function Planificado() {
 
             // 3. Sensible al Filtro de Máquina activa en las pestañas
             if (selectedMachine !== "all") {
-                const unidad = getOrderUnidad(o);
-                const { machineName } = parseMachineCode(unidad);
-                const mKey = machineName || "OTRAS";
-                if (mKey !== selectedMachine) return false;
+                if (getMachineKey(o) !== selectedMachine) return false;
             }
 
             // 4. Sensible al Filtro de Búsqueda de texto
@@ -1689,13 +1509,15 @@ export default function Planificado() {
         let inProgress = 0;
         let reprogrammed = 0;
         let notDone = 0;
+        let cancelled = 0;
         let totalEst = 0;
 
         timelineItems.forEach((i) => {
-            totalEst += i.estHours || 0;
+            if (i.status !== 3) totalEst += i.estHours || 0;
             if (i.status === 2) completed++;
+            else if (i.status === 3) cancelled++;
             else if (i.isReprogrammed) reprogrammed++;
-            else if (i.status === 4 || i.status === 3) notDone++;
+            else if (i.status === 4) notDone++;
             else inProgress++;
         });
 
@@ -1707,9 +1529,13 @@ export default function Planificado() {
             inProgress,
             reprogrammed,
             notDone,
+            cancelled,
             totalEst: Math.round(totalEst * 10) / 10,
             totalReal,
-            pctCompleted: timelineItems.length > 0 ? Math.round((completed / timelineItems.length) * 100) : 0,
+            pctCompleted:
+                timelineItems.length > cancelled
+                    ? Math.round((completed / (timelineItems.length - cancelled)) * 100)
+                    : 0,
         };
     }, [timelineItems, chronologyFilteredOrders, selectedDateISO]);
 
@@ -1724,7 +1550,9 @@ export default function Planificado() {
         } else if (timelineStatusFilter === "reprogrammed") {
             list = list.filter((i) => i.isReprogrammed);
         } else if (timelineStatusFilter === "not_done") {
-            list = list.filter((i) => i.status === 4 || i.status === 3);
+            list = list.filter((i) => i.status === 4 && !i.isReprogrammed);
+        } else if (timelineStatusFilter === "cancelled") {
+            list = list.filter((i) => i.status === 3);
         }
 
         list.sort((a, b) => {
@@ -1804,10 +1632,7 @@ export default function Planificado() {
                     if (spec === null || !effectiveSpecialityFilter.includes(spec)) return false;
                 }
                 if (selectedMachine !== "all") {
-                    const unidad = getOrderUnidad(o);
-                    const { machineName } = parseMachineCode(unidad);
-                    const mKey = machineName || "OTRAS";
-                    if (mKey !== selectedMachine) return false;
+                    if (getMachineKey(o) !== selectedMachine) return false;
                 }
                 return true;
             });
@@ -1837,27 +1662,28 @@ export default function Planificado() {
             let inProgressCount = 0;
             let reprogrammedCount = 0;
             let overdueCount = 0;
+            let cancelledCount = 0;
             let totalEstHours = 0;
             let ctrlCalidadCount = 0;
             let mahpiCount = 0;
             let specialTalleresCount = 0;
 
             const isOverdueItem = (item) => {
-                if (item.status === 4 || item.status === 3) return true;
-                else return false;
+                return item.status === 4;
             };
 
             items.forEach((item) => {
-                totalEstHours += item.estHours || 0;
+                if (item.status !== 3) totalEstHours += item.estHours || 0;
                 const status = item.status;
                 const isReprog = item.isReprogrammed;
-                const isOverdue = isOverdueItem(item);
-
+                
                 if (status === 2) {
                     completedCount++;
+                } else if (status === 3) {
+                    cancelledCount++;
                 } else if (isReprog) {
                     reprogrammedCount++;
-                } else if (status === 4 || status === 3) {
+                } else if (status === 4) {
                     overdueCount++;
                 } else {
                     inProgressCount++;
@@ -1879,7 +1705,7 @@ export default function Planificado() {
                 if (hasCtrl || hasMh) specialTalleresCount++;
             });
 
-            const plannedCount = Math.max(0, total - reprogrammedCount - overdueCount);
+            const plannedCount = Math.max(0, total - reprogrammedCount - overdueCount - cancelledCount);
             const totalRealHours = calculateRealHoursDelta(targetOrders, selectedDateISO);
             const deviationHours = Math.round((totalRealHours - totalEstHours) * 10) / 10;
 
@@ -1976,7 +1802,7 @@ export default function Planificado() {
             const reportData = {
                 reportDate: fullFormattedDate,
                 dateISO: selectedDateISO,
-                weekInfo: currentWeekKey ? `Semana ${currentWeekKey.split("-")[1]} • ${currentWeekKey.split("-")[0]}` : "",
+                weekInfo: `Semana ${currentWeekInfo.week} • ${currentWeekInfo.year}`,
                 machineFilter: selectedMachine,
                 machineName: machineLabel,
                 specialityFilter: effectiveSpecialityFilter,
@@ -1996,6 +1822,7 @@ export default function Planificado() {
                     plannedCount: plannedCount || 0,
                     reprogrammedCount: reprogrammedCount || 0,
                     overdueCount: overdueCount || 0,
+                    cancelledCount,
                     completedCount: completedCount || 0,
                     inProgressCount: inProgressCount || 0,
                     pctPlanned: isNaN(pctPlanned) ? 0 : pctPlanned,
@@ -2058,7 +1885,13 @@ export default function Planificado() {
             ? "Todas las especialidades"
             : specialityFilter.map((id) => getSpecialityConfig(id)?.name || `Especialidad ${id}`).join(", ");
     const sessionTime = `${Math.floor(elapsedMinutes / 60)} h ${elapsedMinutes % 60} min`;
-    const isSelectedToday = selectedDateISO === formatChileISODate(new Date());
+    const isSelectedToday = isSingleDay && selectedDateISO === formatChileISODate(new Date());
+    const daySuffix = isSingleDay ? "" : ` del ${formatDayShort(selectedDateISO)}`;
+    const machines = useMemo(() => listMachineKeys(allOrders), [allOrders]);
+    const historyOrders = useMemo(
+        () => allOrders.filter((o) => orderMatchesRange(o, range)),
+        [allOrders, range],
+    );
     const hasPlanFilters =
         selectedMachine !== "all" || Boolean(searchTerm.trim()) || (isAdmin && specialityFilter.length > 0);
     const planResults = [
@@ -2072,6 +1905,7 @@ export default function Planificado() {
         { id: "in_progress", label: "En curso o asignadas", count: chronologyStats.inProgress },
         { id: "reprogrammed", label: "Reprogramadas", count: chronologyStats.reprogrammed },
         { id: "not_done", label: "No realizadas", count: chronologyStats.notDone },
+        { id: "cancelled", label: "Anuladas", count: chronologyStats.cancelled },
     ];
 
     return (
@@ -2080,12 +1914,12 @@ export default function Planificado() {
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold sm:text-2xl">
-                        <span className="first-letter:uppercase inline-block">{fullFormattedDate}</span>
+                        <span className="first-letter:uppercase inline-block">{formatRange(range)}</span>
                         {isSelectedToday ? <span className="tag bg-accent-soft text-accent-ink">Hoy</span> : null}
                     </h1>
                     <p className="muted">
                         {scopedOrders.length} {scopedOrders.length === 1 ? "orden" : "órdenes"}
-                        {viewScope === "week" ? " en la semana" : ""} · {metrics.totalEstHours} h estimadas ·{" "}
+                        {" · "}{metrics.totalEstHours} h estimadas ·{" "}
                         {visibleMaintainers.length} mantenedores activos
                     </p>
                 </div>
@@ -2095,9 +1929,9 @@ export default function Planificado() {
                         className="btn whitespace-nowrap"
                         onClick={handleGenerateDailyReportPDF}
                         disabled={isGeneratingPdf}
-                        title="Descargar el reporte de este día en PDF"
+                        title={`Descargar el reporte diario del ${formatDayNumeric(selectedDateISO)} en PDF`}
                     >
-                        {isGeneratingPdf ? "Generando…" : "Reporte PDF"}
+                        {isGeneratingPdf ? "Generando…" : `Reporte PDF${daySuffix}`}
                     </button>
                     <button
                         type="button"
@@ -2113,93 +1947,31 @@ export default function Planificado() {
                             className={`size-2 rounded-full ${maintenanceActive ? "bg-ok" : "bg-idle"}`}
                             aria-hidden="true"
                         />
-                        {maintenanceActive ? `Finalizar mantención (${sessionTime})` : "Iniciar mantención"}
-                    </button>
-                    <button
-                        type="button"
-                        className="btn btn-primary order-first basis-full whitespace-nowrap sm:order-none sm:basis-auto"
-                        onClick={() => setShowAssignModal(true)}
-                    >
-                        Planificar órdenes
+                        {maintenanceActive ? `Finalizar mantención (${sessionTime})` : `Iniciar mantención${daySuffix}`}
                     </button>
                 </div>
             </div>
 
-            {/* Semana y día */}
-            <div className="card flex flex-col gap-3 p-3 lg:flex-row lg:items-center">
-                <div className="flex items-center gap-1">
-                    <button type="button" className="btn btn-ghost btn-icon" onClick={handlePrevWeek} aria-label="Semana anterior" title="Semana anterior">
-                        <Chevron left />
-                    </button>
-                    <select
-                        aria-label="Semana"
-                        value={currentWeekKey}
-                        onChange={handleSelectWeekChange}
-                        className="input min-h-10 flex-1 py-1 text-sm font-semibold lg:w-40 lg:flex-none"
-                    >
-                        {availableWeeks.map((w) => (
-                            <option key={`${w.year}-${w.week}`} value={`${w.year}-${w.week}`}>
-                                Semana {w.week}, {w.year}
-                            </option>
-                        ))}
-                    </select>
-                    <button type="button" className="btn btn-ghost btn-icon" onClick={handleNextWeek} aria-label="Semana siguiente" title="Semana siguiente">
-                        <Chevron />
-                    </button>
-                    <button type="button" className="btn px-3" onClick={handleJumpToToday} disabled={isSelectedToday}>
-                        Hoy
-                    </button>
+            <div className="flex flex-wrap items-end gap-3">
+                <div className="segmented w-full *:flex-1 sm:w-auto" role="group" aria-label="Sección">
+                    {SECTIONS.map(({ id, label }) => (
+                        <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>
+                            {label}
+                        </button>
+                    ))}
                 </div>
-
-                <div className="flex flex-1 items-center gap-1 lg:border-l lg:border-line lg:pl-3">
-                    <button type="button" className="btn btn-ghost btn-icon" onClick={handlePrevDay} aria-label="Día anterior" title="Día anterior">
-                        <Chevron left />
-                    </button>
-                    <div className="grid flex-1 grid-cols-5 gap-1 sm:gap-2">
-                        {calendarDays.map((day) => (
-                            <button
-                                key={day.iso}
-                                type="button"
-                                onClick={() => handleSelectDay(day.date)}
-                                aria-pressed={day.isCenter}
-                                className={`flex min-h-16 cursor-pointer flex-col items-center justify-center rounded-lg px-1 py-1.5 text-xs transition-colors ${
-                                    day.isCenter ? "bg-accent text-white" : "text-ink-2 hover:bg-hover"
-                                }`}
-                            >
-                                <span className="capitalize">
-                                    {day.isToday ? "Hoy" : day.dayName.toLowerCase()}
-                                </span>
-                                <span className={`text-lg leading-tight font-bold ${day.isCenter ? "" : "text-ink"}`}>
-                                    {day.dayNumber}
-                                    <span className="hidden sm:inline"> {day.monthName.toLowerCase()}</span>
-                                </span>
-                                <span>
-                                    {day.dayOrdersCount}
-                                    <span className="hidden sm:inline">
-                                        {day.dayOrdersCount === 1 ? " orden" : " órdenes"}
-                                    </span>
-                                </span>
-                            </button>
-                        ))}
-                    </div>
-                    <button type="button" className="btn btn-ghost btn-icon" onClick={handleNextDay} aria-label="Día siguiente" title="Día siguiente">
-                        <Chevron />
-                    </button>
-                </div>
-
-                <div className="segmented self-start lg:self-center">
-                    <button type="button" aria-pressed={viewScope === "day"} onClick={() => setViewScope("day")}>
-                        Este día
-                    </button>
-                    <button type="button" aria-pressed={viewScope === "week"} onClick={() => setViewScope("week")}>
-                        Toda la semana
-                    </button>
+                <div className="w-full sm:w-72 lg:hidden">
+                    <DateRangeField value={range} onChange={changeRange} counts={dayCounts} />
                 </div>
             </div>
 
             <div className="grid items-start gap-3 lg:grid-cols-[17rem_minmax(0,1fr)]">
+                <div className={`space-y-3 lg:order-none lg:block ${section === "tracking" ? "order-last" : "hidden"}`}>
+                <section className="card hidden p-3 lg:block" aria-label="Días del plan">
+                    <RangeCalendar value={range} onChange={changeRange} counts={dayCounts} />
+                </section>
                 {/* Resultado del plan */}
-                <section className="card order-last lg:order-none" aria-labelledby="plan-result-title">
+                <section className="card" aria-labelledby="plan-result-title">
                     <h2 id="plan-result-title" className="text-base font-bold">
                         Cómo va el plan
                     </h2>
@@ -2211,7 +1983,7 @@ export default function Planificado() {
                                     <dd className="tabular-nums">
                                         <strong className="text-lg">{pct}%</strong>{" "}
                                         <span className="text-ink-2">
-                                            {count} de {metrics.total}
+                                            {count} de {metrics.active}
                                         </span>
                                     </dd>
                                 </div>
@@ -2221,6 +1993,16 @@ export default function Planificado() {
                             </div>
                         ))}
                     </dl>
+                    {metrics.cancelled || metrics.extra ? (
+                        <p className="muted mt-3">
+                            {[
+                                metrics.cancelled ? `${metrics.cancelled} ${metrics.cancelled === 1 ? "anulada" : "anuladas"} (no cuentan en los porcentajes)` : null,
+                                metrics.extra ? `${metrics.extra} ${metrics.extra === 1 ? "trabajo extra" : "trabajos extra"}` : null,
+                            ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                        </p>
+                    ) : null}
 
                     <table className="mt-5 w-full text-sm tabular-nums">
                         <caption className="mb-1 text-left font-semibold">Horas</caption>
@@ -2254,8 +2036,26 @@ export default function Planificado() {
                         </tbody>
                     </table>
                 </section>
+                </div>
+
+                {section === "planning" ? (
+                    <PlanningView
+                        days={days}
+                        machines={machines}
+                        orders={allOrders}
+                        maintainers={maintainers}
+                        plan={machinePlan}
+                        fixedSpeciality={isAdmin ? undefined : supervisorSpecId}
+                        user={activeUser}
+                        onDone={setPlanNotice}
+                    />
+                ) : null}
+                {section === "history" ? (
+                    <PlanHistory orders={historyOrders} plan={machinePlan} user={activeUser} onDone={setPlanNotice} />
+                ) : null}
 
                 {/* Órdenes por máquina */}
+                {section === "tracking" ? (
                 <section className="min-w-0 space-y-3" aria-label="Órdenes por máquina">
                     <div className="flex flex-col gap-2 sm:flex-row">
                         {isAdmin ? (
@@ -2353,7 +2153,9 @@ export default function Planificado() {
                     ) : machineGroups.length === 0 ? (
                         <div className="card p-8 text-center">
                             <p className="font-semibold">No hay órdenes planificadas para esta selección.</p>
-                            <p className="muted mt-1">Usa «Planificar órdenes» para asignar trabajo a este período.</p>
+                            <button type="button" className="btn btn-primary mt-3" onClick={() => setSection("planning")}>
+                                Planificar pautas
+                            </button>
                         </div>
                     ) : (
                         machineGroups
@@ -2424,7 +2226,7 @@ export default function Planificado() {
                                                             {isExpanded ? (
                                                                 <ul className="mt-3 divide-y divide-line rounded-lg bg-sunken px-3">
                                                                     {m.orders.map((o) => {
-                                                                        const asigInfo = getOrderAssignmentInfo(o, viewScope === "week" ? null : selectedDateISO);
+                                                                        const asigInfo = getOrderAssignmentInfo(o, isSingleDay ? selectedDateISO : null);
                                                                         const status = Number(o?.info?.status ?? o?.status);
                                                                         const state = describeOrderState(status);
                                                                         return (
@@ -2432,6 +2234,7 @@ export default function Planificado() {
                                                                                 <div className="min-w-0 flex-1 basis-60">
                                                                                     <span className="font-semibold tabular-nums">{o.code}</span>{" "}
                                                                                     {o?.info?.Descripcion || o?.info?.descripcion || "Sin descripción"}
+                                                                                    {isExtra(o) ? <span className="tag ml-2 bg-accent-soft text-accent-ink">Extra</span> : null}
                                                                                     <span className="block text-xs text-ink-2 tabular-nums">
                                                                                         {getOrderHours(o)} h estimadas
                                                                                         {asigInfo?.entry?.fecha_asignacion ? ` · Asignada para el ${asigInfo.entry.fecha_asignacion}` : ""}
@@ -2463,14 +2266,16 @@ export default function Planificado() {
                             })
                     )}
                 </section>
+                ) : null}
             </div>
 
             {/* Cronología del día: respeta fecha, especialidad, máquina y búsqueda */}
+            {section === "tracking" ? (
             <section id="cronologia-mantenimiento" className="card space-y-4" aria-labelledby="chronology-title">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <h2 id="chronology-title" className="text-lg font-bold">
-                            Cronología del día
+                            Cronología del <span className="lowercase">{formatChileDate(selectedDate, { weekday: "long", day: "numeric", month: "long" })}</span>
                         </h2>
                         <p className="muted tabular-nums">
                             {timelineItems.length} {timelineItems.length === 1 ? "orden" : "órdenes"} · {chronologyStats.pctCompleted}% de avance ·{" "}
@@ -2501,6 +2306,17 @@ export default function Planificado() {
                         </button>
                     </div>
                 </div>
+
+                {isSingleDay ? null : (
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Día de la cronología">
+                        {days.map((day) => (
+                            <button key={day} type="button" className="chip" aria-pressed={day === selectedDateISO} onClick={() => setSelectedDateISO(day)}>
+                                {formatDayShort(day)}{" "}
+                                <span className="font-normal tabular-nums">{dayCounts.get(day) || 0}</span>
+                            </button>
+                        ))}
+                    </div>
+                )}
 
                 {hasPlanFilters ? (
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-accent-soft px-3 py-1 text-sm text-accent-ink">
@@ -2545,8 +2361,8 @@ export default function Planificado() {
                                     ? "Quita los filtros para ver las demás órdenes del día."
                                     : "Puedes planificar órdenes para esta fecha."}
                             </p>
-                            <button type="button" className="btn mt-3" onClick={() => setShowAssignModal(true)}>
-                                Planificar órdenes
+                            <button type="button" className="btn mt-3" onClick={() => setSection("planning")}>
+                                Planificar pautas
                             </button>
                         </div>
                     ) : (
@@ -2585,7 +2401,10 @@ export default function Planificado() {
                                                         {item.machineDesc && item.machineDesc !== item.machineName ? ` · ${item.machineDesc}` : ""}
                                                     </p>
                                                 </div>
-                                                <span className={`tag ${state.tag}`}>{state.label}</span>
+                                                <span className="flex gap-1.5">
+                                                    {isExtra(item.order) ? <span className="tag bg-accent-soft text-accent-ink">Extra</span> : null}
+                                                    <span className={`tag ${state.tag}`}>{state.label}</span>
+                                                </span>
                                             </div>
 
                                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -2614,6 +2433,12 @@ export default function Planificado() {
                                             {item.isReprogrammed && item.motivoReprogramacion ? (
                                                 <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn-ink">
                                                     <strong>Motivo del cambio:</strong> {item.motivoReprogramacion}
+                                                </p>
+                                            ) : null}
+
+                                            {item.status === 3 && item.obsAnulada ? (
+                                                <p className="muted">
+                                                    Motivo: {[item.obsAnulada].flat().filter(Boolean).join(": ").replace("NO MANTENCION", "No mantención")}
                                                 </p>
                                             ) : null}
 
@@ -2753,37 +2578,7 @@ export default function Planificado() {
                     </div>
                 )}
             </section>
-
-            {/* Ventana para planificar órdenes */}
-            {showAssignModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-1 sm:p-4">
-                    <div
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="assign-modal-title"
-                        className="flex max-h-[98vh] w-full max-w-8xl flex-col overflow-hidden rounded-xl border border-line bg-surface"
-                    >
-                        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3">
-                            <div>
-                                <h2 id="assign-modal-title" className="text-lg font-bold">
-                                    Planificar órdenes
-                                </h2>
-                                <p className="muted">Para el {formatChileDate(selectedDate)}</p>
-                            </div>
-                            <button type="button" className="btn" onClick={() => setShowAssignModal(false)}>
-                                Cerrar
-                            </button>
-                        </div>
-                        <div className="flex-1 overflow-y-auto bg-canvas p-2 sm:p-4">
-                            <AssignOrden
-                                onClose={() => setShowAssignModal(false)}
-                                initialSpeciality={effectiveSpecialityFilter.length === 1 ? effectiveSpecialityFilter[0] : undefined}
-                                selectedDate={selectedDate}
-                            />
-                        </div>
-                    </div>
-                </div>
-            )}
+            ) : null}
 
             {changingOrder && (
                 <ChangePlanDialog

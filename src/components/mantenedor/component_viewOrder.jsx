@@ -32,7 +32,7 @@ const normalizeValue = (value, fallback = "N/A") => {
   return value;
 };
 
-export default function ViewOrder({ orden, onUpdateOrder, userCode }) {
+export default function ViewOrder({ orden, onUpdateOrder, user }) {
   const info = orden?.info ?? {};
   const protocolos = useMemo(() => {
     if (!Array.isArray(orden?.protocolos)) return [];
@@ -274,7 +274,7 @@ export default function ViewOrder({ orden, onUpdateOrder, userCode }) {
         orden.code,
         cancelReason,
         trimmedDetail,
-        userCode
+        user
       );
       onUpdateOrder?.(updatedOrder);
       setShowCancelModal(false);

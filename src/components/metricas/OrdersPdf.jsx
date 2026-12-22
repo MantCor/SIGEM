@@ -15,19 +15,26 @@ import {
   DataNotice,
   EquipmentSelect,
   Field,
-  PeriodFields,
   StatusLabel,
   UnitSelect,
   buttonClass,
   inputClass,
   primaryButtonClass,
 } from "./controls";
+import { DateRangeField } from "@/components/planificacion/RangeCalendar";
+import { MAX_RANGE_DAYS, addDaysISO, isInRange } from "@/utils/dateRange";
+import { getPlanISO, getPlannedISO } from "@/utils/maintenancePlan";
 import PdfFormatPanel from "./PdfFormatPanel";
 import PdfOrderEditor from "./PdfOrderEditor";
 import { getDocument, loadFormat } from "./pdfFormat";
 
 const PAGE = 100;
-const PDF_FILTERS = { ...EMPTY_FILTERS, status: "", finished: "" };
+// Las fechas se filtran aparte, por el día planificado.
+const PDF_FILTERS = { ...EMPTY_FILTERS, period: "all", status: "" };
+const getDefaultDates = () => {
+  const to = toISODate(new Date());
+  return { from: addDaysISO(to, 1 - MAX_RANGE_DAYS), to };
+};
 const panel = "rounded-xl border border-slate-200 bg-white p-4";
 const STEPS = { orders: "Elegir órdenes", format: "Formato", content: "Editar textos" };
 const PREVIEW_DELAY = 500;
@@ -49,9 +56,8 @@ const toPdfOrder = (row) => ({ ...row.order, sigemStatus: row.status });
 export default function OrdersPdf({ loadOrders, initialCodes }) {
   const specialities = useSpecialities();
   const { rows, users, loading, error, reload } = useOrdersData(loadOrders);
-  const [filters, setFilters] = useState(() =>
-    initialCodes?.length ? { ...PDF_FILTERS, period: "all" } : PDF_FILTERS,
-  );
+  const [filters, setFilters] = useState(PDF_FILTERS);
+  const [dates, setDates] = useState(getDefaultDates);
   const [selected, setSelected] = useState(() => new Set(initialCodes || []));
   const [onlySelected, setOnlySelected] = useState(Boolean(initialCodes?.length));
   const [limit, setLimit] = useState(PAGE);
@@ -96,10 +102,10 @@ export default function OrdersPdf({ loadOrders, initialCodes }) {
         .filter(
           (r) =>
             (filters.status === "" || r.status === Number(filters.status)) &&
-            (!filters.finished || r.finished === filters.finished),
+            isInRange(getPlanISO(r.order), dates),
         )
         .sort((a, b) => Number(a.code) - Number(b.code)),
-    [rows, filters],
+    [rows, filters, dates],
   );
   // Solo cuentan las que siguen existiendo: otra persona pudo borrar alguna.
   const chosen = useMemo(
@@ -232,7 +238,13 @@ export default function OrdersPdf({ loadOrders, initialCodes }) {
 
       {step === "orders" && (
       <section aria-label="Filtros" className={`${panel} grid grid-cols-2 items-end gap-3 md:grid-cols-4`}>
-        <PeriodFields rows={rows} filters={filters} onChange={update} />
+        <DateRangeField
+          value={dates}
+          onChange={(range) => {
+            setDates(range);
+            setLimit(PAGE);
+          }}
+        />
         <Field label="Estado">
           <select className={inputClass} value={filters.status} onChange={(e) => update({ status: e.target.value })}>
             <option value="">Todos</option>
@@ -240,9 +252,6 @@ export default function OrdersPdf({ loadOrders, initialCodes }) {
               <option key={id} value={id}>{s.label}</option>
             ))}
           </select>
-        </Field>
-        <Field label="Realizada el día">
-          <input type="date" className={inputClass} value={filters.finished} onChange={(e) => update({ finished: e.target.value })} />
         </Field>
         <Field label="Especialidad">
           <select className={inputClass} value={filters.speciality} onChange={(e) => update({ speciality: e.target.value })}>
@@ -261,7 +270,7 @@ export default function OrdersPdf({ loadOrders, initialCodes }) {
         <Field label="Buscar">
           <input type="search" className={inputClass} placeholder="N° de orden, texto, mantenedor" value={filters.search} onChange={(e) => update({ search: e.target.value })} />
         </Field>
-        <button type="button" className={buttonClass} onClick={() => update(PDF_FILTERS)}>
+        <button type="button" className={buttonClass} onClick={() => { update(PDF_FILTERS); setDates(getDefaultDates()); }}>
           Limpiar filtros
         </button>
       </section>
@@ -339,7 +348,7 @@ export default function OrdersPdf({ loadOrders, initialCodes }) {
             <p role="status" className="py-10 text-center text-sm text-slate-600">Cargando órdenes…</p>
           ) : visible.length === 0 ? (
             <p className="py-10 text-center text-sm text-slate-600">
-              {onlySelected ? "No has elegido ninguna orden." : "No hay órdenes con estos filtros."}
+              {onlySelected ? "No has elegido ninguna orden." : "No hay órdenes planificadas en estas fechas con estos filtros."}
             </p>
           ) : (
             <ul className="max-h-[32rem] flex-1 divide-y divide-slate-100 overflow-y-auto">
@@ -356,7 +365,11 @@ export default function OrdersPdf({ loadOrders, initialCodes }) {
                         {isEdited(r) && <span className="font-semibold text-blue-700">Editada para el PDF</span>}
                         <span>{r.unit}</span>
                         <span>{r.assignee}</span>
-                        <span>Inicio {formatShortDate(r.start)}</span>
+                        <span>
+                          {getPlannedISO(r.order)
+                            ? `Planificada ${formatShortDate(getPlannedISO(r.order))}`
+                            : `Sin planificar, inicio ${formatShortDate(r.start)}`}
+                        </span>
                       </span>
                     </span>
                   </label>

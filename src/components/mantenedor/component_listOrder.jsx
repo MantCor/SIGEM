@@ -157,14 +157,25 @@ export default function ListOrder({ orders: initialOrders }) {
           >
             <div className="p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span className="font-semibold tabular-nums text-ink-2">Orden {order.code}</span>
+                <span className="flex items-center gap-2 font-semibold tabular-nums text-ink-2">
+                  Orden {order.code}
+                  {info.trabajo_extra ? (
+                    <span className="tag bg-accent-soft text-accent-ink">Extra</span>
+                  ) : null}
+                </span>
                 <span
                   className={`tag text-sm ${
                     order.isNearDue ? "bg-bad-soft text-bad-ink" : "bg-hover text-ink-2"
                   }`}
                 >
-                  {order.isNearDue ? "Vence pronto: " : "Vence: "}
-                  {info["Proximo Venc."] || "sin fecha"}
+                  {info.trabajo_extra && !info["Proximo Venc."] ? (
+                    `Para el ${info.Fecha_Asignada}`
+                  ) : (
+                    <>
+                      {order.isNearDue ? "Vence pronto: " : "Vence: "}
+                      {info["Proximo Venc."] || "sin fecha"}
+                    </>
+                  )}
                 </span>
               </div>
               <h2 className="mt-2 text-lg leading-snug font-bold">{unidad}</h2>

@@ -1,0 +1,65 @@
+-- SIGEM: máquinas con mantención por día, con el historial de sus cambios.
+--
+-- Aplicar después de 2026-12-22_roles_claves_y_especialidades.sql, que crea la
+-- función sigem_vista(). Se pega completo en Supabase Studio > SQL Editor
+-- (usuario postgres). Se puede ejecutar más de una vez.
+
+begin;
+
+-- Cada cambio es una fila nueva y ninguna se modifica ni se borra: vale la
+-- última de cada día y máquina, y las anteriores son el historial.
+create table if not exists public.plan_maquinas (
+  id bigint generated always as identity primary key,
+  fecha date not null,
+  maquina text not null check (length(btrim(maquina)) between 1 and 40),
+  estado text not null check (estado in ('con', 'sin', 'quitada')),
+  motivo text check (length(motivo) <= 200),
+  por_code integer,
+  por_name text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists plan_maquinas_fecha on public.plan_maquinas (fecha);
+
+-- Quién hizo el cambio lo pone el servidor, no la página.
+create or replace function public.sigem_plan_maquinas_autor()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  select u.code, u.name into new.por_code, new.por_name
+  from public.usuarios u
+  where u.id::text = auth.uid()::text
+  limit 1;
+  new.created_at := now();
+  return new;
+end
+$$;
+
+drop trigger if exists sigem_plan_maquinas_autor on public.plan_maquinas;
+create trigger sigem_plan_maquinas_autor
+  before insert on public.plan_maquinas
+  for each row execute function public.sigem_plan_maquinas_autor();
+
+revoke all on function public.sigem_plan_maquinas_autor() from public, anon, authenticated;
+
+alter table public.plan_maquinas enable row level security;
+
+drop policy if exists plan_maquinas_leer on public.plan_maquinas;
+create policy plan_maquinas_leer on public.plan_maquinas
+  for select to authenticated using (true);
+
+drop policy if exists plan_maquinas_agregar on public.plan_maquinas;
+create policy plan_maquinas_agregar on public.plan_maquinas
+  for insert to authenticated
+  with check (public.sigem_vista() in ('admin', 'supervisor'));
+
+revoke all on public.plan_maquinas from anon, authenticated;
+grant select, insert on public.plan_maquinas to authenticated;
+
+commit;
+
+-- La API de Supabase vuelve a leer las tablas y funciones.
+notify pgrst, 'reload schema';

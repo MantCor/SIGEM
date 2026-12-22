@@ -28,4 +28,7 @@ export const VIEWS = {
   },
 };
 
+/** Roles que siempre existen y no se pueden cambiar. */
+export const BUILT_IN_ROLES = ["admin", "supervisor", "mantenedor"];
+
 export const getHome = (view) => VIEWS[view]?.home ?? "/login";

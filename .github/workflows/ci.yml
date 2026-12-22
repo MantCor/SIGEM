@@ -1,0 +1,50 @@
+name: Verificar SIGEM
+
+# Comprueba que la aplicación instala, pasa el linter y compila.
+# No publica nada ni usa secretos.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verificar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12
+
+      # Misma versión mayor de Node que usa el Dockerfile
+      - name: Instalar Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Revisar el código
+        run: pnpm run lint
+
+      # Valores de relleno: solo se comprueba que compile
+      - name: Compilar
+        run: pnpm run build
+        env:
+          VITE_SUPABASE_URL: http://localhost:8000
+          VITE_SUPABASE_ANON_KEY: verificacion

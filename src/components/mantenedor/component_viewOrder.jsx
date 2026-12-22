@@ -1,27 +1,28 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { cancelOrder, startOrderTask } from "@/utils/APIdb";
+import { LedTicker } from "@/components/LedTickerText";
 
 const TASK_STATUS_META = {
   0: {
     label: "Pendiente",
     chipClass:
-      "inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800",
+      "inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800",
   },
   1: {
     label: "En progreso",
     chipClass:
-      "inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-800",
+      "inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800",
   },
   2: {
     label: "Completada",
     chipClass:
-      "inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800",
+      "inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800",
   },
   3: {
     label: "Anulada",
     chipClass:
-      "inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-800",
+      "inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-800",
   },
 };
 
@@ -31,7 +32,7 @@ const normalizeValue = (value, fallback = "N/A") => {
   return value;
 };
 
-export default function ViewOrder({ orden, onUpdateOrder }) {
+export default function ViewOrder({ orden, onUpdateOrder, userCode }) {
   const info = orden?.info ?? {};
   const protocolos = useMemo(() => {
     if (!Array.isArray(orden?.protocolos)) return [];
@@ -83,13 +84,11 @@ export default function ViewOrder({ orden, onUpdateOrder }) {
     info.asignado_a_name ??
     info.assigned_to_name ??
     info["Asignado a"] ??
-    info["assigned_to_name"] ??
     null;
   const assignedCode =
     info.asignado_a_code ??
     info.assigned_to ??
     info["Asignado a Code"] ??
-    info["assigned_to_code"] ??
     null;
   const assignedDisplay = normalizeValue(
     [assignedName, assignedCode].filter(Boolean).join(" ") || assignedName,
@@ -137,18 +136,18 @@ export default function ViewOrder({ orden, onUpdateOrder }) {
     { label: "Elemento", value: info["Elemento"] },
     { label: "Modo", value: info["Modo"] },
     { label: "Incidencia", value: info["Incidencia"] },
-    { label: "Kit de Tareas", value: info["Kit de Tareas"] },
+    { label: "Kit Tareas", value: info["Kit de Tareas"] },
     { label: "Planta", value: info["Planta"] },
-    { label: "Tipo de Servicio", value: info["Tipo servici"] },
+    { label: "Tipo Serv.", value: info["Tipo servici"] },
     { label: "Frec. Días", value: info["Frec. Dias"] },
     { label: "Frec. Horas", value: info["Frec. Horas"] },
     { label: "Frec. Km", value: info["Frec. Km"] },
-    { label: "Fecha inicio", value: startDate, preferred: "right" },
-    { label: "Fecha real ejecución", value: finishDate, preferred: "right" },
-    { label: "Fecha vencimiento", value: deadline, preferred: "right" },
-    { label: "Próxima emisión", value: nextEmission, preferred: "right" },
+    { label: "F. Inicio", value: startDate, preferred: "right" },
+    { label: "F. Real Ejec.", value: finishDate, preferred: "right" },
+    { label: "F. Vencimiento", value: deadline, preferred: "right" },
+    { label: "Próx. Emisión", value: nextEmission, preferred: "right" },
     {
-      label: "Frecuencia comb.",
+      label: "Frec. Comb.",
       value: info["Frec. Comb."],
       preferred: "right",
     },
@@ -274,7 +273,8 @@ export default function ViewOrder({ orden, onUpdateOrder }) {
       const updatedOrder = await cancelOrder(
         orden.code,
         cancelReason,
-        trimmedDetail
+        trimmedDetail,
+        userCode
       );
       onUpdateOrder?.(updatedOrder);
       setShowCancelModal(false);
@@ -287,163 +287,168 @@ export default function ViewOrder({ orden, onUpdateOrder }) {
   };
 
   const qualityInfo = [
-    {
-      label: "Seg. y Medio Ambiente",
-      value: info["Seg. y Medio Ambiente"],
-    },
+    { label: "Seg. / Medio Amb.", value: info["Seg. y Medio Ambiente"] },
     { label: "Calidad", value: info["Calidad"] },
     { label: "Operación", value: info["Operacion"] },
     { label: "Mantenimiento", value: info["Mantenimiento"] },
     { label: "Categorización", value: info["Categorizacion"] },
-    { label: "Tipo de Servicio", value: info["Tipo de Servicio"] },
+    { label: "Tipo Servicio", value: info["Tipo de Servicio"] },
   ];
 
-  const observations = normalizeValue(info.observaciones, "Sin observaciones");
+  const observations = normalizeValue(info.observaciones, "Sin observaciones registradas.");
 
-  if (!orden) {
-    return null;
-  }
+  if (!orden) return null;
 
   return (
-    <div className="space-y-6">
-      <section className="flex flex-col gap-4 border-b border-slate-200 pb-4 md:flex-row md:items-center md:justify-between">
+    <div className="space-y-4 px-1 py-1 text-slate-800">
+      {/* Encabezado compacto */}
+      <section className="flex flex-col gap-2.5 border-b border-slate-200 pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-2xl font-semibold text-slate-900">
-            Orden #{normalizeValue(orden.code, "N/A")}
-          </h2>
-          <p className="text-sm text-slate-600">
-            Estado actual: {normalizeValue(info["Estado"], "N/A")}
-          </p>
+          <div className="flex items-center gap-2">
+            <h2 className="text-xl font-bold tracking-tight text-slate-900">
+              Orden #{normalizeValue(orden.code, "N/A")}
+            </h2>
+            <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+              {normalizeValue(info["Estado"], "N/A")}
+            </span>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-slate-700">
-            Tareas {completedTasks}/{totalTasks}
+
+        <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium">
+          <span className="rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-700 shadow-2xs">
+            Tareas: <strong className="text-slate-900">{completedTasks}/{totalTasks}</strong>
           </span>
-          <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-blue-700">
-            Horas estimadas: {estimatedHours}
+          <span className="rounded-md border border-blue-100 bg-blue-50 px-2 py-1 text-blue-700">
+            Hs Estimadas: <strong>{estimatedHours}</strong>
           </span>
-          <span className="inline-flex items-center rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-indigo-700">
-            Prioridad: {priority}
+          <span className="rounded-md border border-indigo-100 bg-indigo-50 px-2 py-1 text-indigo-700">
+            Prioridad: <strong>{priority}</strong>
           </span>
         </div>
       </section>
 
-      <section className="grid grid-cols-1 gap-y-3 text-sm text-slate-800 md:grid-cols-2 md:gap-x-8">
+      {/* Grid de especificaciones con marquesina en ambas columnas */}
+      <section className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-2xs">
         {detailRows.map(({ left, right }, index) => (
-          <Fragment
-            key={`${left?.label ?? "left"}-${right?.label ?? "right"}-${index}`}
-          >
-            <div className="flex gap-2">
-              <span className="w-36 shrink-0 font-semibold text-slate-600">
+          <Fragment key={`row-${index}`}>
+            <div className="flex items-center gap-1.5 overflow-hidden py-0.5 border-b border-slate-50 last:border-0">
+              <span className="w-24 shrink-0 font-medium text-slate-500 truncate">
                 {left?.label ? `${left.label}:` : ""}
               </span>
-              <span className="flex-1 text-slate-900">
-                {normalizeValue(left?.value)}
-              </span>
+              <div className="min-w-0 flex-1 overflow-hidden">
+                <LedTicker
+                  text={normalizeValue(left?.value)}
+                  className="font-semibold text-slate-800"
+                />
+              </div>
             </div>
-            <div className="flex gap-2">
-              <span className="w-36 shrink-0 font-semibold text-slate-600">
+            <div className="flex items-center gap-1.5 overflow-hidden py-0.5 border-b border-slate-50 last:border-0">
+              <span className="w-24 shrink-0 font-medium text-slate-500 truncate">
                 {right?.label ? `${right.label}:` : ""}
               </span>
-              <span className="flex-1 text-slate-900">
-                {normalizeValue(right?.value)}
-              </span>
+              <div className="min-w-0 flex-1 overflow-hidden">
+                <LedTicker
+                  text={normalizeValue(right?.value)}
+                  className="font-semibold text-slate-800"
+                />
+              </div>
             </div>
           </Fragment>
         ))}
       </section>
 
-      <section className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 text-sm text-slate-800 md:grid-cols-3">
+      {/* Quality Info compacto con marquesina */}
+      <section className="grid grid-cols-3 gap-2 sm:grid-cols-6">
         {qualityInfo.map(({ label, value }) => (
           <div
             key={label}
-            className="rounded-md border border-slate-200 bg-white px-3 py-2 shadow-sm"
+            className="flex flex-col justify-center rounded-md border border-slate-200/80 bg-slate-50/70 px-2 py-1.5 text-center overflow-hidden"
           >
-            <p className="text-xs uppercase tracking-wide text-slate-600">
+            <span className="truncate text-[10px] font-medium tracking-tight text-slate-500 uppercase">
               {label}
-            </p>
-            <p className="mt-1 font-medium text-slate-900">
-              {normalizeValue(value)}
-            </p>
+            </span>
+            <div className="min-w-0 w-full overflow-hidden mt-0.5">
+              <LedTicker
+                text={normalizeValue(value, "-")}
+                className="text-xs font-bold text-slate-800 justify-center"
+              />
+            </div>
           </div>
         ))}
       </section>
 
-      <section className="space-y-3 border-t border-slate-200 pt-4 text-sm text-slate-800">
-        <h3 className="text-base font-semibold text-slate-900">
-          Observaciones
-        </h3>
-        <p className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed text-slate-900">
+      {/* Observaciones y Acciones Rápidas */}
+      <section className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 shadow-2xs">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold tracking-wide uppercase text-slate-500">
+            Observaciones
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-outline btn-xs text-xs px-2.5 py-1"
+              onClick={() => protocolos.length && setShowProtocolModal(true)}
+              disabled={!protocolos.length}
+            >
+              {protocolos.length ? `Anexos (${protocolos.length})` : "Sin anexos"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger btn-xs text-xs px-2.5 py-1"
+              onClick={() => {
+                setShowCancelModal(true);
+                setCancelError(null);
+              }}
+              disabled={isOrderCancelled}
+            >
+              {isOrderCancelled ? "Anulada" : "Anular Orden"}
+            </button>
+          </div>
+        </div>
+
+        <p className="text-xs text-slate-700 bg-slate-50 rounded border border-slate-100 p-2 leading-relaxed max-h-24 overflow-y-auto">
           {observations}
         </p>
+
         {isOrderCancelled && cancellationNotes?.length ? (
-          <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-            <p className="font-semibold uppercase tracking-wide">
-              Orden anulada
-            </p>
-            <ul className="mt-1 list-disc space-y-1 pl-4">
+          <div className="rounded border border-rose-200 bg-rose-50/60 p-2 text-xs text-rose-800">
+            <span className="font-bold uppercase tracking-tight block">Motivo de Anulación:</span>
+            <ul className="mt-0.5 list-disc pl-4 space-y-0.5">
               {cancellationNotes.map((entry, idx) => (
                 <li key={idx}>{entry}</li>
               ))}
             </ul>
           </div>
         ) : null}
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <button
-            type="button"
-            className="btn btn-danger"
-            onClick={() => {
-              setShowCancelModal(true);
-              setCancelError(null);
-            }}
-            disabled={isOrderCancelled}
-          >
-            {isOrderCancelled ? "Orden anulada" : "Anular Orden"}
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => protocolos.length && setShowProtocolModal(true)}
-            disabled={!protocolos.length}
-          >
-            {protocolos.length ? "Ver anexos" : "Sin anexos"}
-          </button>
-        </div>
       </section>
 
-      <section className="space-y-3 border-t border-slate-200 pt-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold text-slate-900">
-            Tareas de la orden
+      {/* Tareas de la orden con marquesina en descripción y taller */}
+      <section className="space-y-2 pt-1">
+        <div className="flex items-center justify-between px-0.5">
+          <h3 className="text-sm font-bold tracking-tight text-slate-900 uppercase">
+            Tareas ({tasks.length})
           </h3>
-          <span className="text-xs font-medium text-slate-600">
-            {tasks.length} registros
-          </span>
+          {taskActionError && (
+            <span className="text-xs font-medium text-rose-600">
+              {taskActionError}
+            </span>
+          )}
         </div>
-        {taskActionError && (
-          <div className="rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
-            {taskActionError}
-          </div>
-        )}
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+
+        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xs">
+          <table className="w-full table-fixed divide-y divide-slate-200 text-left text-xs">
+            <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="px-4 py-2 font-semibold">#</th>
-                <th className="px-4 py-2 font-semibold">Taller</th>
-                <th className="px-4 py-2 font-semibold">Descripción</th>
-                <th className="px-4 py-2 font-semibold">Hs estimadas</th>
-                <th className="px-4 py-2 font-semibold">Estado</th>
-                <th className="px-4 py-2 font-semibold text-right">Acciones</th>
+                <th className="w-8 px-2 py-2 text-center">#</th>
+                <th className="px-3 py-2">Detalle de la Tarea</th>
+                <th className="w-24 px-2 py-2 text-center">Estado</th>
+                <th className="w-24 px-3 py-2 text-right">Acción</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-800">
+            <tbody className="divide-y divide-slate-100 text-slate-700">
               {tasks.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={6}
-                    className="px-4 py-4 text-center text-sm text-slate-600"
-                  >
+                  <td colSpan={4} className="px-4 py-6 text-center text-xs text-slate-500">
                     No hay tareas registradas para esta orden.
                   </td>
                 </tr>
@@ -452,50 +457,76 @@ export default function ViewOrder({ orden, onUpdateOrder }) {
                   const statusKey = Number.isFinite(Number(task?.status))
                     ? Number(task.status)
                     : null;
-                  const status =
-                    statusKey !== null ? TASK_STATUS_META[statusKey] : null;
+                  const status = statusKey !== null ? TASK_STATUS_META[statusKey] : null;
                   const hasStarted = Boolean(task?.init_task);
                   const isCompleted = Number(task?.status) === 2;
+
                   const actionLabel = isCompleted
-                    ? "Ver tarea"
+                    ? "Ver"
                     : hasStarted
-                    ? "Continuar"
-                    : "Iniciar";
+                      ? "Continuar"
+                      : "Iniciar";
+
+                  const actionButtonClasses = isCompleted
+                    ? "btn-outline border-slate-300 text-slate-700"
+                    : hasStarted
+                      ? "btn-primary bg-indigo-600 hover:bg-indigo-700 text-white"
+                      : "btn-primary bg-blue-600 hover:bg-blue-700 text-white";
+
                   return (
-                    <tr key={index} className="hover:bg-slate-50">
-                      <td className="px-4 py-3 font-mono text-sm text-slate-600">
+                    <tr
+                      key={index}
+                      className="hover:bg-slate-50/80 transition-colors"
+                    >
+                      {/* Índice */}
+                      <td className="px-2 py-2.5 text-center font-mono font-bold text-slate-400">
                         {index + 1}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        {normalizeValue(task?.Taller, "-")}
+
+                      {/* Descripción y Taller con LedTicker */}
+                      <td className="px-3 py-2.5 overflow-hidden">
+                        <div className="w-full overflow-hidden">
+                          <LedTicker
+                            text={normalizeValue(task?.Descripcion, "Sin descripción")}
+                            className="font-semibold text-slate-900 text-xs sm:text-sm"
+                          />
+                        </div>
+                        <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500 overflow-hidden">
+                          <div className="max-w-[130px] overflow-hidden rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600 shrink-0">
+                            <LedTicker
+                              text={`Taller: ${normalizeValue(task?.Taller, "-")}`}
+                              className="text-[11px]"
+                            />
+                          </div>
+                          <span className="shrink-0">•</span>
+                          <span className="shrink-0">
+                            Est: <strong className="text-slate-700">{normalizeValue(task?.["Hs Estim"], "-")}h</strong>
+                          </span>
+                        </div>
                       </td>
-                      <td className="px-4 py-3">
-                        {normalizeValue(task?.Descripcion, "-")}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        {normalizeValue(task?.["Hs Estim"], "-")}
-                      </td>
-                      <td className="px-4 py-3">
+
+                      {/* Estado */}
+                      <td className="px-2 py-2.5 text-center whitespace-nowrap">
                         {status ? (
                           <span className={status.chipClass}>
                             {status.label}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                            Sin estado
+                          <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                            -
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right">
+
+                      {/* Botón táctil ergonómico */}
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
                         <button
                           type="button"
-                          className="btn btn-primary btn-sm"
+                          className={`btn btn-sm min-h-[36px] w-full px-2 font-semibold rounded-md shadow-2xs active:scale-95 transition-all ${actionButtonClasses}`}
                           onClick={() => handleTaskNavigation(task, index)}
                           disabled={pendingTaskIndex === index}
                         >
-                          {pendingTaskIndex === index
-                            ? "Abriendo..."
-                            : actionLabel}
+                          {pendingTaskIndex === index ? "Abriendo..." : actionLabel}
                         </button>
                       </td>
                     </tr>
@@ -507,58 +538,39 @@ export default function ViewOrder({ orden, onUpdateOrder }) {
         </div>
       </section>
 
+      {/* Modal Protocolos */}
       {protocolos.length > 0 && showProtocolModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="relative max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-xl bg-white shadow-2xl">
-            <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
-              <div>
-                <h3 className="text-lg font-semibold text-slate-900">
-                  Protocolos de seguridad
-                </h3>
-                <p className="text-sm text-slate-600">
-                  Anexos disponibles para la orden #
-                  {normalizeValue(orden.code, "N/A")}.
-                </p>
-              </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+          <div className="relative max-h-[85vh] w-full max-w-lg overflow-hidden rounded-xl bg-white shadow-xl flex flex-col">
+            <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3 bg-slate-50">
+              <h3 className="text-sm font-bold text-slate-900">
+                Protocolos y Anexos
+              </h3>
               <button
                 type="button"
-                className="btn btn-outline"
+                className="btn btn-outline btn-xs"
                 onClick={() => setShowProtocolModal(false)}
               >
                 Cerrar
               </button>
             </header>
-            <div className="flex flex-col gap-3 px-5 py-4">
+            <div className="p-4 space-y-3 overflow-hidden flex flex-col flex-1">
               {protocolos.length > 1 && (
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <label
-                    className="text-sm font-medium text-slate-700"
-                    htmlFor="protocol-select"
-                  >
-                    Seleccionar anexo
-                  </label>
-                  <select
-                    id="protocol-select"
-                    className="w-full max-w-xs rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                    value={selectedProtocolIndex}
-                    onChange={(event) =>
-                      setSelectedProtocolIndex(Number(event.target.value))
-                    }
-                  >
-                    {protocolos.map((_, index) => (
-                      <option key={index} value={index}>
-                        Anexo {index + 1}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <select
+                  className="w-full rounded-md border border-slate-300 p-2 text-xs focus:ring-1 focus:ring-blue-500"
+                  value={selectedProtocolIndex}
+                  onChange={(e) => setSelectedProtocolIndex(Number(e.target.value))}
+                >
+                  {protocolos.map((_, idx) => (
+                    <option key={idx} value={idx}>
+                      Anexo {idx + 1}
+                    </option>
+                  ))}
+                </select>
               )}
-              <div className="max-h-[60vh] overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <pre className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
-                  {normalizeValue(
-                    protocolos[selectedProtocolIndex],
-                    "No hay anexos disponibles"
-                  )}
+              <div className="flex-1 overflow-auto rounded border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-800">
+                <pre className="whitespace-pre-wrap font-sans">
+                  {normalizeValue(protocolos[selectedProtocolIndex], "Sin contenido")}
                 </pre>
               </div>
             </div>
@@ -566,72 +578,66 @@ export default function ViewOrder({ orden, onUpdateOrder }) {
         </div>
       )}
 
+      {/* Modal Cancelar */}
       {showCancelModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="relative w-full max-w-md rounded-xl bg-white shadow-2xl">
-            <header className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-              <div>
-                <h3 className="text-lg font-semibold text-slate-900">
-                  Anular orden
-                </h3>
-                <p className="text-sm text-slate-600">
-                  Selecciona el motivo y agrega detalles.
-                </p>
-              </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+          <div className="relative w-full max-w-sm rounded-xl bg-white shadow-xl overflow-hidden">
+            <header className="border-b border-slate-200 px-4 py-3 bg-slate-50 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">Anular Orden</h3>
               <button
                 type="button"
-                className="btn btn-outline"
+                className="btn btn-outline btn-xs"
                 onClick={() => setShowCancelModal(false)}
                 disabled={isCancelling}
               >
-                Cerrar
+                ✕
               </button>
             </header>
-            <div className="flex flex-col gap-4 px-5 py-4">
-              <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-                Motivo
+            <div className="p-4 space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Motivo</label>
                 <select
-                  className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                  className="w-full rounded border border-slate-300 p-2 focus:ring-1 focus:ring-blue-500"
                   value={cancelReason}
-                  onChange={(event) => setCancelReason(event.target.value)}
+                  onChange={(e) => setCancelReason(e.target.value)}
                   disabled={isCancelling}
                 >
                   <option value="Falta pieza">Falta pieza</option>
                   <option value="Otro">Otro</option>
                 </select>
-              </label>
-              <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-                Detalle
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Detalle obligatorio</label>
                 <textarea
-                  className="h-28 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                  placeholder="Describe la razón de la anulación"
+                  className="w-full h-20 rounded border border-slate-300 p-2 focus:ring-1 focus:ring-blue-500"
+                  placeholder="Describe la razón..."
                   value={cancelDetail}
-                  onChange={(event) => setCancelDetail(event.target.value)}
+                  onChange={(e) => setCancelDetail(e.target.value)}
                   disabled={isCancelling}
                 />
-              </label>
+              </div>
               {cancelError && (
-                <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                <div className="rounded bg-rose-50 border border-rose-200 p-2 text-rose-700">
                   {cancelError}
                 </div>
               )}
             </div>
-            <footer className="flex items-center justify-end gap-3 border-t border-slate-200 px-5 py-4">
+            <footer className="flex items-center justify-end gap-2 border-t border-slate-200 px-4 py-2.5 bg-slate-50">
               <button
                 type="button"
-                className="btn btn-outline"
+                className="btn btn-outline btn-sm text-xs"
                 onClick={() => setShowCancelModal(false)}
                 disabled={isCancelling}
               >
-                Cancelar
+                Volver
               </button>
               <button
                 type="button"
-                className="btn btn-danger"
+                className="btn btn-danger btn-sm text-xs"
                 onClick={handleCancelOrder}
                 disabled={isCancelling}
               >
-                {isCancelling ? "Anulando..." : "Confirmar anulación"}
+                {isCancelling ? "Anulando..." : "Confirmar"}
               </button>
             </footer>
           </div>

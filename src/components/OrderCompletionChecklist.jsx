@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/Context/AuthContext";
 import { formatChileDate, formatChileISODate } from "@/utils/timezone";
 
@@ -39,8 +39,10 @@ const buildInitialChecklist = ({
   taskIndex,
   user,
   initialData,
+  isDaily = false,
 }) => {
   const baseMeta = {
+    tipo: isDaily || !order ? "DIARIO" : "ORDEN",
     order_id: order?.code ?? null,
     task_id:
       task?.Codigo ??
@@ -52,7 +54,7 @@ const buildInitialChecklist = ({
       task?.Descripcion ??
       order?.info?.Descripcion ??
       order?.info?.detalle_mant ??
-      "",
+      (isDaily || !order ? "Checklist Diario de Mantención y Seguridad" : ""),
     mantenedor_code: user?.code ?? "",
     mantenedor_name: user?.name ?? "",
     fecha: formatChileISODate(),
@@ -67,9 +69,16 @@ const buildInitialChecklist = ({
   }));
 
   const baseSupervisor = {
-    nombre: user?.role === "supervisor" ? user.name : "",
-    fecha: user?.role === "supervisor" ? formatChileISODate() : "",
-    firma: user?.role === "supervisor" ? String(user.code) : "",
+    nombre: user?.role === "supervisor" ? user.name : null,
+    fecha: user?.role === "supervisor" ? formatChileISODate() : null,
+    firma: user?.role === "supervisor" ? String(user.code) : null,
+  };
+
+  const baseAdmin = {
+    nombre: user?.role === "admin" ? user.name : null,
+    fecha: user?.role === "admin" ? formatChileISODate() : null,
+    firma: user?.role === "admin" ? String(user.code) : null,
+    observaciones: "",
   };
 
   if (!initialData) {
@@ -78,12 +87,13 @@ const buildInitialChecklist = ({
       answers: baseAnswers,
       otrasObservaciones: "",
       supervisor: baseSupervisor,
+      admin: user?.role === "admin" ? baseAdmin : null,
     };
   }
 
   const hydrateAnswer = (item) => {
     const existing = initialData?.answers?.find(
-      (answer) => answer.item === item
+      (answer) => answer.item === item,
     );
     if (!existing) return baseAnswers.find((answer) => answer.item === item);
     const estado = String(existing.estado || "").toUpperCase();
@@ -105,29 +115,51 @@ const buildInitialChecklist = ({
     answers: baseAnswers.map(({ item }) => hydrateAnswer(item)),
     otrasObservaciones: initialData?.otrasObservaciones || "",
     supervisor: {
-      ...baseSupervisor,
-      ...(initialData?.supervisor || {}),
+      nombre: initialData?.supervisor?.nombre || baseSupervisor.nombre,
+      fecha: initialData?.supervisor?.fecha || baseSupervisor.fecha,
+      firma: initialData?.supervisor?.firma || baseSupervisor.firma,
     },
+    admin: initialData?.admin
+      ? {
+          nombre: initialData.admin.nombre || (user?.role === "admin" ? user.name : null),
+          fecha: initialData.admin.fecha || (user?.role === "admin" ? formatChileISODate() : null),
+          firma: initialData.admin.firma || (user?.role === "admin" ? String(user.code) : null),
+          observaciones: initialData.admin.observaciones || "",
+        }
+      : (user?.role === "admin" ? baseAdmin : null),
   };
 };
 
-const serializeChecklist = (checklist) => ({
-  meta: {
-    ...checklist.meta,
-    fecha: checklist.meta?.fecha || formatChileISODate(),
-  },
-  answers: checklist.answers.map((answer) => ({
-    item: answer.item,
-    estado: answer.si ? "SI" : answer.no ? "NO" : answer.na ? "NA" : "",
-    obs: (answer.obs || "").trim(),
-  })),
-  otrasObservaciones: (checklist.otrasObservaciones || "").trim(),
-  supervisor: {
-    nombre: (checklist.supervisor?.nombre || "").trim(),
-    fecha: checklist.supervisor?.fecha || "",
-    firma: (checklist.supervisor?.firma || "").trim(),
-  },
-});
+const serializeChecklist = (checklist) => {
+  const payload = {
+    meta: {
+      ...checklist.meta,
+      fecha: checklist.meta?.fecha || formatChileISODate(),
+    },
+    answers: checklist.answers.map((answer) => ({
+      item: answer.item,
+      estado: answer.si ? "SI" : answer.no ? "NO" : answer.na ? "NA" : "",
+      obs: (answer.obs || "").trim(),
+    })),
+    otrasObservaciones: (checklist.otrasObservaciones || "").trim(),
+    supervisor: {
+      nombre: (checklist.supervisor?.nombre || "").trim() || null,
+      fecha: checklist.supervisor?.fecha || null,
+      firma: (checklist.supervisor?.firma || "").trim() || null,
+    },
+  };
+
+  if (checklist.admin && (checklist.admin.nombre || checklist.admin.firma)) {
+    payload.admin = {
+      nombre: (checklist.admin?.nombre || "").trim() || null,
+      fecha: checklist.admin?.fecha || formatChileISODate(),
+      firma: (checklist.admin?.firma || "").trim() || null,
+      observaciones: (checklist.admin?.observaciones || "").trim() || null,
+    };
+  }
+
+  return payload;
+};
 
 export default function OrderCompletionChecklist({
   isOpen,
@@ -140,9 +172,11 @@ export default function OrderCompletionChecklist({
   onSubmit,
   saving = false,
   submitError = null,
+  isDaily = false,
 }) {
   const { user: currentUser } = useAuth();
   const user = propUser || currentUser;
+  const isDailyMode = Boolean(isDaily || !order);
 
   const createInitialState = useCallback(
     () =>
@@ -152,8 +186,9 @@ export default function OrderCompletionChecklist({
         taskIndex,
         user,
         initialData,
+        isDaily: isDailyMode,
       }),
-    [order, task, taskIndex, user, initialData]
+    [order, task, taskIndex, user, initialData, isDailyMode],
   );
 
   const [checklist, setChecklist] = useState(createInitialState);
@@ -178,14 +213,42 @@ export default function OrderCompletionChecklist({
           },
         }));
       }
+    } else if (user?.role === "admin") {
+      const needsAutoFill =
+        !checklist.admin?.nombre ||
+        !checklist.admin?.fecha ||
+        !checklist.admin?.firma;
+      if (needsAutoFill) {
+        setChecklist((prev) => ({
+          ...prev,
+          admin: {
+            nombre: prev.admin?.nombre || user.name,
+            fecha: prev.admin?.fecha || formatChileISODate(),
+            firma: prev.admin?.firma || String(user.code),
+            observaciones: prev.admin?.observaciones || "",
+          },
+        }));
+      }
     }
-  }, [user, checklist.supervisor]);
+  }, [user, checklist.supervisor, checklist.admin]);
 
-  const canFinalize = useMemo(
-    () =>
-      checklist.answers.every((answer) => answer.si || answer.no || answer.na),
+  const answeredCount = useMemo(
+    () => checklist.answers.filter((a) => a.si || a.no || a.na).length,
     [checklist.answers]
   );
+
+  const canFinalize = useMemo(() => {
+    if (answeredCount !== checklist.answers.length) return false;
+    if (user?.role === "admin") {
+      const firma = checklist.admin?.firma;
+      return typeof firma === "string" && firma.trim().length > 0;
+    }
+    if (user?.role === "supervisor") {
+      const firma = checklist.supervisor?.firma;
+      return typeof firma === "string" && firma.trim().length > 0;
+    }
+    return true;
+  }, [answeredCount, checklist.answers.length, checklist.admin, checklist.supervisor, user]);
 
   const toggleAnswer = useCallback((index, field) => {
     setChecklist((prev) => {
@@ -205,7 +268,7 @@ export default function OrderCompletionChecklist({
   const updateAnswerObs = useCallback((index, value) => {
     setChecklist((prev) => {
       const answers = prev.answers.map((answer, idx) =>
-        idx === index ? { ...answer, obs: value } : answer
+        idx === index ? { ...answer, obs: value } : answer,
       );
       return { ...prev, answers };
     });
@@ -218,6 +281,13 @@ export default function OrderCompletionChecklist({
     }));
   }, []);
 
+  const updateAdmin = useCallback((field, value) => {
+    setChecklist((prev) => ({
+      ...prev,
+      admin: { ...(prev.admin || {}), [field]: value },
+    }));
+  }, []);
+
   const updateObservaciones = useCallback((value) => {
     setChecklist((prev) => ({ ...prev, otrasObservaciones: value }));
   }, []);
@@ -227,30 +297,40 @@ export default function OrderCompletionChecklist({
     const payload = serializeChecklist(checklist);
     try {
       await onSubmit?.(payload);
-    } catch {}
+    } catch { }
   };
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-4">
-      <div className="flex w-full max-w-5xl max-h-[95vh] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <header className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-6 py-5">
-          <div className="space-y-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">
-              Orden #{order?.code ?? ""}
-            </p>
-            <h2 className="text-2xl font-semibold text-slate-900">
-              Checklist término de mantención
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-2 sm:p-4 backdrop-blur-xs">
+      <div className="flex w-full max-w-2xl max-h-[96vh] flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
+        {/* Encabezado compacto */}
+        <header className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3">
+          <div>
+            <div className="flex items-center gap-2">
+              {isDailyMode ? (
+                <span className="rounded bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
+                  Checklist Diario
+                </span>
+              ) : (
+                <span className="rounded bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-800">
+                  Orden #{order?.code ?? "-"}
+                </span>
+              )}
+              <span className="text-xs font-semibold text-slate-500">
+                Progreso: {answeredCount}/{CHECKLIST_ITEMS.length}
+              </span>
+            </div>
+            <h2 className="text-base font-bold text-slate-900 mt-0.5">
+              {isDailyMode
+                ? "Checklist Diario del Mantenedor"
+                : "Checklist de Término"}
             </h2>
-            <p className="text-sm text-slate-600">
-              Complete el formulario para cerrar la orden. Revise cada punto y
-              registre observaciones si corresponde.
-            </p>
           </div>
           <button
             type="button"
-            className="btn btn-outline btn-sm"
+            className="btn btn-outline btn-xs px-2.5 py-1 text-xs"
             onClick={onCancel}
             disabled={saving}
           >
@@ -258,217 +338,332 @@ export default function OrderCompletionChecklist({
           </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto bg-white px-6 py-6">
-          <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-            {submitError ? (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                {submitError}
-              </div>
-            ) : null}
+        {/* Cuerpo con scroll optimizado */}
+        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3">
+          {submitError && (
+            <div className="rounded-md border border-red-200 bg-red-50 p-2.5 text-xs font-medium text-red-700">
+              {submitError}
+            </div>
+          )}
 
-            <section className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-700 md:grid-cols-2">
-              <div className="space-y-2">
-                <div className="flex flex-col">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Máquina / Cuerpo
+          {/* Metadata en 2 columnas muy compacta */}
+          <section className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-slate-50/70 p-2 text-xs">
+            {isDailyMode ? (
+              <>
+                <div className="overflow-hidden">
+                  <span className="text-[11px] font-medium text-slate-500 block truncate">
+                    Mantenedor:
                   </span>
-                  <span className="text-base font-semibold text-slate-900">
-                    {checklist.meta.detalle_mant || "-"}
-                  </span>
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Mantenedor
-                  </span>
-                  <span className="text-base font-semibold text-slate-900">
-                    {checklist.meta.mantenedor_name || "-"}
+                  <span className="font-semibold text-slate-900 truncate block">
+                    {checklist.meta.mantenedor_name || user?.name || "-"}
                   </span>
                 </div>
-                <div className="flex flex-col">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Código mantenedor
+                <div>
+                  <span className="text-[11px] font-medium text-slate-500 block">
+                    Código:
                   </span>
-                  <span className="text-base font-semibold text-slate-900">
-                    {checklist.meta.mantenedor_code || "-"}
+                  <span className="font-semibold text-slate-900 block">
+                    {checklist.meta.mantenedor_code || user?.code || "-"}
                   </span>
                 </div>
-              </div>
-              <div className="space-y-2">
-                <div className="flex flex-col">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Fecha
+                <div className="pt-1 border-t border-slate-200/60">
+                  <span className="text-[11px] font-medium text-slate-500 block">
+                    Fecha:
                   </span>
-                  <span className="text-base font-semibold text-slate-900">
+                  <span className="font-semibold text-slate-900 block">
                     {formatChileDate(checklist.meta.fecha || Date.now())}
                   </span>
                 </div>
-                <div className="flex flex-col">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Orden
+                <div className="pt-1 border-t border-slate-200/60">
+                  <span className="text-[11px] font-medium text-slate-500 block truncate">
+                    Aplicación:
                   </span>
-                  <span className="text-base font-semibold text-slate-900">
-                    {order?.code ?? "-"}
+                  <span className="font-semibold text-emerald-700 truncate block">
+                    Se adjuntará a tus órdenes
                   </span>
                 </div>
-              </div>
-            </section>
-
-            <section className="space-y-4">
-              <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800 shadow-sm">
-                CONTESTE CON UNA "X" EN "SÍ", "NO" O "N/A" SEGÚN LO OBSERVADO.
-                SI SELECCIONA "NO", REGISTRE EL MOTIVO EN LAS OBSERVACIONES.
-              </div>
-              <div className="overflow-hidden rounded-xl border border-slate-200 shadow-sm">
-                <div className="max-h-[50vh] overflow-auto">
-                  <table className="min-w-full divide-y divide-slate-200 text-sm text-slate-800">
-                    <thead className="bg-slate-100 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                      <tr>
-                        <th className="w-16 px-4 py-3 text-center">Item</th>
-                        <th className="px-4 py-3 text-left">
-                          Inspección primaria
-                        </th>
-                        <th className="w-20 px-4 py-3 text-center">Sí</th>
-                        <th className="w-20 px-4 py-3 text-center">No</th>
-                        <th className="w-20 px-4 py-3 text-center">N/A</th>
-                        <th className="px-4 py-3 text-left">Observaciones</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {CHECKLIST_ITEMS.map(({ item, text }) => {
-                        const index = item - 1;
-                        const answer = checklist.answers[index];
-                        const questionLabel = `Item ${item}: ${text}`;
-                        const obsId = `checklist-item-${item}-obs`;
-                        return (
-                          <tr key={item} className="align-top">
-                            <td className="px-4 py-3 text-center font-semibold text-slate-700">
-                              {item}
-                            </td>
-                            <td className="px-4 py-3 text-slate-800">{text}</td>
-                            <td className="px-4 py-3 text-center">
-                              <input
-                                type="checkbox"
-                                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                                checked={answer.si}
-                                onChange={() => toggleAnswer(index, "si")}
-                                disabled={saving}
-                                aria-label={`${questionLabel} - Sí`}
-                              />
-                            </td>
-                            <td className="px-4 py-3 text-center">
-                              <input
-                                type="checkbox"
-                                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                                checked={answer.no}
-                                onChange={() => toggleAnswer(index, "no")}
-                                disabled={saving}
-                                aria-label={`${questionLabel} - No`}
-                              />
-                            </td>
-                            <td className="px-4 py-3 text-center">
-                              <input
-                                type="checkbox"
-                                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                                checked={answer.na}
-                                onChange={() => toggleAnswer(index, "na")}
-                                disabled={saving}
-                                aria-label={`${questionLabel} - No aplica`}
-                              />
-                            </td>
-                            <td className="px-4 py-3">
-                              <textarea
-                                id={obsId}
-                                rows={2}
-                                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-slate-100"
-                                value={answer.obs}
-                                onChange={(event) =>
-                                  updateAnswerObs(index, event.target.value)
-                                }
-                                disabled={saving}
-                                aria-label={`${questionLabel} - Observaciones`}
-                              />
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+              </>
+            ) : (
+              <>
+                <div className="overflow-hidden">
+                  <span className="text-[11px] font-medium text-slate-500 block truncate">
+                    Máquina / Descripción:
+                  </span>
+                  <span className="font-semibold text-slate-900 truncate block">
+                    {checklist.meta.detalle_mant || "-"}
+                  </span>
                 </div>
-              </div>
-            </section>
+                <div>
+                  <span className="text-[11px] font-medium text-slate-500 block">
+                    Fecha:
+                  </span>
+                  <span className="font-semibold text-slate-900 block">
+                    {formatChileDate(checklist.meta.fecha || Date.now())}
+                  </span>
+                </div>
+                <div className="pt-1 border-t border-slate-200/60">
+                  <span className="text-[11px] font-medium text-slate-500 block truncate">
+                    Mantenedor:
+                  </span>
+                  <span className="font-semibold text-slate-900 truncate block">
+                    {checklist.meta.mantenedor_name || "-"}
+                  </span>
+                </div>
+                <div className="pt-1 border-t border-slate-200/60">
+                  <span className="text-[11px] font-medium text-slate-500 block">
+                    Código:
+                  </span>
+                  <span className="font-semibold text-slate-900 block">
+                    {checklist.meta.mantenedor_code || "-"}
+                  </span>
+                </div>
+              </>
+            )}
+          </section>
 
-            <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <label
-                htmlFor="otras-observaciones"
-                className="text-sm font-semibold text-slate-700"
-              >
-                Otras observaciones
-              </label>
-              <textarea
-                id="otras-observaciones"
-                rows={4}
-                className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-slate-100"
-                value={checklist.otrasObservaciones}
-                onChange={(event) => updateObservaciones(event.target.value)}
-                disabled={saving}
-              />
-            </section>
+          {/* Lista de preguntas táctiles tipo tarjeta */}
+          <section className="space-y-2">
+            <div className="rounded-md bg-blue-50/80 border border-blue-100 px-2.5 py-1.5 text-[11px] text-blue-900 font-medium leading-tight">
+              Seleccione Sí, No o N/A para cada ítem. Si marca <strong>No</strong>, es obligatorio registrar la observación correspondiente.
+            </div>
 
-            <section className="rounded-xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-600">
-                  Revisión por supervisor
-                </h3>
-                <span className="text-xs font-medium text-slate-500">
-                  Completar al cierre del turno
+            <div className="space-y-2">
+              {CHECKLIST_ITEMS.map(({ item, text }) => {
+                const index = item - 1;
+                const answer = checklist.answers[index];
+                const isSelected = answer.si || answer.no || answer.na;
+
+                return (
+                  <div
+                    key={item}
+                    className={`rounded-lg border p-2.5 transition-colors ${isSelected
+                      ? "border-slate-200 bg-white"
+                      : "border-amber-200 bg-amber-50/30"
+                      }`}
+                  >
+                    <div className="flex items-start gap-2">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-700">
+                        {item}
+                      </span>
+                      <p className="flex-1 text-xs font-semibold leading-snug text-slate-800">
+                        {text}
+                      </p>
+                    </div>
+
+                    {/* Botonera segmentada táctil Sí / No / N/A */}
+                    <div className="mt-2 flex items-center gap-2">
+                      <div className="grid grid-cols-3 gap-1.5 w-full max-w-xs">
+                        <button
+                          type="button"
+                          className={`min-h-[36px] rounded-md text-xs font-bold transition-all ${answer.si
+                            ? "bg-emerald-600 text-white shadow-2xs"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            }`}
+                          onClick={() => toggleAnswer(index, "si")}
+                          disabled={saving}
+                        >
+                          Sí
+                        </button>
+                        <button
+                          type="button"
+                          className={`min-h-[36px] rounded-md text-xs font-bold transition-all ${answer.no
+                            ? "bg-rose-600 text-white shadow-2xs"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            }`}
+                          onClick={() => toggleAnswer(index, "no")}
+                          disabled={saving}
+                        >
+                          No
+                        </button>
+                        <button
+                          type="button"
+                          className={`min-h-[36px] rounded-md text-xs font-bold transition-all ${answer.na
+                            ? "bg-slate-700 text-white shadow-2xs"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            }`}
+                          onClick={() => toggleAnswer(index, "na")}
+                          disabled={saving}
+                        >
+                          N/A
+                        </button>
+                      </div>
+
+                      {/* Botón rápido para abrir observación si responde Sí o N/A */}
+                      {!answer.no && !answer.obs && (
+                        <button
+                          type="button"
+                          className="text-[11px] text-slate-500 underline ml-auto"
+                          onClick={() => updateAnswerObs(index, " ")}
+                        >
+                          + Observación
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Campo de observación (obligatorio/visible cuando es No o ya tiene texto) */}
+                    {(answer.no || answer.obs.length > 0) && (
+                      <div className="mt-2 pt-1 border-t border-slate-100">
+                        <textarea
+                          rows={2}
+                          className={`w-full rounded-md border p-2 text-xs focus:outline-none focus:ring-1 ${answer.no && !answer.obs.trim()
+                            ? "border-rose-300 bg-rose-50/40 focus:ring-rose-500"
+                            : "border-slate-300 bg-white focus:ring-blue-500"
+                            }`}
+                          placeholder={
+                            answer.no
+                              ? "Describa el motivo del 'No' (Obligatorio)..."
+                              : "Observación opcional..."
+                          }
+                          value={answer.obs}
+                          onChange={(e) => updateAnswerObs(index, e.target.value)}
+                          disabled={saving}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Otras observaciones */}
+          <section className="rounded-lg border border-slate-200 bg-white p-2.5">
+            <label
+              htmlFor="otras-observaciones"
+              className="text-xs font-bold uppercase tracking-wider text-slate-600 block mb-1"
+            >
+              Otras observaciones generales
+            </label>
+            <textarea
+              id="otras-observaciones"
+              rows={2}
+              className="w-full rounded-md border border-slate-300 p-2 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
+              placeholder="Detalles adicionales sobre la mantención..."
+              value={checklist.otrasObservaciones}
+              onChange={(e) => updateObservaciones(e.target.value)}
+              disabled={saving}
+            />
+          </section>
+
+          {/* Sección 1ra Validación Supervisor */}
+          <section className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 text-xs space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-bold uppercase tracking-wider text-slate-700">
+                1ra Validación - Supervisor
+              </span>
+              {checklist.supervisor?.firma ? (
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                  ✓ Validado por Supervisor
                 </span>
+              ) : (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                  Pendiente de Supervisor
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex flex-col gap-0.5">
+                <span className="text-[11px] font-medium text-slate-600">Nombre</span>
+                <input
+                  type="text"
+                  className="rounded border border-slate-300 bg-white p-1.5 text-xs disabled:bg-slate-100 disabled:text-slate-600"
+                  value={checklist.supervisor?.nombre || ""}
+                  onChange={(e) => updateSupervisor("nombre", e.target.value)}
+                  disabled={saving || user?.role !== "supervisor"}
+                />
+              </label>
+              <label className="flex flex-col gap-0.5">
+                <span className="text-[11px] font-medium text-slate-600">Fecha</span>
+                <input
+                  type="date"
+                  className="rounded border border-slate-300 bg-white p-1.5 text-xs disabled:bg-slate-100 disabled:text-slate-600"
+                  value={checklist.supervisor?.fecha || ""}
+                  onChange={(e) => updateSupervisor("fecha", e.target.value)}
+                  disabled={saving || user?.role !== "supervisor"}
+                />
+              </label>
+              <label className="col-span-2 flex flex-col gap-0.5">
+                <span className="text-[11px] font-medium text-slate-600">Firma / Código</span>
+                <input
+                  type="text"
+                  className="rounded border border-slate-300 bg-white p-1.5 text-xs disabled:bg-slate-100 disabled:text-slate-600"
+                  value={checklist.supervisor?.firma || ""}
+                  onChange={(e) => updateSupervisor("firma", e.target.value)}
+                  disabled={saving || user?.role !== "supervisor"}
+                />
+              </label>
+            </div>
+          </section>
+
+          {/* Sección 2da Aprobación Administrador (Entrada auxiliar) */}
+          {(user?.role === "admin" || checklist.admin?.firma) && (
+            <section className="rounded-lg border border-indigo-200 bg-indigo-50/40 p-2.5 text-xs space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold uppercase tracking-wider text-indigo-900">
+                  2da Aprobación - Administrador (Entrada Auxiliar)
+                </span>
+                {checklist.admin?.firma ? (
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                    ✓ 2da Aprobación Registrada
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-800">
+                    Pendiente de 2da Aprobación
+                  </span>
+                )}
               </div>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <label className="flex flex-col gap-1 text-sm text-slate-700">
-                  Nombre
+              <div className="grid grid-cols-2 gap-2">
+                <label className="flex flex-col gap-0.5">
+                  <span className="text-[11px] font-medium text-slate-600">Nombre Administrador</span>
                   <input
                     type="text"
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-slate-100"
-                    value={checklist.supervisor.nombre}
-                    onChange={(event) =>
-                      updateSupervisor("nombre", event.target.value)
-                    }
-                    disabled={saving || user?.role !== "supervisor"}
+                    className="rounded border border-slate-300 bg-white p-1.5 text-xs disabled:bg-slate-100 disabled:text-slate-600"
+                    value={checklist.admin?.nombre || ""}
+                    onChange={(e) => updateAdmin("nombre", e.target.value)}
+                    disabled={saving || user?.role !== "admin"}
                   />
                 </label>
-                <label className="flex flex-col gap-1 text-sm text-slate-700">
-                  Fecha
+                <label className="flex flex-col gap-0.5">
+                  <span className="text-[11px] font-medium text-slate-600">Fecha Aprobación</span>
                   <input
                     type="date"
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-slate-100"
-                    value={checklist.supervisor.fecha}
-                    onChange={(event) =>
-                      updateSupervisor("fecha", event.target.value)
-                    }
-                    disabled={saving || user?.role !== "supervisor"}
+                    className="rounded border border-slate-300 bg-white p-1.5 text-xs disabled:bg-slate-100 disabled:text-slate-600"
+                    value={checklist.admin?.fecha || ""}
+                    onChange={(e) => updateAdmin("fecha", e.target.value)}
+                    disabled={saving || user?.role !== "admin"}
                   />
                 </label>
-                <label className="sm:col-span-2 flex flex-col gap-1 text-sm text-slate-700">
-                  Firma
+                <label className="col-span-2 flex flex-col gap-0.5">
+                  <span className="text-[11px] font-medium text-slate-600">Firma / Código Administrador</span>
                   <input
                     type="text"
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-slate-100"
-                    value={checklist.supervisor.firma}
-                    onChange={(event) =>
-                      updateSupervisor("firma", event.target.value)
-                    }
-                    disabled={saving || user?.role !== "supervisor"}
+                    className="rounded border border-slate-300 bg-white p-1.5 text-xs disabled:bg-slate-100 disabled:text-slate-600"
+                    value={checklist.admin?.firma || ""}
+                    onChange={(e) => updateAdmin("firma", e.target.value)}
+                    disabled={saving || user?.role !== "admin"}
+                  />
+                </label>
+                <label className="col-span-2 flex flex-col gap-0.5">
+                  <span className="text-[11px] font-medium text-slate-600">Observaciones Administrador (Opcional)</span>
+                  <textarea
+                    rows={2}
+                    className="rounded border border-slate-300 bg-white p-1.5 text-xs focus:ring-1 focus:ring-indigo-500 disabled:bg-slate-100"
+                    placeholder="Observaciones de la 2da aprobación..."
+                    value={checklist.admin?.observaciones || ""}
+                    onChange={(e) => updateAdmin("observaciones", e.target.value)}
+                    disabled={saving || user?.role !== "admin"}
                   />
                 </label>
               </div>
             </section>
-          </div>
+          )}
         </div>
 
-        <footer className="flex items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
+        {/* Barra inferior de acciones ergonómica */}
+        <footer className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3">
           <button
             type="button"
-            className="btn btn-outline"
+            className="btn btn-outline btn-sm min-h-[38px] px-3 text-xs"
             onClick={onCancel}
             disabled={saving}
           >
@@ -476,11 +671,17 @@ export default function OrderCompletionChecklist({
           </button>
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-primary btn-sm min-h-[38px] px-4 font-bold text-xs shadow-xs"
             onClick={handleSubmit}
             disabled={!canFinalize || saving}
           >
-            {saving ? "Guardando..." : "Guardar checklist"}
+            {saving
+              ? "Guardando..."
+              : canFinalize
+                ? isDailyMode
+                  ? "Guardar checklist diario"
+                  : "Guardar checklist"
+                : `Faltan respuestas (${answeredCount}/${CHECKLIST_ITEMS.length})`}
           </button>
         </footer>
       </div>

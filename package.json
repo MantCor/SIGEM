@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
+    "test": "vitest run",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -24,6 +25,7 @@
     "vite-plugin-node-polyfills": "^0.28.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@react-pdf/renderer": "^4.5.1",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
@@ -33,6 +35,7 @@
     "pdfjs-dist": "^6.1.200",
     "vite": "^8.1.5",
     "vite-plugin-pwa": "^1.3.0",
+    "vitest": "^5.1.2",
     "workbox-window": "^7.4.1"
   },
   "allowScripts": {

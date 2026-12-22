@@ -26,7 +26,7 @@ export default function Admin() {
       },
       {
         id: "ordersManager",
-        label: "Revisar Órdenes",
+        label: "Órdenes",
         content: <OrdersManager />,
       },
       {
@@ -53,7 +53,8 @@ export default function Admin() {
 
   return (
     <div className="max-w-8xl">
-      <div className="p-4">{currentTab.content}</div>
+      {/* Planificado trae su propio margen */}
+      <div className={currentTab.id === "planificado" ? "" : "p-4"}>{currentTab.content}</div>
     </div>
   );
 }

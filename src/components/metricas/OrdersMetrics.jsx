@@ -154,7 +154,7 @@ export default function OrdersMetrics({ loadOrders, showSpeciality = true, onSen
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 p-4 scheme-light">
+    <div className="mx-auto max-w-7xl space-y-4 p-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-slate-900">Métricas</h1>

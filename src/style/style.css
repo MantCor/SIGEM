@@ -1,71 +1,194 @@
 @import "tailwindcss";
-@plugin "daisyui";
+@import "./theme.css";
 
-/* Estilos base mínimos complementarios y encapsulación de layout */
-html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
+@plugin "daisyui" {
+  themes: false;
 }
 
-body {
-  @apply bg-gray-50 text-gray-800 antialiased;
+/* daisyUI usa los mismos colores que el resto de la página */
+@plugin "daisyui/theme" {
+  name: "light";
+  default: true;
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f3f5f8;
+  --color-base-300: #dbe1ea;
+  --color-base-content: #17212e;
+  --color-primary: #1d4ed8;
+  --color-primary-content: #ffffff;
+  --color-secondary: #526075;
+  --color-secondary-content: #ffffff;
+  --color-accent-content: #ffffff;
+  --color-neutral: #1e293b;
+  --color-neutral-content: #ffffff;
+  --color-info: #1d4ed8;
+  --color-info-content: #ffffff;
+  --color-success: #0f8a5f;
+  --color-success-content: #ffffff;
+  --color-warning: #f0b03f;
+  --color-warning-content: #3c2f15;
+  --color-error: #d12c3c;
+  --color-error-content: #ffffff;
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
 }
 
-::-webkit-scrollbar {
-  width: 10px;
+@plugin "daisyui/theme" {
+  name: "dark";
+  color-scheme: dark;
+  --color-base-100: #18212f;
+  --color-base-200: #0f1621;
+  --color-base-300: #2e3b4f;
+  --color-base-content: #e8edf4;
+  --color-primary: #2563eb;
+  --color-primary-content: #ffffff;
+  --color-secondary: #a9b6c8;
+  --color-secondary-content: #0f1621;
+  --color-accent-content: #ffffff;
+  --color-neutral: #47586f;
+  --color-neutral-content: #ffffff;
+  --color-info: #93b8ff;
+  --color-info-content: #0f1621;
+  --color-success: #34c98e;
+  --color-success-content: #0f1621;
+  --color-warning: #f0b03f;
+  --color-warning-content: #0f1621;
+  --color-error: #f0616f;
+  --color-error-content: #0f1621;
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
 }
 
-::-webkit-scrollbar-track {
-  background: #f1f5f9;
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  body {
+    @apply bg-canvas text-ink antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent-ink;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: light-dark(#1d4ed8, #6d9bff);
+  }
+
+  ::placeholder {
+    @apply text-ink-2;
+    opacity: 1;
+  }
+
+  * {
+    scrollbar-color: light-dark(#b4c0cf, #4a5b74) transparent;
+  }
 }
 
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 5px;
+/*
+ * Piezas comunes. Se declaran con @utility para que las clases puestas en cada
+ * pantalla (px-2, h-8, text-xs...) puedan ajustarlas.
+ */
+@utility card {
+  @apply rounded-xl border border-line bg-surface p-4 text-ink;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+@utility btn {
+  @apply inline-flex h-auto min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-none transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50;
 }
 
-.card {
-  @apply bg-white shadow-sm border border-gray-200 rounded-lg p-4;
+@utility btn-primary {
+  @apply border-transparent bg-accent text-white hover:bg-accent-hover;
 }
 
-.btn {
-  @apply inline-flex items-center gap-1 rounded-md px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+@utility btn-danger {
+  @apply border-transparent bg-red-700 text-white hover:bg-red-800;
 }
 
-.btn-primary {
-  @apply bg-blue-600 text-white hover:bg-blue-500 active:bg-blue-700;
+@utility btn-outline {
+  @apply border-line-strong bg-surface text-accent-ink hover:bg-accent-soft;
 }
 
-.btn-danger {
-  @apply bg-red-600 text-white hover:bg-red-500 active:bg-red-700;
+@utility btn-ghost {
+  @apply border-transparent bg-transparent text-ink-2 hover:bg-hover hover:text-ink;
 }
 
-.btn-outline {
-  @apply border border-blue-600 text-blue-700 hover:bg-blue-50 active:bg-blue-100;
+/* Botón cuadrado, solo con icono. Siempre lleva aria-label. */
+@utility btn-icon {
+  @apply w-10 shrink-0 px-0;
 }
 
-.btn-sm {
-  @apply px-3 py-1 text-xs;
+@utility btn-sm {
+  @apply min-h-8 px-3 py-1 text-xs pointer-coarse:min-h-10;
 }
 
-.input {
-  @apply border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white;
+/* Para el teléfono en planta: se acierta con guantes */
+@utility btn-lg {
+  @apply min-h-12 px-5 text-base;
 }
 
-.heading {
-  @apply text-xl font-semibold text-blue-700 mb-2;
+@utility input {
+  @apply h-auto rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink focus:outline-2 focus:outline-offset-0 focus:outline-accent-ink;
+
+  &:is(select) {
+    appearance: auto;
+  }
 }
 
-.muted {
-  @apply text-sm text-gray-500;
+/* Grupo de opciones donde se elige una: día o semana, pestañas de un filtro */
+@utility segmented {
+  @apply inline-flex items-center gap-0.5 rounded-lg bg-hover p-0.5;
+
+  & > button {
+    @apply min-h-8 cursor-pointer rounded-md px-3 text-sm font-medium text-ink-2 transition-colors hover:text-ink pointer-coarse:min-h-10;
+  }
+
+  & > button[aria-pressed="true"] {
+    @apply bg-surface font-semibold text-ink shadow-sm;
+  }
+}
+
+/* Filtro que se enciende y apaga, con cantidad opcional */
+@utility chip {
+  @apply inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm font-medium whitespace-nowrap text-ink transition-colors hover:bg-hover pointer-coarse:min-h-10;
+
+  &[aria-pressed="true"] {
+    @apply border-accent bg-accent text-white;
+  }
+}
+
+/* Etiqueta de estado: siempre con texto, nunca solo color */
+@utility tag {
+  @apply inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap;
+}
+
+@utility heading {
+  @apply mb-2 text-xl font-semibold text-ink;
+}
+
+@utility muted {
+  @apply text-sm text-ink-2;
 }
 
 ul.messages {
@@ -73,12 +196,11 @@ ul.messages {
 }
 
 ul.messages li {
-  @apply bg-white border border-gray-200 rounded-md px-3 py-1;
+  @apply bg-surface border border-line rounded-md px-3 py-1;
 }
 
-/* Efecto marquesina LED */
+/* Texto largo que se desplaza en una línea */
 @keyframes marquee-scroll {
-
   0%,
   20% {
     transform: translateX(0%);
@@ -104,13 +226,21 @@ ul.messages li {
   will-change: transform;
 }
 
-/* Opción A: Continuo tipo pantalla LED */
 .marquee-active {
   animation: marquee-scroll 8s linear infinite alternate;
 }
 
-/* Opción B (Opcional): Si solo quieres que ruede al tocar o pasar el dedo/cursor */
 .marquee-hover:hover .marquee-content,
 .marquee-hover:active .marquee-content {
   animation: marquee-scroll 6s linear infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

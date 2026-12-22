@@ -47,6 +47,9 @@ const getSavedFilters = () => {
   return { userCode: null, machine: "", service: "", unit: "" };
 };
 
+const filterClass = (value) =>
+  `input min-h-12 w-full text-base sm:min-h-10 sm:text-sm ${value ? "border-accent-ink bg-accent-soft font-semibold" : ""}`;
+
 export default function Mantenedor() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -56,6 +59,7 @@ export default function Mantenedor() {
   const [selectMachine, setSelectMachine] = useState(() => getSavedFilters().machine);
   const [selectService, setSelectService] = useState(() => getSavedFilters().service);
   const [selectUnit, setSelectUnit] = useState(() => getSavedFilters().unit);
+  const [showFilters, setShowFilters] = useState(false);
   const [showChecklistModal, setShowChecklistModal] = useState(false);
   const [dailyChecklist, setDailyChecklist] = useState(null);
   const [isSavingChecklist, setIsSavingChecklist] = useState(false);
@@ -402,131 +406,119 @@ export default function Mantenedor() {
   const hasOrders = orders.length > 0;
   const noMatches = hasOrders && filteredOrders.length === 0 && !loading;
 
+  const activeFilterCount = [selectMachine, selectService, selectUnit].filter(Boolean).length;
+  const orderCountLabel =
+    loading && !hasOrders
+      ? "Cargando órdenes…"
+      : `${filteredOrders.length} ${filteredOrders.length === 1 ? "orden" : "órdenes"}`;
+
   return (
-    <div className="max-w-6xl mx-auto p-4">
+    <div className="mx-auto max-w-3xl px-2 py-4 sm:px-4">
       {checklistSuccessMsg && (
-        <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800 flex items-center justify-between">
+        <div
+          role="status"
+          className="mb-4 flex items-center justify-between gap-2 rounded-lg bg-ok-soft py-1 pr-1 pl-4 text-sm font-medium text-ok-ink"
+        >
           <span>{checklistSuccessMsg}</span>
           <button
+            type="button"
+            aria-label="Cerrar aviso"
             onClick={() => setChecklistSuccessMsg(null)}
-            className="text-emerald-600 hover:text-emerald-900 font-bold ml-2"
+            className="btn btn-ghost btn-icon text-ok-ink"
           >
             ✕
           </button>
         </div>
       )}
 
-      {/* BLOQUE DE FILTROS */}
-      <div className="bg-white border border-slate-200 rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-3 mb-4 flex flex-col justify-between gap-2">
-        {/* Cabecera compacta */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
-              Filtros
-            </span>
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="text-[11px] font-semibold text-rose-600 hover:text-rose-800 hover:underline cursor-pointer"
-              >
-                Limpiar filtros
-              </button>
-            )}
-          </div>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-bold">{orderCountLabel}</h1>
+        <div className="flex shrink-0 gap-2">
+          <button
+            type="button"
+            className="btn px-3 sm:hidden"
+            aria-expanded={showFilters}
+            onClick={() => setShowFilters((value) => !value)}
+          >
+            Filtrar{activeFilterCount ? ` (${activeFilterCount})` : ""}
+          </button>
           <button
             type="button"
             onClick={loadAssignedOrders}
             disabled={loading}
-            className="h-6 px-2 text-[11px] font-medium text-slate-600 border border-slate-300 rounded hover:bg-slate-100 disabled:opacity-50 transition-colors"
+            className="btn px-3"
             title="Recargar órdenes desde el servidor"
           >
-            {loading ? "Actualizando..." : "Actualizar"}
+            {loading ? "Actualizando…" : "Actualizar"}
           </button>
         </div>
-
-        {/* Fila ultra-compacta de selectores */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-          <select
-            className={`input w-full text-xs font-medium py-0.5 h-8 px-1.5 bg-slate-50/50 border-slate-300 focus:bg-white ${selectMachine
-              ? "border-blue-500 bg-blue-50/50 text-blue-900 font-semibold"
-              : ""
-              }`}
-            value={selectMachine}
-            onChange={handleChangeMachine}
-          >
-            <option value="">Máquina: Todas</option>
-            {Object.entries(MACHINES).map(([key, value]) => {
-              const count = machineCounts[key] || 0;
-              return (
-                <option key={key} value={key}>
-                  {value} ({key}) {count > 0 ? `(${count})` : "(0)"}
-                </option>
-              );
-            })}
-          </select>
-
-          <select
-            className={`input w-full text-xs font-medium py-0.5 h-8 px-1.5 bg-slate-50/50 border-slate-300 focus:bg-white ${selectService
-              ? "border-blue-500 bg-blue-50/50 text-blue-900 font-semibold"
-              : ""
-              }`}
-            value={selectService}
-            onChange={handleChangeService}
-          >
-            <option value="">Servicio: Todos</option>
-            {Object.entries(SERVICES).map(([key, value]) => {
-              const count = serviceCounts[key] || 0;
-              return (
-                <option key={key} value={key}>
-                  {value} {count > 0 ? `(${count})` : "(0)"}
-                </option>
-              );
-            })}
-          </select>
-
-          <select
-            className={`input w-full text-xs font-medium py-0.5 h-8 px-1.5 bg-slate-50/50 border-slate-300 focus:bg-white ${selectUnit
-              ? "border-blue-500 bg-blue-50/50 text-blue-900 font-semibold"
-              : ""
-              }`}
-            value={selectUnit}
-            onChange={handleChangeUnit}
-          >
-            <option value="">
-              Unidad: Todas{availableUnits.length > 0 ? ` (${availableUnits.length})` : ""}
-            </option>
-            {availableUnits.map(({ unit, total }) => (
-              <option key={unit} value={unit}>
-                {unit} {total > 0 ? `(${total})` : "(0)"}
-              </option>
-            ))}
-          </select>
-        </div>
       </div>
+
+      <div className={`mt-3 gap-2 sm:grid sm:grid-cols-3 ${showFilters ? "grid" : "hidden"}`}>
+        <select
+          aria-label="Máquina"
+          className={filterClass(selectMachine)}
+          value={selectMachine}
+          onChange={handleChangeMachine}
+        >
+          <option value="">Todas las máquinas</option>
+          {Object.entries(MACHINES).map(([key, value]) => (
+            <option key={key} value={key}>
+              {value} ({machineCounts[key] || 0})
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Servicio"
+          className={filterClass(selectService)}
+          value={selectService}
+          onChange={handleChangeService}
+        >
+          <option value="">Todos los servicios</option>
+          {Object.entries(SERVICES).map(([key, value]) => (
+            <option key={key} value={key}>
+              {value} ({serviceCounts[key] || 0})
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Unidad"
+          className={filterClass(selectUnit)}
+          value={selectUnit}
+          onChange={handleChangeUnit}
+        >
+          <option value="">Todas las unidades</option>
+          {availableUnits.map(({ unit, total }) => (
+            <option key={unit} value={unit}>
+              {unit} ({total})
+            </option>
+          ))}
+        </select>
+      </div>
+      {hasActiveFilters ? (
+        <button
+          type="button"
+          onClick={handleResetFilters}
+          className="btn btn-ghost mt-1 -ml-2 px-2 text-accent-ink"
+        >
+          Quitar filtros
+        </button>
+      ) : null}
 
       <Activity mode={hasOrders ? "visible" : "hidden"}>
         <ListOrder orders={filteredOrders} />
       </Activity>
 
       {noMatches ? (
-        <div className="mt-6 rounded-md border border-slate-200 bg-white p-6 text-center text-sm text-slate-600 space-y-2">
-          <p>No se encontraron órdenes que coincidan con los filtros aplicados.</p>
-          {hasActiveFilters && (
-            <button
-              onClick={handleResetFilters}
-              className="btn btn-outline btn-sm text-blue-600 border-blue-400 mt-2"
-            >
-              Restablecer filtros
-            </button>
-          )}
-        </div>
+        <p className="card mt-4 text-center text-base text-ink-2">
+          Ninguna orden coincide con los filtros.
+        </p>
       ) : null}
 
       {!hasOrders && !loading ? (
-        <div className="mt-6 rounded-md border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-500">
-          No tienes órdenes de trabajo asignadas en este momento.
-        </div>
+        <p className="card mt-4 text-center text-base text-ink-2">
+          No tienes órdenes asignadas en este momento.
+        </p>
       ) : null}
 
       <OrderCompletionChecklist

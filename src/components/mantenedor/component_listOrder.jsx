@@ -5,6 +5,8 @@ import { startOrderTask } from "@/utils/APIdb";
 
 let Activity = ActivityStable ?? unstable_Activity;
 
+const TASK_STATUS = { 0: "Sin iniciar", 1: "En curso", 2: "Terminada", 3: "Anulada" };
+
 export default function ListOrder({ orders: initialOrders }) {
 
   const navigate = useNavigate();
@@ -133,165 +135,145 @@ export default function ListOrder({ orders: initialOrders }) {
   };
 
   return (
-    <div>
+    <ul className="mt-4 space-y-3">
       {localOrders.map((order) => {
-        // PARCHE CRUCIAL 1: Extraemos las variables desde order.info con alternativas tolerantes
+        const info = order.info ?? {};
         const description =
-          order.description ||
-          order.info?.["Descripcion"] ||
-          order.info?.["descripcion"] ||
-          "Sin Descripción";
-        const unidad =
-          order.unidad ||
-          order.info?.["Unidad"] ||
-          order.info?.["unidad"] ||
-          "N/A";
+          order.description || info["Descripcion"] || info["descripcion"] || "Sin descripción";
+        const unidad = order.unidad || info["Unidad"] || info["unidad"] || "Sin unidad";
+        const frequency = info["Frec. Dias"] || info["FrecDias"];
+        const tasks = order.tasks?.data ?? [];
+        const totalTasks = order.tasks?.Tasks_N || tasks.length;
+        const doneTasks = tasks.filter((task) => Number(task.status) === 2).length;
+        const annexCount = order.protocolos?.length || 0;
+        const isCurrent = actualOrder == order.code;
+        const showTasks = hiddenTasks && isCurrent;
+        const showAnnexes = hiddenProtocolos && isCurrent;
 
         return (
-          <div
+          <li
             key={order.code}
-            className={`border mb-5 rounded-lg shadow ${order.isNearDue
-                ? "border-red-500 ring-1 ring-red-300 bg-red-50"
-                : "border-gray-200"
-              }`}
+            className={`card p-0 ${order.isNearDue ? "border-bad" : ""}`}
           >
-            <div className="space-x-reverse flex justify-between items-center top-0">
-              <span className="border rounded-tl-md rounded-br-md px-1 py-1 text-sm font-mono font-semibold">
-                {order.code}
-              </span>
-              <span className="border rounded-tr-md rounded-bl-md px-1 py-1 text-sm font-mono font-semibold">
-                {(order.tasks?.data
-                  ? order.tasks.data.filter((task) => Number(task.status) === 2)
-                    .length
-                  : 0) +
-                  "/" +
-                  (order.tasks?.Tasks_N || order.tasks?.data?.length || 0)}
-              </span>
-            </div>
+            <div className="p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span className="font-semibold tabular-nums text-ink-2">Orden {order.code}</span>
+                <span
+                  className={`tag text-sm ${
+                    order.isNearDue ? "bg-bad-soft text-bad-ink" : "bg-hover text-ink-2"
+                  }`}
+                >
+                  {order.isNearDue ? "Vence pronto: " : "Vence: "}
+                  {info["Proximo Venc."] || "sin fecha"}
+                </span>
+              </div>
+              <h2 className="mt-2 text-lg leading-snug font-bold">{unidad}</h2>
+              <p className="text-base leading-snug">{description}</p>
 
-            {/* PARCHE CRUCIAL 2: Renderizamos los valores extraídos correctamente */}
-            <div className="flex justify-between flex-col">
-              <span className="mb-2 px-2 font-semibold text-lg text-gray-700">
-                Descripción: {description}
-              </span>
-              <span className="mb-2 px-2 font-semibold text-lg text-gray-700">
-                Unidad: {unidad}
-              </span>
-              <span className="mb-2 px-2 font-semibold text-md text-gray-700">
-                <p>
-                  Frec. Días:{" "}
-                  {order.info?.["Frec. Dias"] ||
-                    order.info?.["FrecDias"] ||
-                    "N/D"}{" "}
-                  | Próximo Venc.:{" "}
-                  {order.info?.["Proximo Venc."]}
-                </p>
-              </span>
-            </div>
+              <div className="mt-3 flex items-center gap-3 text-sm text-ink-2">
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-hover" aria-hidden="true">
+                  <div
+                    className="h-full rounded-full bg-ok"
+                    style={{ width: `${totalTasks ? (doneTasks / totalTasks) * 100 : 0}%` }}
+                  />
+                </div>
+                <span className="tabular-nums">
+                  {doneTasks} de {totalTasks} tareas
+                </span>
+                {frequency ? <span>Cada {frequency} días</span> : null}
+              </div>
 
-            <div className="relative flex justify-between items-center border-b border-gray-500 rounded-b-md">
               <button
-                className="m-0 px-2 py-2 bg-blue-600 text-white hover:bg-blue-700 cursor-pointer rounded-tr-md rounded-bl-md"
+                type="button"
+                className="btn btn-primary btn-lg mt-4 w-full"
+                aria-expanded={showTasks}
                 onClick={() => selectTask(order.code)}
               >
-                Tareas |{" "}
-                {order.tasks?.data?.length > 0
-                  ? [
-                    ...new Set(
-                      order.tasks.data
-                        .map((task) => task.Taller)
-                        .filter((taller) => taller),
-                    ),
-                  ].join("- ")
-                  : "N/A"}
+                {showTasks ? "Ocultar tareas" : "Ver tareas"}
               </button>
-              <button
-                className="m-0 px-2 py-2 bg-blue-600 text-white hover:bg-blue-700 cursor-pointer rounded-t-md"
-                onClick={() => handleViewOrder(order)}
-              >
-                VER ORDEN COMPLETA
-              </button>
-
-              <button
-                className="m-0 px-2 py-2 bg-blue-600 text-white hover:bg-blue-700 cursor-pointer rounded-tl-md rounded-br-md"
-                onClick={() => selectProtocol(order.code)}
-              >
-                Anexos: {order.protocolos?.length || 0}
-              </button>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  className="btn btn-lg px-2"
+                  onClick={() => handleViewOrder(order)}
+                >
+                  Orden completa
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-lg px-2"
+                  aria-expanded={showAnnexes}
+                  disabled={!annexCount}
+                  onClick={() => selectProtocol(order.code)}
+                >
+                  {annexCount ? `Anexos (${annexCount})` : "Sin anexos"}
+                </button>
+              </div>
             </div>
-            <Activity
-              mode={
-                hiddenTasks && actualOrder == order.code ? "visible" : "hidden"
-              }
-            >
-              <div>
-                {taskActionError && actualOrder == order.code && hiddenTasks ? (
-                  <div className="mb-2 rounded-md border border-red-200 bg-red-50 px-3 py-1 text-sm text-red-700">
+
+            <Activity mode={showTasks ? "visible" : "hidden"}>
+              <div className="border-t border-line">
+                {taskActionError ? (
+                  <p role="alert" className="m-4 rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad-ink">
                     {taskActionError}
-                  </div>
+                  </p>
                 ) : null}
-                <ul className="px-2 list-inside">
-                  {order.tasks?.data?.map((task, index) => (
-                    <li
-                      key={index}
-                      className="flex justify-between border-b border-gray-300 py-1"
-                    >
-                      <span>{task.Descripcion || task.descripcion}</span>
-                      <div>
+                <ol className="divide-y divide-line">
+                  {tasks.map((task, index) => {
+                    const status = Number(task?.status);
+                    const isPending =
+                      taskPending.orderCode === order.code && taskPending.index === index;
+                    return (
+                      <li key={index} className="flex items-center gap-3 px-4 py-3">
+                        <span className="min-w-0 flex-1 text-base leading-snug">
+                          {task.Descripcion || task.descripcion}
+                          <span className="block text-sm text-ink-2">
+                            {[TASK_STATUS[status] ?? TASK_STATUS[0], task.Taller]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                        </span>
                         <button
                           type="button"
-                          className="btn btn-primary btn-sm min-w-[7rem] justify-center"
+                          className={`btn btn-lg min-w-28 px-3 ${status === 2 ? "" : "btn-primary"}`}
                           onClick={() => handleTaskAction(order, task, index)}
-                          disabled={
-                            (taskPending.orderCode === order.code &&
-                              taskPending.index === index) ||
-                            Number(task?.status) === 3
-                          }
+                          disabled={isPending || status === 3}
                         >
-                          {getTaskActionLabel(task)}
+                          {isPending ? "Abriendo…" : getTaskActionLabel(task)}
                         </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                      </li>
+                    );
+                  })}
+                </ol>
               </div>
             </Activity>
-            <Activity
-              mode={
-                hiddenProtocolos && actualOrder == order.code
-                  ? "visible"
-                  : "hidden"
-              }
-            >
-              <div>
-                {(order.protocolos?.length || 0) > 1 ? (
+
+            <Activity mode={showAnnexes ? "visible" : "hidden"}>
+              <div className="space-y-3 border-t border-line p-4">
+                {annexCount > 1 ? (
                   <select
-                    className="m-2 p-2 border rounded w-1/2 justify-center text-center align-middle relative left-1/2 -translate-x-1/2"
+                    aria-label="Anexo"
+                    className="input min-h-12 w-full text-base"
                     value={selectedProtocolIndex}
-                    onChange={(e) =>
-                      setSelectedProtocolIndex(Number(e.target.value))
-                    }
+                    onChange={(e) => setSelectedProtocolIndex(Number(e.target.value))}
                   >
                     {order.protocolos.map((protocolo, index) => (
                       <option key={index} value={index}>
-                        Anexo {index + 1}
+                        Anexo {index + 1} de {annexCount}
                       </option>
                     ))}
                   </select>
                 ) : null}
-
-                <div className="bg-gray-50 p-4 rounded-md mt-2 border ">
-                  <pre className="whitespace-pre-wrap text-sm font-mono text-gray-800">
-                    {(order.protocolos?.length || 0) > 0
-                      ? order.protocolos[selectedProtocolIndex]
-                      : "No hay protocolos de seguridad definidos para esta orden."}
-                  </pre>
-                </div>
+                <p className="rounded-lg bg-sunken p-4 text-base whitespace-pre-wrap">
+                  {annexCount
+                    ? order.protocolos[selectedProtocolIndex]
+                    : "Esta orden no tiene anexos."}
+                </p>
               </div>
             </Activity>
-          </div>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }

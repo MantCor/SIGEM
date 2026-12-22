@@ -93,20 +93,20 @@ export default function ChangePlanDialog({ order, maintainers, user, onClose, on
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="change-plan-title"
     >
       <form
         onSubmit={handleSave}
-        className="w-full max-w-lg rounded-xl bg-white p-5 shadow-xl"
+        className="w-full max-w-lg rounded-xl border border-line bg-surface p-5"
       >
-        <h2 id="change-plan-title" className="text-lg font-bold text-slate-900">
+        <h2 id="change-plan-title" className="text-lg font-bold">
           Cambiar planificación de la orden {order.code}
         </h2>
-        <p className="mt-1 text-sm text-slate-600">{info.Descripcion}</p>
-        <p className="mt-2 text-sm text-slate-700">
+        <p className="mt-1 text-sm text-ink-2">{info.Descripcion}</p>
+        <p className="mt-2 text-sm">
           Ahora: {plannedDate ? formatChileDate(plannedDate) : "sin fecha"}, con{" "}
           {info.asignado_a_name || "nadie"}.
           {dueDate ? ` Vence el ${formatChileDate(dueDate)}.` : ""}
@@ -156,25 +156,25 @@ export default function ChangePlanDialog({ order, maintainers, user, onClose, on
         </div>
 
         {hasStarted ? (
-          <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="mt-3 rounded-lg bg-warn-soft p-3 text-sm text-warn-ink">
             Esta orden ya tiene trabajo registrado. Las tareas terminadas se conservan.
           </p>
         ) : null}
         {isAfterDue ? (
-          <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="mt-3 rounded-lg bg-warn-soft p-3 text-sm text-warn-ink">
             La fecha es posterior al vencimiento. El plazo para hacerla correrá desde el
             día elegido.
           </p>
         ) : null}
         {error ? (
-          <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
+          <p role="alert" className="mt-3 rounded-lg bg-bad-soft p-3 text-sm text-bad-ink">
             {error}
           </p>
         ) : null}
 
         {confirmingRelease ? (
-          <div className="mt-5 rounded-lg border border-rose-200 p-3">
-            <p className="text-sm text-slate-800">
+          <div className="mt-5 rounded-lg border border-bad p-3">
+            <p className="text-sm">
               La orden quedará sin fecha ni responsable y volverá a la lista de
               Planificar.
             </p>
@@ -189,7 +189,7 @@ export default function ChangePlanDialog({ order, maintainers, user, onClose, on
               </button>
               <button
                 type="button"
-                className="rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
+                className="btn btn-danger"
                 onClick={handleRelease}
                 disabled={busy}
               >
@@ -201,7 +201,7 @@ export default function ChangePlanDialog({ order, maintainers, user, onClose, on
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
-              className="rounded-lg px-2 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50"
+              className="btn btn-ghost px-2 text-bad-ink"
               onClick={() => setConfirmingRelease(true)}
               disabled={busy}
             >

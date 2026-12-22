@@ -212,7 +212,7 @@ export default function RolesManager({ roles, available, users, currentRoleId, o
                     <input
                       type="radio"
                       name="role-view"
-                      className="mt-0.5 scheme-light"
+                      className="mt-0.5"
                       value={view}
                       checked={form.view === view}
                       onChange={() => setForm((prev) => ({ ...prev, view }))}

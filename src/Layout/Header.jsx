@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "@/Context/AuthContext";
 import { getDailyChecklist } from "@/utils/APIdb";
 import { VIEWS, getHome } from "@/utils/views";
+import ThemeMenu from "@/Layout/ThemeMenu";
 
 const ROLE_TABS = {
   admin: [
@@ -23,8 +24,8 @@ const ROLE_TABS = {
     },
     {
       id: "ordersManager",
-      label: "Revisar Órdenes",
-      title: "Revisión de Órdenes",
+      label: "Órdenes",
+      title: "Todas las órdenes y su segunda aprobación",
       icon: (
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -199,7 +200,7 @@ const ROLE_TABS = {
   mantenedor: [
     {
       id: "orders",
-      label: "Mis Órdenes",
+      label: "Mis órdenes",
       title: "Órdenes de Trabajo Asignadas",
       icon: (
         <svg
@@ -218,7 +219,7 @@ const ROLE_TABS = {
     },
     {
       id: "checklist",
-      label: "Checklist Diario",
+      label: "Checklist diario",
       title: "Checklist Diario de Mantención y Seguridad",
       icon: (
         <svg
@@ -236,12 +237,6 @@ const ROLE_TABS = {
       ),
     },
   ],
-};
-
-const ROLE_BADGE_STYLE = {
-  admin: "bg-purple-50 text-purple-700 border-purple-200",
-  supervisor: "bg-blue-50 text-blue-700 border-blue-200",
-  mantenedor: "bg-emerald-50 text-emerald-700 border-emerald-200",
 };
 
 export default function Header() {
@@ -334,6 +329,14 @@ export default function Header() {
     return "";
   })();
 
+  // En teléfono las pestañas no siempre caben: deja a la vista la que está abierta.
+  const mobileNavRef = useRef(null);
+  useEffect(() => {
+    mobileNavRef.current
+      ?.querySelector("[aria-current]")
+      ?.scrollIntoView({ inline: "center", block: "nearest" });
+  }, [activeTabId]);
+
   const handleTabClick = (tabId) => {
     if (!user) return;
 
@@ -368,293 +371,166 @@ export default function Header() {
     }
   };
 
-  return (
-    <header className="shrink-0 w-full bg-white border-b border-slate-200 shadow-xs z-30 transition-all">
-      <div className="max-w-8xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="h-14 flex items-center justify-between gap-2 sm:gap-4">
-          {/* Logo / Inicio */}
-          <div className="flex items-center shrink-0">
-            <button
-              type="button"
-              onClick={handleNavigateHome}
-              className="btn btn-outline flex items-center gap-2 text-base font-bold cursor-pointer hover:bg-blue-50 transition-colors"
-              title="Ir al inicio"
-            >
-              <svg
-                aria-hidden="true"
-                focusable="false"
-                className="h-5 w-5 text-blue-600"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M3 10.5 12 3l9 7.5" />
-                <path d="M5 10v10h14V10" />
-                <path d="M9 20v-6h6v6" />
-              </svg>
-              <span className="leading-none tracking-tight font-extrabold text-blue-900">
-                SIGEM
-              </span>
-            </button>
-          </div>
+  const renderTab = (tab) => {
+    const isActive = activeTabId === tab.id;
+    const isChecklist = tab.id === "checklist";
+    return (
+      <button
+        key={tab.id}
+        type="button"
+        onClick={() => handleTabClick(tab.id)}
+        title={tab.title}
+        aria-current={isActive ? "page" : undefined}
+        className={`flex min-h-12 shrink-0 cursor-pointer items-center justify-center gap-2 border-b-2 px-2.5 text-sm whitespace-nowrap transition-colors lg:px-4 ${
+          isActive
+            ? "border-accent-ink font-semibold text-accent-ink"
+            : "border-transparent font-medium text-ink-2 hover:text-ink"
+        }`}
+      >
+        {tab.label}
+        {isChecklist ? (
+          <span
+            className={`tag ${
+              isChecklistCompletedToday ? "bg-ok-soft text-ok-ink" : "bg-warn-soft text-warn-ink"
+            }`}
+          >
+            {isChecklistCompletedToday ? "Listo" : "Pendiente"}
+          </span>
+        ) : null}
+      </button>
+    );
+  };
 
-          {/* Tabs para Escritorio (md y superior) */}
-          {user && currentTabs.length > 0 && (
+  return (
+    <header className="relative z-30 w-full shrink-0 border-b border-line bg-surface">
+      <div className="px-3 sm:px-5">
+        <div className="flex h-14 items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={handleNavigateHome}
+            className="btn btn-ghost shrink-0 px-2 text-lg font-bold text-ink"
+            title="Ir al inicio"
+          >
+            <svg
+              aria-hidden="true"
+              className="size-5 text-accent-ink"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M3 10.5 12 3l9 7.5" />
+              <path d="M5 10v10h14V10" />
+              <path d="M9 20v-6h6v6" />
+            </svg>
+            SIGEM
+          </button>
+
+          {currentTabs.length > 0 ? (
             <nav
-              className="hidden md:flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/80 shadow-xs"
+              className="hidden h-full items-stretch md:flex"
               aria-label="Navegación de módulos"
             >
-              {currentTabs.map((tab) => {
-                const isActive = activeTabId === tab.id;
-                const isChecklistTab = tab.id === "checklist" && user.role === "mantenedor";
-
-                if (isChecklistTab) {
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => handleTabClick(tab.id)}
-                      title={tab.title}
-                      className={`flex items-center gap-2 px-3 py-1.5 text-xs lg:text-sm font-semibold rounded-lg transition-all cursor-pointer ${isActive
-                        ? isChecklistCompletedToday
-                          ? "bg-white text-emerald-800 shadow-xs border border-emerald-300 font-bold"
-                          : "bg-amber-50 text-amber-900 shadow-xs border border-amber-300 font-bold"
-                        : isChecklistCompletedToday
-                          ? "text-emerald-800 hover:text-emerald-900 hover:bg-emerald-50/70 border border-transparent"
-                          : "text-amber-900 bg-amber-50/70 hover:bg-amber-100/80 border border-amber-300/80"
-                        }`}
-                    >
-                      {isChecklistCompletedToday ? (
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          viewBox="0 0 20 20"
-                          fill="currentColor"
-                          className="size-4 shrink-0 text-emerald-600"
-                        >
-                          <path
-                            fillRule="evenodd"
-                            d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.857-9.809a.75.75 0 0 0-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 1 0-1.06 1.061l2.5 2.5a.75.75 0 0 0 1.137-.089l4-5.5Z"
-                            clipRule="evenodd"
-                          />
-                        </svg>
-                      ) : (
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          viewBox="0 0 20 20"
-                          fill="currentColor"
-                          className="size-4 shrink-0 text-amber-600"
-                        >
-                          <path
-                            fillRule="evenodd"
-                            d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495ZM10 5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 10 5Zm0 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"
-                            clipRule="evenodd"
-                          />
-                        </svg>
-                      )}
-                      <span className="hidden xl:inline">Checklist Diario de Mantención</span>
-                      <span className="xl:hidden">Checklist Diario</span>
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold transition-colors ${isChecklistCompletedToday
-                          ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                          : "bg-amber-100 text-amber-900 border border-amber-300 animate-pulse"
-                          }`}
-                      >
-                        {isChecklistCompletedToday ? "✓ Realizado hoy" : "⚠️ Pendiente"}
-                      </span>
-                    </button>
-                  );
-                }
-
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => handleTabClick(tab.id)}
-                    title={tab.title}
-                    className={`flex items-center gap-2 px-3 py-1.5 text-xs lg:text-sm font-semibold rounded-lg transition-all cursor-pointer ${isActive
-                      ? "bg-white text-blue-700 shadow-xs border border-slate-200/90 font-bold"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-white/60 border border-transparent"
-                      }`}
-                  >
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
+              {currentTabs.map(renderTab)}
             </nav>
-          )}
+          ) : null}
 
-          {/* Información de Usuario y Botón Salir */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             {user ? (
-              <>
-                <div
-                  className={`hidden sm:flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border ${ROLE_BADGE_STYLE[user.role] ||
-                    "bg-slate-50 text-slate-700 border-slate-200"
-                    }`}
-                >
-                  <div className="flex flex-col items-center gap-1">
-                    <span className="max-w-[100px] truncate text-slate-800">
-                      {user.name}
-                    </span>
-                    <span className="font-bold">
-                      {user.roleName || VIEWS[user.role]?.label || user.role}
-                    </span>
-                  </div>
+              <div className="mr-1 hidden max-w-36 text-right text-xs leading-tight lg:block">
+                <div className="truncate font-semibold text-ink" title={user.name}>
+                  {user.name}
                 </div>
-                {user.role === "admin" && !isInicio && (
-                  <button
-                    type="button"
-                    className="btn btn-sm border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    onClick={() => navigate("/inicio")}
-                    title="Volver a elegir entre Administrar y Métricas"
-                  >
-                    Cambiar módulo
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm text-xs font-semibold hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 transition-colors"
-                  onClick={handleLogoutClick}
-                  title="Cerrar sesión"
-                >
-                  Salir
-                </button>
-              </>
+                <div className="truncate text-ink-2">
+                  {user.roleName || VIEWS[user.role]?.label || user.role}
+                </div>
+              </div>
+            ) : null}
+            <ThemeMenu />
+            {user?.role === "admin" && !isInicio ? (
+              <button
+                type="button"
+                className="btn px-3"
+                onClick={() => navigate("/inicio")}
+                title="Volver a elegir entre Administrar y Métricas"
+              >
+                <span className="hidden sm:inline">Cambiar módulo</span>
+                <span className="sm:hidden">Módulos</span>
+              </button>
+            ) : null}
+            {user ? (
+              <button
+                type="button"
+                className="btn px-3"
+                onClick={handleLogoutClick}
+                title="Cerrar sesión"
+              >
+                Salir
+              </button>
             ) : null}
           </div>
         </div>
-
-        {/* Tabs para Dispositivos Móviles (debajo de la fila principal) */}
-        {user && currentTabs.length > 0 && (
-          <nav
-            className="md:hidden flex items-center gap-1.5 overflow-x-auto py-2 border-t border-slate-100 scrollbar-none"
-            aria-label="Navegación de módulos móvil"
-          >
-            {currentTabs.map((tab) => {
-              const isActive = activeTabId === tab.id;
-              const isChecklistTab = tab.id === "checklist" && user.role === "mantenedor";
-
-              if (isChecklistTab) {
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => handleTabClick(tab.id)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg shrink-0 transition-all cursor-pointer ${isActive
-                      ? isChecklistCompletedToday
-                        ? "bg-emerald-600 text-white shadow-xs font-bold"
-                        : "bg-amber-600 text-white shadow-xs font-bold"
-                      : isChecklistCompletedToday
-                        ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                        : "bg-amber-50 text-amber-900 border border-amber-300"
-                      }`}
-                  >
-                    <span>{tab.label}</span>
-                    <span
-                      className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isActive
-                        ? "bg-white/20 text-white"
-                        : isChecklistCompletedToday
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-amber-100 text-amber-900"
-                        }`}
-                    >
-                      {isChecklistCompletedToday ? "✓ Realizado" : "⚠️ Pendiente"}
-                    </span>
-                  </button>
-                );
-              }
-
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => handleTabClick(tab.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg shrink-0 transition-all cursor-pointer ${isActive
-                    ? "bg-blue-600 text-white shadow-xs font-bold"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                    }`}
-                >
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        )}
       </div>
+
+      {currentTabs.length > 0 ? (
+        <nav
+          ref={mobileNavRef}
+          className={`flex border-t border-line md:hidden ${
+            currentTabs.length > 3 ? "overflow-x-auto px-1" : "*:flex-1"
+          }`}
+          aria-label="Navegación de módulos móvil"
+        >
+          {currentTabs.map(renderTab)}
+        </nav>
+      ) : null}
 
       {/* Popup de advertencia de Checklist Diario Pendiente al hacer Salir */}
       {showLogoutWarning && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="logout-warning-title"
         >
-          <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all">
-            <div className="p-6 text-center space-y-4">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-amber-600 shadow-inner">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="h-7 w-7"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
+          <div className="w-full max-w-md rounded-xl border border-line bg-surface p-5">
+            <h3 id="logout-warning-title" className="text-lg font-bold text-ink">
+              Falta el checklist diario
+            </h3>
+            <p className="mt-2 text-base text-ink-2">
+              Aún no registras el checklist de mantención y seguridad de hoy. Hazlo antes de
+              salir para confirmar herramientas, insumos y condiciones seguras.
+            </p>
+            <div className="mt-5 space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowLogoutWarning(false);
+                  handleTabClick("checklist");
+                }}
+                className="btn btn-primary btn-lg w-full"
+              >
+                Completar checklist
+              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowLogoutWarning(false)}
+                  className="btn btn-lg"
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                  />
-                </svg>
-              </div>
-
-              <div className="space-y-2">
-                <h3
-                  id="logout-warning-title"
-                  className="text-lg font-bold text-slate-900"
-                >
-                  ¡Tienes el Checklist Diario pendiente!
-                </h3>
-                <p className="text-sm text-slate-600 leading-relaxed">
-                  Aún no has registrado tu <strong>Checklist Diario de Mantención y Seguridad</strong> de hoy. Recuerda que es importante realizarlo antes de salir para verificar herramientas, insumos y condiciones seguras de trabajo.
-                </p>
-              </div>
-
-              <div className="pt-2 flex flex-col gap-2">
+                  Volver
+                </button>
                 <button
                   type="button"
                   onClick={() => {
                     setShowLogoutWarning(false);
-                    handleTabClick("checklist");
+                    logout();
                   }}
-                  className="w-full btn btn-primary bg-amber-600 hover:bg-amber-700 border-amber-600 text-white font-bold text-sm shadow-sm"
+                  className="btn btn-lg text-bad-ink"
                 >
-                  Completar Checklist Ahora
+                  Salir igual
                 </button>
-
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setShowLogoutWarning(false)}
-                    className="flex-1 btn btn-ghost text-slate-600 hover:bg-slate-100 text-xs font-semibold"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowLogoutWarning(false);
-                      logout();
-                    }}
-                    className="flex-1 btn btn-outline border-slate-300 text-rose-600 hover:bg-rose-50 hover:border-rose-400 text-xs font-semibold"
-                  >
-                    Salir de todas formas
-                  </button>
-                </div>
               </div>
             </div>
           </div>

@@ -127,23 +127,21 @@ export default function Login() {
     }
   };
 
-  return (
-    <div className="max-w-lg mx-auto my-10 px-4 space-y-6">
-      {/* Tarjeta de Inicio de Sesión */}
-      <div className="bg-white shadow card">
-        <h2 className="text-xl font-semibold mb-4 text-gray-800">
-          Iniciar sesión
-        </h2>
+  const hasSpecialityFilter = specialityFilter !== "all";
 
-        <form onSubmit={onSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium mb-1 text-gray-700">
-              Código
-            </label>
+  return (
+    <div className="mx-auto max-w-md space-y-4 px-3 py-6 sm:py-12">
+      <section className="card p-5 sm:p-6">
+        <h1 className="text-2xl font-bold">Iniciar sesión</h1>
+        <p className="muted mt-1">Órdenes de mantenimiento</p>
+
+        <form onSubmit={onSubmit} className="mt-5 space-y-4">
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold">Código</span>
             <input
               type="number"
-              className="input w-full text-base"
-              placeholder="Ej: 537909"
+              className="input min-h-12 w-full text-lg"
+              placeholder="Ej.: 537909"
               value={code}
               onChange={(e) => {
                 setCode(e.target.value);
@@ -153,219 +151,138 @@ export default function Login() {
               }}
               required
             />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1 text-gray-700">
-              Contraseña
-            </label>
-            <input
-              ref={passwordInputRef}
-              type="password"
-              className="input w-full text-base"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
-
-          {error ? <p className="text-red-600 text-sm">{error}</p> : null}
-
-          {selectedMaintainer && (
-            <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-md text-xs text-blue-800 flex items-center justify-between">
-              <span>
-                Código asignado: <strong>#{selectedMaintainer.code}</strong> (
-                {selectedMaintainer.name})
+          </label>
+          {selectedMaintainer ? (
+            <div className="-mt-2 flex items-center justify-between gap-2 text-sm">
+              <span className="text-ink-2">
+                Es el código de{" "}
+                <strong className="text-ink">{selectedMaintainer.name}</strong>
               </span>
               <button
                 type="button"
+                className="btn btn-ghost px-2 text-accent-ink"
                 onClick={() => {
                   setCode("");
                   setSelectedMaintainer(null);
                 }}
-                className="text-blue-600 hover:text-blue-900 font-semibold underline ml-2"
               >
-                Limpiar
+                Borrar
               </button>
             </div>
-          )}
+          ) : null}
 
-          <button type="submit" className="btn btn-primary w-full py-2.5 text-base">
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold">Contraseña</span>
+            <input
+              ref={passwordInputRef}
+              type="password"
+              className="input min-h-12 w-full text-lg"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </label>
+
+          {error ? (
+            <p role="alert" className="rounded-lg bg-bad-soft px-3 py-2 text-sm font-medium text-bad-ink">
+              {error}
+            </p>
+          ) : null}
+
+          <button type="submit" className="btn btn-primary btn-lg w-full">
             Entrar
           </button>
         </form>
-      </div>
+      </section>
 
-      {/* Buscador de Código para Mantenedores */}
-      <div className="bg-white shadow card border border-gray-200">
-        <div className="flex items-center justify-between border-b border-gray-100 pb-3 mb-4">
-          <div className="flex items-center gap-2">
-            <svg
-              className="w-5 h-5 text-blue-600"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+      <section className="card p-0">
+        <button
+          type="button"
+          aria-expanded={showFinder}
+          onClick={() => setShowFinder((prev) => !prev)}
+          className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-5 text-left text-base font-semibold sm:px-6"
+        >
+          ¿No recuerdas tu código?
+          <span className="text-sm text-accent-ink">{showFinder ? "Ocultar" : "Buscarlo"}</span>
+        </button>
+
+        {showFinder ? (
+          <div className="space-y-3 border-t border-line p-5 sm:p-6">
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-semibold">Tu nombre</span>
+              <input
+                type="search"
+                className="input min-h-12 w-full text-base"
+                placeholder="Escribe tu nombre"
+                value={maintainerSearch}
+                onChange={(e) => setMaintainerSearch(e.target.value)}
               />
-            </svg>
-            <h3 className="font-semibold text-gray-800 text-sm">
-              ¿No recuerdas tu código? Búscalo aquí
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowFinder((prev) => !prev)}
-            className="text-xs text-blue-600 hover:text-blue-800 font-medium px-2 py-1 rounded hover:bg-blue-50 transition-colors"
-          >
-            {showFinder ? "Ocultar" : "Mostrar"}
-          </button>
-        </div>
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-semibold">Especialidad</span>
+              <select
+                value={specialityFilter}
+                onChange={(e) => setSpecialityFilter(e.target.value)}
+                className="input min-h-12 w-full text-base"
+              >
+                <option value="all">Todas</option>
+                {specialities.map(({ id, name }) => (
+                  <option key={id} value={id}>{name}</option>
+                ))}
+              </select>
+            </label>
 
-        {showFinder && (
-          <div className="space-y-3.5">
-            <p className="text-xs text-gray-500">
-              Busca tu nombre para obtener tu código de mantenedor y seleccionarlo directamente.
-            </p>
-
-            {/* Controles de Filtro: Especialidad y Buscador de Nombre */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Desplegable de Especialidad */}
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">
-                  Especialidad
-                </label>
-                <select
-                  value={specialityFilter}
-                  onChange={(e) => setSpecialityFilter(e.target.value)}
-                  className="input w-full text-sm bg-white"
-                >
-                  <option value="all">Todas las especialidades</option>
-                  {specialities.map(({ id, name }) => (
-                    <option key={id} value={id}>{name}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Input de Búsqueda por Nombre */}
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">
-                  Nombre del mantenedor
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    className="input w-full text-sm pr-8"
-                    placeholder="Escribe tu nombre..."
-                    value={maintainerSearch}
-                    onChange={(e) => setMaintainerSearch(e.target.value)}
-                  />
-                  {maintainerSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setMaintainerSearch("")}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs"
-                      title="Limpiar búsqueda"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Listado de Resultados */}
-            <div className="mt-2">
-              <div className="flex items-center justify-between text-xs text-gray-500 mb-1.5 px-1">
-                <span>
-                  {loadingMaintainers
-                    ? "Cargando..."
-                    : `${filteredMaintainers.length} mantenedor${filteredMaintainers.length === 1 ? "" : "es"} encontrado${filteredMaintainers.length === 1 ? "" : "s"}`}
-                </span>
-                {specialityFilter !== "all" && (
+            {loadingMaintainers ? (
+              <p className="muted">Cargando mantenedores…</p>
+            ) : maintainersError ? (
+              <p role="alert" className="rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad-ink">
+                {maintainersError}
+              </p>
+            ) : filteredMaintainers.length === 0 ? (
+              <div className="text-sm text-ink-2">
+                <p>Nadie coincide con esa búsqueda.</p>
+                {hasSpecialityFilter ? (
                   <button
                     type="button"
                     onClick={() => setSpecialityFilter("all")}
-                    className="text-blue-600 hover:underline"
+                    className="btn btn-ghost -ml-2 px-2 text-accent-ink"
                   >
-                    Quitar filtro especialidad
+                    Buscar en todas las especialidades
                   </button>
-                )}
+                ) : null}
               </div>
-
-              {loadingMaintainers ? (
-                <div className="p-4 text-center text-xs text-gray-500 bg-gray-50 rounded-md">
-                  Cargando mantenedores...
-                </div>
-              ) : maintainersError ? (
-                <div className="p-3 text-center text-xs text-red-600 bg-red-50 rounded-md">
-                  {maintainersError}
-                </div>
-              ) : filteredMaintainers.length === 0 ? (
-                <div className="p-4 text-center text-xs text-gray-500 bg-gray-50 rounded-md">
-                  No se encontraron mantenedores con los criterios ingresados.
-                </div>
-              ) : (
-                <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
-                  {filteredMaintainers.map((m) => {
-                    const isSelected = String(code) === String(m.code);
-                    const spec = getSpeciality(m.speciality) ?? {
-                      name: "Sin especialidad",
-                      badge: "bg-gray-50 text-gray-700 border-gray-200",
-                    };
-
-                    return (
-                      <div
-                        key={m.code}
+            ) : (
+              <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-lg border border-line">
+                {filteredMaintainers.map((m) => {
+                  const isSelected = String(code) === String(m.code);
+                  return (
+                    <li key={m.code}>
+                      <button
+                        type="button"
                         onClick={() => handleSelectMaintainer(m)}
-                        className={`group p-2.5 rounded-lg border cursor-pointer transition-all flex items-center justify-between gap-3 text-left ${isSelected
-                            ? "bg-blue-50/80 border-blue-400 ring-1 ring-blue-400"
-                            : "bg-white border-gray-200 hover:border-blue-300 hover:bg-blue-50/40"
-                          }`}
+                        aria-pressed={isSelected}
+                        className={`flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-3 py-2 text-left ${
+                          isSelected ? "bg-accent-soft" : "hover:bg-hover"
+                        }`}
                       >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium text-sm text-gray-900 truncate">
-                              {m.name}
-                            </span>
-                            <span
-                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${spec.badge}`}
-                            >
-                              {spec.name}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-mono text-sm font-bold text-blue-700 bg-blue-100/70 px-2 py-0.5 rounded border border-blue-200">
-                            #{m.code}
+                        <span className="min-w-0">
+                          <span className="block truncate text-base font-semibold">{m.name}</span>
+                          <span className="block text-sm text-ink-2">
+                            {getSpeciality(m.speciality)?.name ?? "Sin especialidad"}
                           </span>
-                          <button
-                            type="button"
-                            className={`btn btn-sm text-xs ${isSelected ? "btn-primary" : "btn-outline"
-                              }`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleSelectMaintainer(m);
-                            }}
-                          >
-                            {isSelected ? "Seleccionado ✓" : "Usar"}
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+                        </span>
+                        <span className="shrink-0 text-lg font-bold tabular-nums text-accent-ink">
+                          {m.code}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
-        )}
-      </div>
+        ) : null}
+      </section>
     </div>
   );
 }

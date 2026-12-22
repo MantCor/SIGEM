@@ -9,7 +9,21 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="apple-mobile-web-app-title" content="SIGEM" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#2563eb" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      // Aplica el tema elegido antes del primer pintado (ver src/utils/theme.js).
+      (function () {
+        var choice;
+        try {
+          choice = localStorage.getItem("sigem_theme");
+        } catch (e) {}
+        var dark =
+          choice === "dark" ||
+          (choice !== "light" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
     <link rel="icon" type="image/png" href="/logo.png" />
     <title>SIGEM</title>
   </head>

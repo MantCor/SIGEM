@@ -9,7 +9,7 @@ const MODULES = [
     to: "/admin",
     title: "Administrar",
     description: "El trabajo del día a día en SIGEM.",
-    items: ["Usuarios", "Revisar órdenes", "Planificado", "Herramientas"],
+    items: ["Usuarios", "Órdenes", "Planificado", "Herramientas"],
     accent: "text-blue-700 bg-blue-50",
     icon: "M4 6h9m4 0h3M4 12h3m4 0h9M4 18h11m4 0h1M15 4v4M9 10v4M17 16v4",
   },

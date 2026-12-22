@@ -3,17 +3,14 @@ import { useMemo } from "react";
 import { MACHINES, SERVICES } from "@/utils/orderFilters";
 import { STATUS_INFO, getBucket, matchesEquipment } from "@/utils/orderMetrics";
 
-const inputBase =
-  "h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-2 focus:outline-blue-200 disabled:bg-slate-100";
+const inputBase = "input min-h-10 py-1 text-sm";
 
 export const inputClass = `${inputBase} w-full`;
 export const compactInputClass = `${inputBase} max-w-full`;
 
-export const buttonClass =
-  "inline-flex h-9 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50";
+export const buttonClass = "btn whitespace-nowrap px-3";
 
-export const primaryButtonClass =
-  "inline-flex h-9 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50";
+export const primaryButtonClass = "btn btn-primary whitespace-nowrap";
 
 export function Field({ label, children }) {
   return (

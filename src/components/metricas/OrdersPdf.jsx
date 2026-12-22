@@ -220,7 +220,7 @@ export default function OrdersPdf({ loadOrders, initialCodes }) {
   const chosenText = chosen.length === 1 ? "1 orden elegida" : `${chosen.length} órdenes elegidas`;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 p-4 scheme-light">
+    <div className="mx-auto max-w-7xl space-y-4 p-4">
       <header>
         <h1 className="text-xl font-bold text-slate-900">Generar PDF</h1>
         <p className="text-sm text-slate-600">

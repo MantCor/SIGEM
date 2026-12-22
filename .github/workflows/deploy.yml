@@ -1,69 +1,79 @@
-name: Deploy Vite app to GitHub Pages
+name: Publicar en GitHub Pages
 
+# Solo se ejecuta a mano (pestaña Actions > Run workflow).
+# La aplicación en uso se despliega con Docker, no desde aquí.
 on:
-  push:
-    branches: [ main ]
+  workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
-      VITE_FIREBASE_API_KEY: ${{  secrets.VITE_FIREBASE_API_KEY }}
-      VITE_FIREBASE_AUTH_DOMAIN: ${{  secrets.VITE_FIREBASE_AUTH_DOMAIN }}
-      VITE_FIREBASE_DATABASE_URL: ${{  secrets.VITE_FIREBASE_DATABASE_URL }}
-      VITE_FIREBASE_PROJECT_ID: ${{  secrets.VITE_FIREBASE_PROJECT_ID }}
-      VITE_FIREBASE_STORAGE_BUCKET: ${{  secrets.VITE_FIREBASE_STORAGE_BUCKET }}
-      VITE_FIREBASE_MESSAGING_SENDER_ID: ${{  secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-      VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
-      VITE_PEER_CONNECT_BACKOFF_MS: ${{ secrets.VITE_PEER_CONNECT_BACKOFF_MS }}
-      VITE_PEER_PING_INTERVAL_MS: ${{ secrets.VITE_PEER_PING_INTERVAL_MS }}
-      VITE_ADMIN_NAME: ${{ secrets.VITE_ADMIN_NAME }}
-      VITE_ADMIN_PASSWORD: ${{ secrets.VITE_ADMIN_PASSWORD }}
-      VITE_ADMIN_CODE: ${{ secrets.VITE_ADMIN_CODE }}
-      VITE_CHUNK_SIZE: ${{ secrets.VITE_CHUNK_SIZE }}
-      VITE_CHUNK_DELAY_MS: ${{ secrets.VITE_CHUNK_DELAY_MS }}
-      VITE_DC_BUFFER_MAX: ${{ secrets.VITE_DC_BUFFER_MAX }}
-      VITE_DC_BUFFER_LOW: ${{ secrets.VITE_DC_BUFFER_LOW }}
-      VITE_TURN_CREDENTIALS_URL: ${{ secrets.VITE_TURN_CREDENTIALS_URL }}
-      VITE_TURN_API_KEY: ${{ secrets.VITE_TURN_API_KEY }}
-      VITE_TURN_USERNAME: ${{ secrets.VITE_TURN_USERNAME }}
-      VITE_TURN_CREDENTIAL: ${{ secrets.VITE_TURN_CREDENTIAL }}
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      # Sin estos valores la página se publicaría sin poder conectarse
+      - name: Comprobar la configuración de Supabase
+        run: |
+          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
+            echo "::error::Faltan los secretos VITE_SUPABASE_URL o VITE_SUPABASE_ANON_KEY"
+            exit 1
+          fi
+          case "$VITE_SUPABASE_URL" in
+            https://*) ;;
+            *)
+              echo "::error::VITE_SUPABASE_URL debe empezar por https://, porque GitHub Pages usa HTTPS"
+              exit 1
+              ;;
+          esac
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - name: Descargar el código
+        uses: actions/checkout@v7
         with:
-          node-version: 20
+          persist-credentials: false
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12
 
-      - name: Build
-        run: npm run build
+      # Misma versión mayor de Node que usa el Dockerfile
+      - name: Instalar Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
 
-      - name: Upload build artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Compilar
+        run: pnpm run build
+
+      - name: Subir la página compilada
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
+      - name: Publicar
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

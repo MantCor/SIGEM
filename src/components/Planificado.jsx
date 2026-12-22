@@ -13,7 +13,8 @@
 import { getSpeciality, useSpecialities } from "@/utils/specialities";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useAuth } from "@/Context/AuthContext";
-import { listOrdersPlanificado, listUsers } from "@/utils/APIdb";
+import { useOrdersChanged } from "@/hooks/useOrdersChanged";
+import { hasSpeciality, isAssigned, listOrdersPlanificado, listUsers } from "@/utils/APIdb";
 import {
     MACHINES,
     SERVICES,
@@ -1156,9 +1157,17 @@ export default function Planificado() {
 
     useEffect(() => {
         loadData();
-        window.addEventListener("orders:changed", loadData);
-        return () => window.removeEventListener("orders:changed", loadData);
     }, [loadData]);
+
+    useOrdersChanged({
+        setOrders,
+        reload: loadData,
+        belongs: (order) =>
+            isAssigned(order) &&
+            (activeUser?.role !== "supervisor" ||
+                !supervisorSpecId ||
+                hasSpeciality(Number(supervisorSpecId))(order)),
+    });
 
     useEffect(() => {
         if (!planNotice) return undefined;

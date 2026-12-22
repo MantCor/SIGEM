@@ -12,6 +12,7 @@ import {
   createOrderPatch,
   isEmptyPatch,
 } from "@/utils/orderPatch";
+import { notifyOrdersChanged } from "@/utils/ordersChanged";
 import {
   CHILE_TIME_ZONE,
   addChileDays,
@@ -505,6 +506,8 @@ const withPendingChanges = (rows) => {
 /**
  * Cambia una orden. `change` recibe la orden actual y devuelve los bloques
  * info/tasks como deben quedar; solo se envía lo que cambió.
+ * `existingOrder` ahorra una lectura, pero tiene que ser la orden completa: al
+ * guardar se escribe todo el bloque info. Un resumen (`resumen: true`) no sirve.
  */
 export async function changeOrder(
   orderCode,
@@ -522,7 +525,7 @@ export async function changeOrder(
   }
 
   const order =
-    existingOrder && toInt(existingOrder.code) === code
+    existingOrder && !existingOrder.resumen && toInt(existingOrder.code) === code
       ? existingOrder
       : await getOrderByCode(code);
   if (!order) throw new Error("Orden no encontrada.");
@@ -545,7 +548,7 @@ export async function changeOrder(
   }
 
   if (!skipCache) await mergeOrdersIntoCache([saved]);
-  if (!skipNotify) notifyOrdersChanged(reason);
+  if (!skipNotify) notifyOrdersChanged(reason, [saved]);
   return saved;
 }
 
@@ -564,7 +567,7 @@ export async function changeOrders(items, change, { reason, concurrency = 6 } = 
   });
   if (successful.length) {
     await mergeOrdersIntoCache(successful);
-    notifyOrdersChanged(reason);
+    notifyOrdersChanged(reason, successful);
   }
   return { successful, failed };
 }
@@ -783,7 +786,7 @@ export function isOrderExpired(order, referenceDate = new Date()) {
   return reference ? reference > info.expirationDate : false;
 }
 
-const isAssigned = (order) => {
+export const isAssigned = (order) => {
   const code = order?.info?.asignado_a_code ?? order?.info?.["Asignado a Code"];
   return Number(code) > 0;
 };
@@ -844,14 +847,6 @@ function notifyUsersChanged(reason = "users-updated") {
   try {
     window.dispatchEvent(
       new CustomEvent("users:changed", { detail: { reason, ts: Date.now() } }),
-    );
-  } catch { }
-}
-
-function notifyOrdersChanged(reason = "orders-updated") {
-  try {
-    window.dispatchEvent(
-      new CustomEvent("orders:changed", { detail: { reason, ts: Date.now() } }),
     );
   } catch { }
 }
@@ -1450,12 +1445,12 @@ export async function updateUser(code, patch = {}) {
 const readCachedOrders = async (matches = () => true) =>
   ((await getCacheItem(CACHE_ORDERS_KEY)) || []).filter(matches);
 
-const hasSpeciality = (sid) => (order) =>
+export const hasSpeciality = (sid) => (order) =>
   toInt(
     order?.info?.Especialidad_id ?? order?.info?.especialidad_id ?? order?.speciality,
   ) === sid;
 
-const hasStatus = (...statuses) => (order) =>
+export const hasStatus = (...statuses) => (order) =>
   statuses.includes(toInt(order?.info?.status) ?? 0);
 
 /**
@@ -1969,7 +1964,6 @@ export async function saveBatchOrderChecklists(items, onProgress = null, concurr
   let completedCount = 0;
   const successful = [];
   const failed = [];
-  const successfulUpdatesMap = new Map();
 
   let currentIndex = 0;
   async function worker() {
@@ -1991,13 +1985,6 @@ export async function saveBatchOrderChecklists(items, onProgress = null, concurr
         });
 
         successful.push(result);
-        const updatedInfo =
-          result?.info ||
-          (order ? { ...(order.info || {}), checkListDict: item.checklistData } : null);
-        if (updatedInfo) {
-          successfulUpdatesMap.set(code, updatedInfo);
-        }
-
         completedCount++;
         if (typeof onProgress === "function") {
           onProgress({ current: completedCount, total, code, success: true });
@@ -2017,29 +2004,11 @@ export async function saveBatchOrderChecklists(items, onProgress = null, concurr
   const workers = Array.from({ length: workersCount }, () => worker());
   await Promise.all(workers);
 
-  // Consolidar la caché IndexedDB en una sola escritura al final
-  if (successfulUpdatesMap.size > 0) {
-    try {
-      const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-      const updatedLocalOrders = localOrders.map((o) => {
-        const c = toInt(o.code);
-        if (successfulUpdatesMap.has(c)) {
-          return {
-            ...o,
-            info: successfulUpdatesMap.get(c),
-            updated_at: nowISO(),
-          };
-        }
-        return o;
-      });
-      await setCacheItem(CACHE_ORDERS_KEY, updatedLocalOrders);
-    } catch (e) {
-      console.warn("Error consolidando caché local en lote:", e);
-    }
+  // Una sola escritura en la caché y un solo aviso para todo el lote
+  if (successful.length) {
+    await mergeOrdersIntoCache(successful);
+    notifyOrdersChanged("batch-checklist-updated", successful);
   }
-
-  // Notificar a toda la aplicación una sola vez
-  notifyOrdersChanged("batch-checklist-updated");
 
   return { successful, failed };
 }
@@ -2098,7 +2067,6 @@ export async function saveBatchOrderReviews(items, onProgress = null, concurrenc
   let completedCount = 0;
   const successful = [];
   const failed = [];
-  const successfulUpdatesMap = new Map();
 
   let currentIndex = 0;
   async function worker() {
@@ -2120,28 +2088,6 @@ export async function saveBatchOrderReviews(items, onProgress = null, concurrenc
         });
 
         successful.push(result);
-        const updatedInfo =
-          result?.info ||
-          (order
-            ? {
-              ...(order.info || {}),
-              revision_admin: item.reviewData,
-              checkListDict: {
-                ...(order.info?.checkListDict || {}),
-                admin: {
-                  nombre: item.reviewData?.nombre || "",
-                  firma: item.reviewData?.firma || "",
-                  fecha: item.reviewData?.fecha || "",
-                  observaciones: item.reviewData?.observaciones || "",
-                },
-              },
-            }
-            : null);
-
-        if (updatedInfo) {
-          successfulUpdatesMap.set(code, updatedInfo);
-        }
-
         completedCount++;
         if (typeof onProgress === "function") {
           onProgress({ current: completedCount, total, code, success: true });
@@ -2161,27 +2107,11 @@ export async function saveBatchOrderReviews(items, onProgress = null, concurrenc
   const workers = Array.from({ length: workersCount }, () => worker());
   await Promise.all(workers);
 
-  if (successfulUpdatesMap.size > 0) {
-    try {
-      const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-      const updatedLocalOrders = localOrders.map((o) => {
-        const c = toInt(o.code);
-        if (successfulUpdatesMap.has(c)) {
-          return {
-            ...o,
-            info: successfulUpdatesMap.get(c),
-            updated_at: nowISO(),
-          };
-        }
-        return o;
-      });
-      await setCacheItem(CACHE_ORDERS_KEY, updatedLocalOrders);
-    } catch (e) {
-      console.warn("Error consolidando caché local en lote de revisiones:", e);
-    }
+  if (successful.length) {
+    await mergeOrdersIntoCache(successful);
+    notifyOrdersChanged("batch-review-updated", successful);
   }
 
-  notifyOrdersChanged("batch-review-updated");
   return { successful, failed };
 }
 

@@ -1,6 +1,6 @@
 name: Verificar SIGEM
 
-# Comprueba que la aplicación instala, pasa el linter y compila.
+# Comprueba que la aplicación instala, pasa el linter y las pruebas, y compila.
 # No publica nada ni usa secretos.
 on:
   pull_request:
@@ -41,6 +41,9 @@ jobs:
 
       - name: Revisar el código
         run: pnpm run lint
+
+      - name: Ejecutar las pruebas
+        run: pnpm test
 
       # Valores de relleno: solo se comprueba que compile
       - name: Compilar

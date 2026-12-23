@@ -1,41 +1,43 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { useLocation, useParams } from "react-router";
-import { unstable_Activity, Activity as ActivityStable } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useParams } from "react-router";
 import ViewOrder from "@/components/mantenedor/component_viewOrder";
 import { getOrderByCode } from "@/utils/APIdb";
 import { useAuth } from "@/Context/AuthContext";
 
-let Activity = ActivityStable ?? unstable_Activity;
-
 export default function OrderDetail() {
-  const { user, loading2 } = useAuth();
+  const { user } = useAuth();
   const { code } = useParams();
   const location = useLocation();
   const stateOrder = useMemo(() => location.state?.order ?? null, [location]);
   const [order, setOrder] = useState(stateOrder);
   const [loading, setLoading] = useState(!stateOrder);
   const [error, setError] = useState(null);
+  // Un cambio hecho aquí vale más que la consulta que venía en camino.
+  const changed = useRef(false);
   useEffect(() => {
     let canceled = false;
 
     async function loadOrder() {
-      if (stateOrder || !code) {
+      if (!code) {
         setLoading(false);
-        if (!code) setError("Código de orden inválido");
+        setError("Código de orden inválido");
         return;
       }
+      // La orden que llega de la pantalla anterior se muestra enseguida, pero
+      // puede estar atrasada (volver atrás o recargar), así que se consulta igual.
+      changed.current = false;
       try {
-        setLoading(true);
+        setLoading(!stateOrder);
         const fetched = await getOrderByCode(code);
         if (!canceled) {
           if (fetched) {
-            setOrder(fetched);
-          } else {
+            if (!changed.current) setOrder(fetched);
+          } else if (!stateOrder) {
             setError("No se encontró la orden solicitada.");
           }
         }
       } catch {
-        if (!canceled) setError("No se pudo cargar la orden.");
+        if (!canceled && !stateOrder) setError("No se pudo cargar la orden.");
       } finally {
         if (!canceled) setLoading(false);
       }
@@ -49,22 +51,30 @@ export default function OrderDetail() {
   }, [code, stateOrder]);
 
   return (
-    <div className="max-w-5xl mx-auto p-4 space-y-4">
-      <Activity mode={loading ? "visible" : "hidden"}>
-        <div className="bg-white border rounded-lg p-6 shadow">
-          <p className="text-gray-600">Cargando orden...</p>
-        </div>
-      </Activity>
-      <Activity mode={!loading && error ? "visible" : "hidden"}>
-        <div className="bg-red-50 border border-red-200 rounded-lg p-6 shadow">
-          <p className="text-red-700">{error}</p>
-        </div>
-      </Activity>
-      <Activity mode={!loading && order && !error ? "visible" : "hidden"}>
-        <div className="bg-white border rounded-lg p-6 shadow">
-          <ViewOrder orden={order} onUpdateOrder={setOrder} user={user} />
-        </div>
-      </Activity>
+    <div className="mx-auto max-w-3xl space-y-2 px-2 py-3 sm:px-4">
+      <Link to="/mantenedor" className="btn btn-sm btn-ghost">
+        Volver a mis órdenes
+      </Link>
+      <div className="card">
+        {loading ? (
+          <p role="status" className="text-sm text-ink-2">
+            Cargando orden…
+          </p>
+        ) : error ? (
+          <p role="alert" className="text-sm text-bad-ink">
+            {error}
+          </p>
+        ) : (
+          <ViewOrder
+            orden={order}
+            onUpdateOrder={(next) => {
+              changed.current = true;
+              setOrder(next);
+            }}
+            user={user}
+          />
+        )}
+      </div>
     </div>
   );
 }

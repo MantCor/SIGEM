@@ -14,6 +14,7 @@ import { getSpeciality, getSpecialityName, useSpecialities } from "@/utils/speci
 import RolesManager from "@/components/administrador/RolesManager";
 import RoleForm from "@/components/administrador/RoleForm";
 import SpecialitiesManager from "@/components/administrador/SpecialitiesManager";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import Modal, { ModalError, ModalFooter } from "@/components/Modal";
 import SpecialityForm from "@/components/administrador/SpecialityForm";
 
@@ -62,8 +63,8 @@ export default function UserManager() {
   const [users, setUsers] = useState([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [usersError, setUsersError] = useState(null);
-  const [actionError, setActionError] = useState(null);
-  const [togglingUser, setTogglingUser] = useState(null);
+  // A quién se va a activar o desactivar
+  const [toggling, setToggling] = useState(null);
 
   // Filtros
   const [searchTerm, setSearchTerm] = useState("");
@@ -88,7 +89,6 @@ export default function UserManager() {
     // Si llega tarde una respuesta anterior, no reemplaza a la más nueva.
     const turn = ++lastRefresh.current;
     setUsersError(null);
-    setActionError(null);
     try {
       setLoadingUsers(true);
       const [list, roles, { available }] = await Promise.all([
@@ -240,51 +240,15 @@ export default function UserManager() {
     });
   }, [users, roleLabels, searchTerm, specialityFilter, roleFilter, statusFilter, sortConfig]);
 
-  const handleToggleUserActive = useCallback(
-    async (user) => {
-      if (!user) return;
-      if (togglingUser !== null) return;
-
-      const numericCode = Number(user.code);
-      if (!Number.isFinite(numericCode)) {
-        setActionError("El usuario seleccionado no tiene un código válido.");
-        return;
-      }
-
-      const nextActive = user.active === false;
-      const promptMessage = nextActive
-        ? `¿Deseas reactivar al usuario ${user.name} (#${user.code})?`
-        : `¿Deseas dar de baja / desactivar al usuario ${user.name} (#${user.code})?`;
-
-      const confirmed =
-        typeof window !== "undefined" && typeof window.confirm === "function"
-          ? window.confirm(promptMessage)
-          : true;
-
-      if (!confirmed) return;
-
-      setActionError(null);
-      setTogglingUser(numericCode);
-      try {
-        await updateUser(user.code, {
-          active: nextActive,
-          updatedAt: new Date().toISOString(),
-        });
-        await refresh();
-      } catch (error) {
-        setActionError(
-          error?.message ||
-          "No se pudo actualizar el estado del usuario seleccionado."
-        );
-      } finally {
-        setTogglingUser(null);
-      }
-    },
-    [refresh, togglingUser]
-  );
+  const toggleActive = async () => {
+    const { user, activate } = toggling;
+    await updateUser(user.code, { active: activate, updatedAt: new Date().toISOString() });
+    setToggling(null);
+    await refresh();
+  };
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-6xl space-y-4 pb-8">
       <Activity mode={modalState.open ? "visible" : "hidden"}>
         <UserModal
           visible={modalState.open}
@@ -316,693 +280,233 @@ export default function UserManager() {
         />
       )}
 
-      {/* Cabecera Principal y KPIs */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  strokeWidth="1.8"
-                  stroke="currentColor"
-                  className="size-6"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z"
-                  />
-                </svg>
-              </span>
-              <div>
-                <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-                  Gestión de Usuarios
-                </h1>
-                <p className="text-xs text-slate-500">
-                  Cuentas, roles y firmas digitales
-                </p>
-              </div>
-            </div>
-          </div>
+      {toggling ? (
+        <ConfirmDialog
+          title={toggling.activate ? `Activar a ${toggling.user.name}` : `Desactivar a ${toggling.user.name}`}
+          confirmLabel={toggling.activate ? "Activar" : "Desactivar"}
+          danger={!toggling.activate}
+          onConfirm={toggleActive}
+          onClose={() => setToggling(null)}
+        >
+          <p>
+            {toggling.activate
+              ? "Podrá volver a entrar a SIGEM con su clave de siempre."
+              : "No podrá entrar a SIGEM. Sus órdenes y su historial se conservan, y puedes volver a activarlo cuando quieras."}
+          </p>
+        </ConfirmDialog>
+      ) : null}
 
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50"
-              onClick={refresh}
-              disabled={loadingUsers}
-              title="Actualizar listado de usuarios"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth="2"
-                stroke="currentColor"
-                className={`size-4 text-slate-500 ${loadingUsers ? "animate-spin text-blue-600" : ""}`}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"
-                />
-              </svg>
-              <span>{loadingUsers ? "Cargando..." : "Actualizar"}</span>
-            </button>
-
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 active:bg-slate-100"
-              onClick={() => setShowRoles(true)}
-            >
-              Roles
-            </button>
-
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 active:bg-slate-100"
-              onClick={() => setShowSpecialities(true)}
-            >
-              Especialidades
-            </button>
-
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-500 active:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
-              onClick={handleOpenCreateModal}
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth="2"
-                stroke="currentColor"
-                className="size-4"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-              </svg>
-              <span>Agregar Usuario</span>
-            </button>
-          </div>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold">Usuarios</h1>
+          <p className="muted">
+            {loadingUsers && !users.length
+              ? "Cargando…"
+              : `${stats.total} en total, ${stats.active} ${stats.active === 1 ? "activo" : "activos"}`}
+          </p>
         </div>
-
-        {/* Tarjetas de Métricas / KPIs */}
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <div className="rounded-lg border border-slate-200/80 bg-slate-50/60 p-3.5 transition hover:bg-slate-50">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">Total Usuarios</span>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-slate-900">{stats.total}</span>
-              <span className="text-xs text-slate-500">registrados</span>
-            </div>
-          </div>
-
-          <div
-            onClick={() => setStatusFilter(statusFilter === "active" ? "all" : "active")}
-            className={`cursor-pointer rounded-lg border p-3.5 transition ${statusFilter === "active"
-              ? "border-emerald-300 bg-emerald-50/80 ring-2 ring-emerald-200"
-              : "border-slate-200/80 bg-slate-50/60 hover:bg-emerald-50/40"
-              }`}
-            title="Filtrar usuarios activos"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-emerald-700">Usuarios Activos</span>
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
-              </span>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-emerald-900">{stats.active}</span>
-              <span className="text-xs text-slate-500">
-                ({stats.inactive} inactivos)
-              </span>
-            </div>
-          </div>
-
-          {specialities.map(({ id, name, text }) => {
-            const isActive = specialityFilter === String(id);
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => setSpecialityFilter(isActive ? "all" : String(id))}
-                className={`cursor-pointer rounded-lg border p-3.5 text-left transition ${isActive
-                  ? "border-blue-300 bg-blue-50/80 ring-2 ring-blue-200"
-                  : "border-slate-200/80 bg-slate-50/60 hover:bg-slate-100"
-                  }`}
-              >
-                <span className={`block truncate text-xs font-medium ${text}`}>{name}</span>
-                <span className="mt-2 block text-2xl font-bold text-slate-900">
-                  {users.filter((u) => Number(u?.speciality) === id).length}
-                </span>
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn" onClick={() => setShowRoles(true)}>
+            Roles
+          </button>
+          <button type="button" className="btn" onClick={() => setShowSpecialities(true)}>
+            Especialidades
+          </button>
+          <button type="button" className="btn btn-primary" onClick={handleOpenCreateModal}>
+            Agregar usuario
+          </button>
         </div>
-      </section>
+      </header>
 
-      {/* Panel de Contenido, Filtros y Tabla */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-        {/* Barra de Búsqueda y Filtros */}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          {/* Input de Búsqueda por Nombres */}
-          <div className="relative flex-1 min-w-[260px] max-w-md">
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth="2"
-                stroke="currentColor"
-                className="size-4"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"
-                />
-              </svg>
-            </div>
+      <section className="card space-y-4">
+        <div className="grid items-end gap-3 sm:grid-cols-3 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+          <Filter label="Buscar" className="sm:col-span-3 lg:col-span-1">
             <input
-              type="text"
+              type="search"
+              className="input min-h-10 w-full text-sm"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Buscar por nombre, código o rol..."
-              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-9 text-xs text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 transition"
+              placeholder="Nombre, código o rol"
             />
-            {searchTerm ? (
-              <button
-                type="button"
-                onClick={() => setSearchTerm("")}
-                className="absolute inset-y-0 right-0 flex items-center pr-2.5 text-slate-400 hover:text-slate-600"
-                title="Limpiar búsqueda"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  strokeWidth="2"
-                  stroke="currentColor"
-                  className="size-4"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-                </svg>
+          </Filter>
+          <Filter label="Especialidad">
+            <select
+              className="input min-h-10 w-full text-sm"
+              value={specialityFilter}
+              onChange={(e) => setSpecialityFilter(e.target.value)}
+            >
+              <option value="all">Todas</option>
+              {specialities.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name} ({users.filter((u) => Number(u?.speciality) === id).length})
+                </option>
+              ))}
+              <option value="none">Sin especialidad</option>
+            </select>
+          </Filter>
+          <Filter label="Rol">
+            <select
+              className="input min-h-10 w-full text-sm"
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+            >
+              <option value="all">Todos</option>
+              {Object.entries(roleLabels).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Filter>
+          <Filter label="Estado">
+            <select
+              className="input min-h-10 w-full text-sm"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="all">Todos</option>
+              <option value="active">Activos</option>
+              <option value="inactive">Inactivos</option>
+            </select>
+          </Filter>
+        </div>
+
+        {usersError ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-bad-soft p-3 text-sm text-bad-ink">
+            {usersError}
+            <button type="button" className="btn btn-sm" onClick={refresh}>
+              Reintentar
+            </button>
+          </div>
+        ) : null}
+
+        <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
+          <p className="muted" role="status">
+            {hasActiveFilters
+              ? `${processedUsers.length} de ${users.length} usuarios`
+              : `${users.length} usuarios`}
+          </p>
+          <div className="flex gap-1">
+            {hasActiveFilters ? (
+              <button type="button" className="btn btn-sm btn-ghost text-accent-ink" onClick={handleResetFilters}>
+                Quitar filtros
               </button>
             ) : null}
-          </div>
-
-          {/* Grupo de Filtros Selectores */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Filtro por Especialidad */}
-            <div className="flex items-center gap-1.5">
-              <label htmlFor="filter-speciality" className="text-xs font-medium text-slate-500 whitespace-nowrap">
-                Especialidad:
-              </label>
-              <select
-                id="filter-speciality"
-                value={specialityFilter}
-                onChange={(e) => setSpecialityFilter(e.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-              >
-                <option value="all">Todas las especialidades</option>
-                {specialities.map(({ id, name }) => (
-                  <option key={id} value={id}>{name}</option>
-                ))}
-                <option value="none">Sin especialidad / Admin</option>
-              </select>
-            </div>
-
-            {/* Filtro por Rol */}
-            <div className="flex items-center gap-1.5">
-              <label htmlFor="filter-role" className="text-xs font-medium text-slate-500 whitespace-nowrap">
-                Rol:
-              </label>
-              <select
-                id="filter-role"
-                value={roleFilter}
-                onChange={(e) => setRoleFilter(e.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-              >
-                <option value="all">Todos los roles</option>
-                {Object.entries(roleLabels).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Filtro por Estado */}
-            <div className="flex items-center gap-1.5">
-              <label htmlFor="filter-status" className="text-xs font-medium text-slate-500 whitespace-nowrap">
-                Estado:
-              </label>
-              <select
-                id="filter-status"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-              >
-                <option value="all">Todos los estados</option>
-                <option value="active">Activos</option>
-                <option value="inactive">Inactivos</option>
-              </select>
-            </div>
-
-            {/* Botón Reset de Filtros */}
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200 transition"
-                title="Restablecer filtros"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  strokeWidth="2"
-                  stroke="currentColor"
-                  className="size-3.5"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-                </svg>
-                <span>Limpiar</span>
-              </button>
-            )}
+            <button type="button" className="btn btn-sm btn-ghost" onClick={refresh} disabled={loadingUsers}>
+              {loadingUsers ? "Actualizando…" : "Actualizar"}
+            </button>
           </div>
         </div>
 
-        {/* Indicador de Conteo de Resultados */}
-        <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-          <div>
-            Mostrando <span className="font-semibold text-slate-800">{processedUsers.length}</span> de{" "}
-            <span className="font-semibold text-slate-800">{users.length}</span> usuarios
-            {hasActiveFilters && " (filtrados)"}
-          </div>
-          <div className="text-[11px] text-slate-400">
-            Haz clic en los encabezados de columna para ordenar
-          </div>
-        </div>
-
-        {/* Notificaciones de Error */}
-        {usersError ? (
-          <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-              strokeWidth="2"
-              stroke="currentColor"
-              className="size-4 shrink-0 text-red-600"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
-            </svg>
-            <span>{usersError}</span>
-          </div>
-        ) : null}
-
-        {actionError ? (
-          <div className="flex items-center gap-2 rounded-lg border border-yellow-200 bg-yellow-50 p-3 text-xs text-yellow-800">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-              strokeWidth="2"
-              stroke="currentColor"
-              className="size-4 shrink-0 text-yellow-600"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
-            </svg>
-            <span>{actionError}</span>
-          </div>
-        ) : null}
-
-        {/* Tabla de Usuarios */}
-        {loadingUsers ? (
-          <div className="flex flex-col items-center justify-center py-12 text-slate-500">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-              strokeWidth="1.5"
-              stroke="currentColor"
-              className="size-8 animate-spin text-blue-600"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"
-              />
-            </svg>
-            <p className="mt-2 text-xs font-medium">Cargando usuarios registrados...</p>
-          </div>
-        ) : processedUsers.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 py-12 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth="1.5"
-                stroke="currentColor"
-                className="size-6"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"
-                />
-              </svg>
-            </div>
-            <h3 className="mt-3 text-sm font-semibold text-slate-800">
-              No se encontraron usuarios
-            </h3>
-            <p className="mt-1 max-w-sm text-xs text-slate-500">
-              {hasActiveFilters
-                ? "No hay resultados que coincidan con los criterios de búsqueda o filtros seleccionados."
-                : "Aún no hay usuarios creados en la base de datos local."}
-            </p>
-            {hasActiveFilters ? (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
-              >
-                Restablecer filtros
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleOpenCreateModal}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-500"
-              >
-                + Crear el primer usuario
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="overflow-x-auto rounded-lg border border-slate-200">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-              <thead className="bg-slate-50/90 text-slate-600 font-semibold select-none">
-                <tr>
-                  {/* Columna: Código */}
-                  <th
-                    scope="col"
-                    onClick={() => handleSort("code")}
-                    className="cursor-pointer px-4 py-3 hover:bg-slate-100/80 transition-colors"
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span>CÓDIGO</span>
-                      <SortIcon active={sortConfig.key === "code"} direction={sortConfig.direction} />
-                    </div>
-                  </th>
-
-                  {/* Columna: Nombre */}
-                  <th
-                    scope="col"
-                    onClick={() => handleSort("name")}
-                    className="cursor-pointer px-4 py-3 hover:bg-slate-100/80 transition-colors"
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span>NOMBRE / USUARIO</span>
-                      <SortIcon active={sortConfig.key === "name"} direction={sortConfig.direction} />
-                    </div>
-                  </th>
-
-                  {/* Columna: Rol */}
-                  <th
-                    scope="col"
-                    onClick={() => handleSort("role")}
-                    className="cursor-pointer px-4 py-3 hover:bg-slate-100/80 transition-colors"
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span>ROL</span>
-                      <SortIcon active={sortConfig.key === "role"} direction={sortConfig.direction} />
-                    </div>
-                  </th>
-
-                  {/* Columna: Especialidad */}
-                  <th
-                    scope="col"
-                    onClick={() => handleSort("speciality")}
-                    className="cursor-pointer px-4 py-3 hover:bg-slate-100/80 transition-colors"
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span>ESPECIALIDAD</span>
-                      <SortIcon active={sortConfig.key === "speciality"} direction={sortConfig.direction} />
-                    </div>
-                  </th>
-
-                  {/* Columna: Firma */}
-                  <th
-                    scope="col"
-                    onClick={() => handleSort("signature")}
-                    className="cursor-pointer px-3 py-3 text-center hover:bg-slate-100/80 transition-colors"
-                  >
-                    <div className="flex items-center justify-center gap-1.5">
-                      <span>FIRMA</span>
-                      <SortIcon active={sortConfig.key === "signature"} direction={sortConfig.direction} />
-                    </div>
-                  </th>
-
-                  {/* Columna: Estado */}
-                  <th
-                    scope="col"
-                    onClick={() => handleSort("status")}
-                    className="cursor-pointer px-4 py-3 hover:bg-slate-100/80 transition-colors"
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span>ESTADO</span>
-                      <SortIcon active={sortConfig.key === "status"} direction={sortConfig.direction} />
-                    </div>
-                  </th>
-
-                  {/* Acciones */}
-                  <th scope="col" className="px-4 py-3 text-right">
-                    <span>ACCIONES</span>
-                  </th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-slate-100 bg-white text-slate-700">
-                {processedUsers.map((user) => {
-                  const numericCode = Number(user.code);
-                  const isBusy = togglingUser === numericCode;
-                  const isActive = user.active !== false;
-                  const roleLabel = roleLabels[getRoleKey(user)] || user.role || "Sin rol";
-                  const speciality = getSpeciality(user?.speciality);
-                  const hasSignature = Boolean(user.signature);
-
-                  // Iniciales del usuario para el avatar
-                  const initials = getInitials(user.name);
-
+        {processedUsers.length ? (
+          <table className="w-full text-left text-sm max-md:block">
+            <thead className="border-b border-line text-ink-2 max-md:hidden">
+              <tr>
+                {COLUMNS.map(({ key, label, className }) => {
+                  const sorted = sortConfig.key === key;
                   return (
-                    <tr
-                      key={user.code}
-                      className={`transition-colors hover:bg-slate-50/70 ${!isActive ? "bg-slate-50/40 opacity-75" : ""
-                        }`}
+                    <th
+                      key={key}
+                      scope="col"
+                      className={`py-1 pr-3 font-medium ${className ?? ""}`}
+                      aria-sort={sorted ? (sortConfig.direction === "asc" ? "ascending" : "descending") : undefined}
                     >
-                      {/* Código */}
-                      <td className="px-4 py-3">
-                        <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 border border-slate-200">
-                          #{user.code}
+                      <button
+                        type="button"
+                        className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded hover:text-ink"
+                        onClick={() => handleSort(key)}
+                      >
+                        {label}
+                        <span aria-hidden="true" className={sorted ? "text-accent-ink" : ""}>
+                          {sorted ? (sortConfig.direction === "asc" ? "↑" : "↓") : "↕"}
                         </span>
-                      </td>
-
-                      {/* Nombre con Avatar */}
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white shadow-xs ${user.role === "admin"
-                              ? "bg-purple-600"
-                              : user.role === "supervisor"
-                                ? "bg-blue-600"
-                                : "bg-teal-600"
-                              }`}
-                          >
-                            {initials}
-                          </div>
-                          <div>
-                            <div className="font-semibold text-slate-900">
-                              {user.name}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Rol */}
-                      <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${user.role === "admin"
-                            ? "bg-purple-50 text-purple-700 border-purple-200"
-                            : user.role === "supervisor"
-                              ? "bg-blue-50 text-blue-700 border-blue-200"
-                              : "bg-teal-50 text-teal-700 border-teal-200"
-                            }`}
-                        >
-                          {roleLabel}
-                        </span>
-                      </td>
-
-                      {/* Especialidad */}
-                      <td className="px-4 py-3">
-                        {speciality ? (
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${speciality.badge}`}
-                          >
-                            <span>{speciality.name}</span>
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 italic text-[11px]">—</span>
-                        )}
-                      </td>
-
-                      {/* Firma */}
-                      <td className="px-3 py-3 text-center">
-                        {hasSignature ? (
-                          <span
-                            className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 border border-emerald-200"
-                            title="Firma digital guardada"
-                          >
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              viewBox="0 0 20 20"
-                              fill="currentColor"
-                              className="size-3"
-                            >
-                              <path
-                                fillRule="evenodd"
-                                d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z"
-                                clipRule="evenodd"
-                              />
-                            </svg>
-                            <span>Registrada</span>
-                          </span>
-                        ) : (
-                          <span
-                            className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500"
-                            title="Sin firma digital"
-                          >
-                            Sin firma
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Estado */}
-                      <td className="px-4 py-3">
-                        {isActive ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
-                            <span className="size-1.5 rounded-full bg-emerald-500"></span>
-                            <span>Activo</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-500 border border-slate-200">
-                            <span className="size-1.5 rounded-full bg-slate-400"></span>
-                            <span>Inactivo</span>
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Acciones */}
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {/* Botón Editar */}
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditModal(user)}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-slate-700 shadow-2xs transition hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 focus:outline-none"
-                            title={`Editar datos de ${user.name}`}
-                          >
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              fill="none"
-                              viewBox="0 0 24 24"
-                              strokeWidth="1.8"
-                              stroke="currentColor"
-                              className="size-3.5"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10"
-                              />
-                            </svg>
-                            <span>Editar</span>
-                          </button>
-
-                          {/* Botón Activar / Desactivar */}
-                          <button
-                            type="button"
-                            onClick={() => handleToggleUserActive(user)}
-                            disabled={isBusy}
-                            className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 shadow-2xs transition focus:outline-none disabled:opacity-50 ${isActive
-                              ? "border-slate-200 bg-white text-rose-600 hover:border-rose-300 hover:bg-rose-50/60 hover:text-rose-700"
-                              : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                              }`}
-                            title={isActive ? "Desactivar usuario" : "Activar usuario"}
-                          >
-                            {isBusy ? (
-                              <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                strokeWidth="2"
-                                stroke="currentColor"
-                                className="size-3.5 animate-spin"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"
-                                />
-                              </svg>
-                            ) : isActive ? (
-                              <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                strokeWidth="1.8"
-                                stroke="currentColor"
-                                className="size-3.5"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  d="M22 10.5h-6m-2.25-4.125a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM4 19.235v-.11a6.375 6.375 0 0 1 12.75 0v.109A12.318 12.318 0 0 1 10.374 21c-2.331 0-4.512-.645-6.374-1.766Z"
-                                />
-                              </svg>
-                            ) : (
-                              <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                strokeWidth="1.8"
-                                stroke="currentColor"
-                                className="size-3.5"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  d="M18 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM3 19.235v-.11a6.375 6.375 0 0 1 12.75 0v.109A12.318 12.318 0 0 1 9.374 21c-2.331 0-4.512-.645-6.374-1.766Z"
-                                />
-                              </svg>
-                            )}
-                            <span>{isActive ? "Desactivar" : "Activar"}</span>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
+                      </button>
+                    </th>
                   );
                 })}
-              </tbody>
-            </table>
+                <th scope="col">
+                  <span className="sr-only">Acciones</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line max-md:block">
+              {processedUsers.map((user) => {
+                const isActive = user.active !== false;
+                const isSelf = Number(user.code) === Number(currentUser?.code);
+                const speciality = getSpeciality(user?.speciality);
+                return (
+                  <tr
+                    key={user.code}
+                    className="max-md:grid max-md:grid-cols-[1fr_auto] max-md:gap-x-3 max-md:gap-y-1 max-md:py-3"
+                  >
+                    <td className="py-2.5 pr-3 max-md:p-0">
+                      <span className="font-semibold break-words">{user.name}</span>
+                      {isSelf ? <span className="text-ink-2"> (tú)</span> : null}
+                    </td>
+                    <td className="py-2.5 pr-3 text-ink-2 tabular-nums max-md:p-0 max-md:text-right">
+                      <span className="md:hidden">Código </span>
+                      {user.code}
+                    </td>
+                    <td className="py-2.5 pr-3 max-md:p-0">
+                      {roleLabels[getRoleKey(user)] || user.role || "Sin rol"}
+                      {speciality ? <span className="text-ink-2 md:hidden"> · {speciality.name}</span> : null}
+                    </td>
+                    <td className="py-2.5 pr-3 max-md:hidden">
+                      {speciality ? (
+                        <span className={`tag border ${speciality.badge}`}>{speciality.name}</span>
+                      ) : (
+                        <span className="text-ink-2">—</span>
+                      )}
+                    </td>
+                    <td className="py-2.5 pr-3 text-ink-2 max-lg:hidden">{user.signature ? "Registrada" : "Sin firma"}</td>
+                    <td className="py-2.5 pr-3 max-md:p-0 max-md:text-right">
+                      <span className={`tag ${isActive ? "bg-ok-soft text-ok-ink" : "bg-hover text-ink-2"}`}>
+                        {isActive ? "Activo" : "Inactivo"}
+                      </span>
+                    </td>
+                    <td className="py-1.5 max-md:col-span-2 max-md:p-0 max-md:pt-1">
+                      <div className="flex gap-1 md:justify-end">
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          aria-label={`Editar a ${user.name}`}
+                          onClick={() => handleOpenEditModal(user)}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn btn-sm btn-ghost md:w-24 ${isActive ? "text-bad-ink" : "text-ok-ink"}`}
+                          aria-label={`${isActive ? "Desactivar" : "Activar"} a ${user.name}`}
+                          title={isSelf && isActive ? "No puedes desactivar tu propia cuenta" : undefined}
+                          disabled={isSelf && isActive}
+                          onClick={() => setToggling({ user, activate: !isActive })}
+                        >
+                          {isActive ? "Desactivar" : "Activar"}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        ) : (
+          <div className="rounded-lg bg-sunken px-4 py-10 text-center text-sm">
+            {loadingUsers ? (
+              <p className="text-ink-2">Cargando usuarios…</p>
+            ) : hasActiveFilters ? (
+              <>
+                <p className="font-medium">Ningún usuario coincide</p>
+                <button type="button" className="btn btn-sm mt-3" onClick={handleResetFilters}>
+                  Quitar filtros
+                </button>
+              </>
+            ) : usersError ? (
+              <p className="text-ink-2">No se pudo cargar la lista.</p>
+            ) : (
+              <p className="font-medium">Aún no hay usuarios</p>
+            )}
           </div>
         )}
       </section>
@@ -1010,71 +514,22 @@ export default function UserManager() {
   );
 }
 
-/**
- * Icono visual de ordenamiento de columnas
- */
-function SortIcon({ active, direction }) {
-  if (!active) {
-    return (
-      <span className="text-slate-300 group-hover:text-slate-400">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          className="size-3.5"
-        >
-          <path
-            fillRule="evenodd"
-            d="M10 3a.75.75 0 0 1 .55.24l3.25 3.5a.75.75 0 1 1-1.1 1.02L10 4.852 7.3 7.76a.75.75 0 0 1-1.1-1.02l3.25-3.5A.75.75 0 0 1 10 3Zm-3.75 9.24a.75.75 0 0 1 1.1-1.02L10 14.148l2.7-2.928a.75.75 0 0 1 1.1 1.02l-3.25 3.5a.75.75 0 0 1-1.1 0l-3.25-3.5Z"
-            clipRule="evenodd"
-          />
-        </svg>
-      </span>
-    );
-  }
+const COLUMNS = [
+  { key: "name", label: "Nombre" },
+  { key: "code", label: "Código" },
+  { key: "role", label: "Rol" },
+  { key: "speciality", label: "Especialidad" },
+  { key: "signature", label: "Firma", className: "max-lg:hidden" },
+  { key: "status", label: "Estado" },
+];
 
+function Filter({ label, className = "", children }) {
   return (
-    <span className="text-blue-600 font-bold">
-      {direction === "asc" ? (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          className="size-3.5"
-        >
-          <path
-            fillRule="evenodd"
-            d="M10 3a.75.75 0 0 1 .75.75v10.638l3.96-4.158a.75.75 0 1 1 1.08 1.04l-5.25 5.5a.75.75 0 0 1-1.08 0l-5.25-5.5a.75.75 0 1 1 1.08-1.04l3.96 4.158V3.75A.75.75 0 0 1 10 3Z"
-            clipRule="evenodd"
-            transform="rotate(180 10 10)"
-          />
-        </svg>
-      ) : (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          className="size-3.5"
-        >
-          <path
-            fillRule="evenodd"
-            d="M10 3a.75.75 0 0 1 .75.75v10.638l3.96-4.158a.75.75 0 1 1 1.08 1.04l-5.25 5.5a.75.75 0 0 1-1.08 0l-5.25-5.5a.75.75 0 1 1 1.08-1.04l3.96 4.158V3.75A.75.75 0 0 1 10 3Z"
-            clipRule="evenodd"
-          />
-        </svg>
-      )}
-    </span>
+    <label className={`block min-w-0 ${className}`}>
+      <span className="mb-1 block text-sm font-medium">{label}</span>
+      {children}
+    </label>
   );
-}
-
-/**
- * Obtener iniciales de un nombre (ej: "Juan Pérez" => "JP")
- */
-function getInitials(name) {
-  if (!name || typeof name !== "string") return "U";
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
 /**
@@ -1494,7 +949,7 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
           {/* Firma Digital */}
           <div>
             <div className="mb-1 flex items-center justify-between">
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-sm font-medium">
                 Firma (opcional)
               </label>
               {form.signature && (
@@ -1647,7 +1102,7 @@ function SignaturePad({ value, onChange, disabled = false }) {
           onPointerLeave={handlePointerLeave}
         />
         {!value && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-slate-500 select-none">
+          <div className="pointer-events-none absolute inset-px flex items-center justify-center rounded-lg bg-[#fff] text-sm text-black/70 select-none">
             Dibuja tu firma aquí
           </div>
         )}
@@ -1656,7 +1111,7 @@ function SignaturePad({ value, onChange, disabled = false }) {
       <div className="mt-2.5 flex items-center justify-end">
         <button
           type="button"
-          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-800 transition disabled:opacity-50"
+          className="btn btn-sm"
           onClick={handleClear}
           disabled={disabled || !value}
         >

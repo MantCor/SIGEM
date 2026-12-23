@@ -311,7 +311,7 @@ export default function OrdersMetrics({ loadOrders, showSpeciality = true, onSen
                       onClick={() => show("all", { by: groupBy, key: g.key, label: g.label })}
                     >
                       <th scope="row" className="py-2 pr-3 text-left font-medium text-slate-900">
-                        <button type="button" className="cursor-pointer text-left hover:underline">{g.label}</button>
+                        <button type="button" className="min-h-8 cursor-pointer text-left hover:underline">{g.label}</button>
                       </th>
                       <td className="px-3 py-2">
                         <div
@@ -365,7 +365,7 @@ export default function OrdersMetrics({ loadOrders, showSpeciality = true, onSen
                   </button>
                 )}
                 <button type="button" className={buttonClass} disabled={!detail.length} onClick={exportCsv}>
-                  Descargar Excel (CSV)
+                  Descargar Excel
                 </button>
                 {onSendToPdf && (
                   <button type="button" className={primaryButtonClass} disabled={!detail.length} onClick={() => onSendToPdf(detail.map((r) => r.code))}>

@@ -19,10 +19,13 @@ import {
 } from "@/utils/APIdb";
 import { formatChileISODate } from "@/utils/timezone";
 import {
+  formatExecutionDate,
   isOrderChecklistEmpty,
   isOrderExecutionDateToday,
 } from "@/utils/orderFilters";
 import OrderCompletionChecklist from "@/components/OrderCompletionChecklist";
+import { ReviewMessage, ReviewToolbar, StatusTabs } from "@/components/revision/ReviewBar";
+import { BatchReviewModal } from "@/components/revision/ReviewModals";
 
 const TASK_STATUS_LABEL = {
   0: "Pendiente",
@@ -299,31 +302,6 @@ const extractOrderFechaFin = (order) => {
   return null;
 };
 
-/**
- * Formatea la fecha de ejecución para visualización amigable en la tarjeta
- */
-const formatExecutionDate = (rawDate) => {
-  if (!rawDate) return "Sin fecha";
-  try {
-    const d = new Date(rawDate);
-    if (!isNaN(d.getTime())) {
-      return d.toLocaleDateString("es-CL", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        timeZone: "America/Santiago",
-      });
-    }
-    if (typeof rawDate === "string" && /^\d{4}-\d{2}-\d{2}/.test(rawDate)) {
-      const [y, m, day] = rawDate.slice(0, 10).split("-");
-      return `${day}/${m}/${y}`;
-    }
-  } catch {
-    // fallback
-  }
-  return String(rawDate);
-};
-
 export default function ReviewOrder() {
   const { user } = useAuth();
   const [orders, setOrders] = useState([]);
@@ -350,7 +328,6 @@ export default function ReviewOrder() {
   // Selección múltiple para revisión por lote
   const [selectedBatchCodes, setSelectedBatchCodes] = useState(() => new Set());
   const [batchModalOpen, setBatchModalOpen] = useState(false);
-  const [batchNote, setBatchNote] = useState("");
   const [batchProcessing, setBatchProcessing] = useState(false);
   const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0 });
   const [batchMessage, setBatchMessage] = useState(null);
@@ -718,24 +695,13 @@ export default function ReviewOrder() {
     return pendingOrders.filter((o) => selectedBatchCodes.has(o.code));
   }, [activeTab, filteredNoChecklist, pendingOrders, selectedBatchCodes]);
 
-  const batchCountNoComments = useMemo(() => {
-    return selectedBatchOrders.filter(
-      (o) => extractOrderComments(o).length === 0,
-    ).length;
-  }, [selectedBatchOrders]);
-
-  const batchCountWithComments = useMemo(() => {
-    return selectedBatchOrders.length - batchCountNoComments;
-  }, [selectedBatchOrders, batchCountNoComments]);
-
   const handleOpenBatchModal = () => {
     if (selectedBatchCodes.size === 0) return;
     setBatchMessage(null);
-    setBatchNote("");
     setBatchModalOpen(true);
   };
 
-  const handleExecuteBatchChecklist = async () => {
+  const handleExecuteBatchChecklist = async (batchNote = "") => {
     if (selectedBatchOrders.length === 0 || !user) return;
 
     setBatchProcessing(true);
@@ -776,15 +742,19 @@ export default function ReviewOrder() {
       const successCount = successful.length;
       const failedCount = failed.length;
 
-      setSelectedBatchCodes(new Set());
+      // Quedan marcadas solo las que fallaron, para reintentar.
+      const failedCodes = new Set(failed.map((item) => Number(item.code)));
+      setSelectedBatchCodes(
+        new Set(selectedBatchOrders.map((o) => o.code).filter((code) => failedCodes.has(Number(code)))),
+      );
       setBatchModalOpen(false);
 
       setBatchMessage({
         type: failedCount === 0 ? "success" : "warning",
         text:
           failedCount === 0
-            ? `¡Éxito! Se revisaron y aprobaron ${successCount} órdenes por lote correctamente.`
-            : `Proceso completado: ${successCount} órdenes aprobadas, ${failedCount} con error.`,
+            ? `Listo: ${successCount === 1 ? "1 orden revisada y firmada" : `${successCount} órdenes revisadas y firmadas`}.`
+            : `${failedCount} de ${total} no se ${failedCount === 1 ? "guardó y sigue marcada" : "guardaron y siguen marcadas"}: ${failed[0].error?.message || "error desconocido"}`,
       });
     } catch (err) {
       console.error("Error en ejecución de checklist por lote:", err);
@@ -857,10 +827,14 @@ export default function ReviewOrder() {
       const successCount = successful.length;
       const failedCount = failed.length;
 
-      // Desmarcar órdenes aprobadas de la selección de lote
+      // Quedan marcadas solo las que fallaron, para reintentar.
+      const failedCodes = new Set(failed.map((item) => Number(item.code)));
       setSelectedBatchCodes((prev) => {
         const next = new Set(prev);
-        group.orders.forEach((o) => next.delete(o.code));
+        group.orders.forEach((o) => {
+          if (failedCodes.has(Number(o.code))) next.add(o.code);
+          else next.delete(o.code);
+        });
         return next;
       });
 
@@ -868,8 +842,8 @@ export default function ReviewOrder() {
         type: failedCount === 0 ? "success" : "warning",
         text:
           failedCount === 0
-            ? `¡Éxito! Se revisó y aprobó el conjunto de ${successCount} órdenes (${group.maintainerName} - ${group.fechaDisplay}) con un solo clic.`
-            : `Conjunto procesado: ${successCount} órdenes aprobadas, ${failedCount} con error.`,
+            ? `Listo: ${successCount} órdenes de ${group.maintainerName} revisadas y firmadas.`
+            : `${failedCount} de ${group.orders.length} no se ${failedCount === 1 ? "guardó y sigue marcada" : "guardaron y siguen marcadas"}: ${failed[0].error?.message || "error desconocido"}`,
       });
     } catch (err) {
       console.error("Error al aprobar conjunto de órdenes:", err);
@@ -901,7 +875,7 @@ export default function ReviewOrder() {
 
   if (!user) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-center shadow-xs">
+      <div className="rounded-xl border border-slate-200 bg-white p-6 text-center">
         <p className="text-sm font-medium text-slate-700">
           Debes iniciar sesión como supervisor para revisar órdenes.
         </p>
@@ -912,392 +886,98 @@ export default function ReviewOrder() {
   return (
     <div className="space-y-6">
 
-      {/* Alerta de Éxito / Feedback de Lote */}
-      {batchMessage && (
-        <div
-          className={`flex items-center justify-between rounded-xl p-4 text-sm shadow-xs ${batchMessage.type === "success"
-            ? "border border-emerald-200 bg-emerald-50 text-emerald-800"
-            : "border border-amber-200 bg-amber-50 text-amber-800"
-            }`}
-        >
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-base">
-              {batchMessage.type === "success" ? "✓" : "⚠️"}
-            </span>
-            <span>{batchMessage.text}</span>
-          </div>
-          <button
-            type="button"
-            className="text-xs font-medium hover:underline opacity-80"
-            onClick={() => setBatchMessage(null)}
-          >
-            Cerrar
-          </button>
-        </div>
-      )}
+      <ReviewMessage message={batchMessage} onClose={() => setBatchMessage(null)} />
 
-      {/* Alerta de Error */}
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          <div className="font-medium">Error al cargar las órdenes</div>
-          <p className="mt-0.5">{error}</p>
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-bad-soft p-3 text-sm text-bad-ink">
+          <p className="min-w-0">{error}</p>
+          <button type="button" className="btn btn-sm" onClick={loadOrders}>
+            Reintentar
+          </button>
         </div>
       )}
 
-      {/* Pestañas de Estado (Separación por estado != 0|1) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-2">
-        <nav className="flex flex-wrap gap-2" aria-label="Estados">
-          {/* Tab 1: Pendientes de Revisión (Estado 2 sin firma) */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("pending");
-              setSelectedBatchCodes(new Set());
-            }}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition cursor-pointer ${activeTab === "pending"
-              ? "bg-indigo-600 text-white shadow-xs"
-              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-              }`}
-          >
-            <span>Pendientes de Revisión</span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs font-bold ${activeTab === "pending"
-                ? "bg-white text-indigo-700"
-                : "bg-indigo-100 text-indigo-800"
-                }`}
+      <section className="card" aria-label="Filtros">
+        <div className="flex flex-wrap items-end gap-3">
+        <label className="block min-w-40 flex-1">
+          <span className="mb-1 block text-sm font-medium">Buscar</span>
+          <input
+            type="search"
+            className="input min-h-10 w-full text-sm"
+            placeholder="Orden, unidad o mantenedor"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">Realizada el</span>
+          <input
+            type="date"
+            className="input min-h-10 text-sm"
+            value={filterDate}
+            onChange={(e) => setFilterDate(e.target.value)}
+          />
+        </label>
+        <div className="flex min-h-10 flex-wrap items-center gap-1">
+          {(searchTerm || filterDate) && (
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost text-accent-ink"
+              onClick={() => {
+                setSearchTerm("");
+                setFilterDate("");
+              }}
             >
-              {pendingOrders.length}
-            </span>
-          </button>
-
-          {/* Tab 2: Completadas sin CheckList (Estado 2 sin checklist) */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("no_checklist");
-              setSelectedBatchCodes(new Set());
-            }}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition cursor-pointer ${activeTab === "no_checklist"
-              ? "bg-amber-600 text-white shadow-xs"
-              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-              }`}
-          >
-            <span>Sin CheckList</span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs font-bold ${activeTab === "no_checklist"
-                ? "bg-white text-amber-700"
-                : "bg-amber-100 text-amber-800"
-                }`}
-            >
-              {filteredNoChecklist.length}
-            </span>
-            {filteredNoChecklist.length > 0 && activeTab !== "no_checklist" && (
-              <span
-                className="h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white animate-pulse"
-                title={`${filteredNoChecklist.length} órdenes completadas sin checklist`}
-              />
-            )}
-          </button>
-
-          {/* Tab 3: Aprobadas / Firmadas (Estado 2 firmado) */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("approved");
-              setSelectedBatchCodes(new Set());
-            }}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition cursor-pointer ${activeTab === "approved"
-              ? "bg-emerald-600 text-white shadow-xs"
-              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-              }`}
-          >
-            <span>Aprobadas / Firmadas</span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs font-bold ${activeTab === "approved"
-                ? "bg-white text-emerald-700"
-                : "bg-emerald-100 text-emerald-800"
-                }`}
-            >
-              {approvedOrders.length}
-            </span>
-          </button>
-
-          {/* Tab 4: Anuladas (Estado 3) */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("annulled");
-              setSelectedBatchCodes(new Set());
-            }}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition cursor-pointer ${activeTab === "annulled"
-              ? "bg-rose-600 text-white shadow-xs"
-              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-              }`}
-          >
-            <span>Anuladas</span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs font-bold ${activeTab === "annulled"
-                ? "bg-white text-rose-700"
-                : "bg-rose-100 text-rose-800"
-                }`}
-            >
-              {annulledOrders.length}
-            </span>
-          </button>
-
-          {/* Tab 5: Vencidas (Estado 4) */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("expired");
-              setSelectedBatchCodes(new Set());
-            }}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition cursor-pointer ${activeTab === "expired"
-              ? "bg-amber-600 text-white shadow-xs"
-              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-              }`}
-          >
-            <span>Vencidas</span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs font-bold ${activeTab === "expired"
-                ? "bg-white text-amber-700"
-                : "bg-amber-100 text-amber-800"
-                }`}
-            >
-              {expiredOrders.length}
-            </span>
-          </button>
-        </nav>
-
-        {/* Filtros: Fecha de Ejecución (fecha_fin) y Búsqueda rápida */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Filtro por Fecha de Ejecución */}
-          <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs shadow-2xs">
-            <label htmlFor="filter-fecha-fin" className="text-slate-500 font-medium whitespace-nowrap">
-              F. Ejecución:
-            </label>
-            <input
-              id="filter-fecha-fin"
-              type="date"
-              value={filterDate}
-              onChange={(e) => setFilterDate(e.target.value)}
-              className="text-xs text-slate-800 bg-transparent focus:outline-none cursor-pointer"
-            />
-            {filterDate && (
-              <button
-                type="button"
-                onClick={() => setFilterDate("")}
-                title="Limpiar fecha de ejecución"
-                className="rounded-full bg-slate-100 px-1 text-slate-400 hover:bg-slate-200 hover:text-slate-600 transition font-bold"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-
-          {/* Búsqueda rápida */}
-          <div className="relative min-w-[200px] flex-1 max-w-xs">
-            <input
-              type="text"
-              placeholder="Buscar orden, unidad, mantenedor..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 pl-8 text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-            />
-            <svg
-              className="absolute left-2.5 top-2 h-4 w-4 text-slate-400"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-              />
-            </svg>
-          </div>
-          {/* Botón Refrescar */}
-          <button
-            type="button"
-            className="inline-flex items-center gap-2 rounded-lg border border-green-500/20 bg-green-500/10 px-3 py-1.5 text-xs font-medium text-green-600 shadow-2xs transition hover:bg-green-500 hover:text-white active:scale-95 disabled:opacity-50 cursor-pointer"
-            onClick={loadOrders}
-            disabled={loading}
-            title="Recargar órdenes de trabajo"
-          >
-            <svg
-              className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-              />
-            </svg>
-            <span>{loading ? "Actualizando..." : "Refrescar"}</span>
+              Quitar filtros
+            </button>
+          )}
+          <button type="button" className="btn btn-sm btn-ghost" onClick={loadOrders} disabled={loading}>
+            {loading ? "Actualizando…" : "Actualizar"}
           </button>
         </div>
-      </div>
+        </div>
+      </section>
+
+      <StatusTabs
+        value={activeTab}
+        onChange={(id) => {
+          setActiveTab(id);
+          setSelectedBatchCodes(new Set());
+        }}
+        tabs={[
+          { id: "pending", label: "Por revisar", count: pendingOrders.length },
+          { id: "no_checklist", label: "Sin checklist", count: filteredNoChecklist.length },
+          { id: "approved", label: "Aprobadas", count: approvedOrders.length },
+          { id: "annulled", label: "Anuladas", count: annulledOrders.length },
+          { id: "expired", label: "Vencidas", count: expiredOrders.length },
+        ]}
+      />
 
       {/* ============================================================== */}
       {/* VISTA 1: ÓRDENES PENDIENTES DE REVISIÓN (ESTADO 2 SIN FIRMA) */}
       {/* ============================================================== */}
       {activeTab === "pending" && (
         <div className="space-y-6">
-          {/* Tarjetas de Métricas y Controles de Filtro de Comentarios */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {/* Métrica Total */}
-            <div
-              onClick={() => setCommentFilter("all")}
-              className={`cursor-pointer rounded-xl border p-4 transition ${commentFilter === "all"
-                ? "border-indigo-500 bg-indigo-50/50 shadow-xs"
-                : "border-slate-200 bg-white hover:border-slate-300"
-                }`}
-            >
-              <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-                <span>Total Pendientes</span>
-                <span className="text-base font-bold text-slate-900">
-                  {pendingOrders.length}
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-slate-600">
-                Listas para revisión de checklist
-              </p>
-            </div>
-
-            {/* Métrica Sin Comentarios */}
-            <div
-              onClick={() => setCommentFilter("no_comments")}
-              className={`cursor-pointer rounded-xl border p-4 transition ${commentFilter === "no_comments"
-                ? "border-emerald-500 bg-emerald-50/50 shadow-xs"
-                : "border-slate-200 bg-white hover:border-slate-300"
-                }`}
-            >
-              <div className="flex items-center justify-between text-xs font-medium text-emerald-700">
-                <span className="flex items-center gap-1 font-semibold">
-                  <span>Sin comentarios</span>
-                </span>
-                <span className="text-base font-bold text-emerald-900">
-                  {pendingClassified.withoutComments.length}
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-emerald-800">
-                Aprobación recomendada por lote
-              </p>
-            </div>
-
-            {/* Métrica Con Comentarios */}
-            <div
-              onClick={() => setCommentFilter("has_comments")}
-              className={`cursor-pointer rounded-xl border p-4 transition ${commentFilter === "has_comments"
-                ? "border-amber-500 bg-amber-50/50 shadow-xs"
-                : "border-slate-200 bg-white hover:border-slate-300"
-                }`}
-            >
-              <div className="flex items-center justify-between text-xs font-medium text-amber-700">
-                <span className="flex items-center gap-1 font-semibold">
-                  <span>Con comentarios</span>
-                </span>
-                <span className="text-base font-bold text-amber-900">
-                  {pendingClassified.withComments.length}
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-amber-800">
-                Requieren revisión individual detallada
-              </p>
-            </div>
-
-            {/* Métrica Seleccionadas en Lote */}
-            <div className="rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-white p-4">
-              <div className="flex items-center justify-between text-xs font-medium text-indigo-700">
-                <span>Seleccionadas para Lote</span>
-                <span className="text-base font-bold text-indigo-900">
-                  {selectedBatchCodes.size}
-                </span>
-              </div>
-              <div className="mt-2 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleOpenBatchModal}
-                  disabled={selectedBatchCodes.size === 0}
-                  className="w-full rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-95 disabled:bg-slate-300 disabled:cursor-not-allowed"
-                >
-                  Revisar lote ({selectedBatchCodes.size})
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Barra de Herramientas de Selección por Lote */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-slate-700">Selección:</span>
-              <button
-                type="button"
-                onClick={handleSelectAllNoComments}
-                disabled={filteredNoComments.length === 0}
-                className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
-              >
-                <span>Seleccionar todas sin comentarios</span>
-                <span className="rounded-full bg-emerald-200 px-1.5 py-0.2 text-[10px]">
-                  {filteredNoComments.length}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleSelectAllPending}
-                disabled={filteredNoComments.length + filteredWithComments.length === 0}
-                className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-              >
-                Seleccionar todas ({filteredNoComments.length + filteredWithComments.length})
-              </button>
-
-              {selectedBatchCodes.size > 0 && (
-                <button
-                  type="button"
-                  onClick={handleClearBatchSelection}
-                  className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-slate-600 hover:text-slate-900"
-                >
-                  Deseleccionar todas
-                </button>
-              )}
-            </div>
-
-            {/* Botón Destacado de Revisión por Lote */}
-            {selectedBatchCodes.size > 0 && (
-              <button
-                type="button"
-                onClick={handleOpenBatchModal}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 font-bold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95"
-              >
-                <svg
-                  className="h-4 w-4"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-                Revisar checklist completo por lote ({selectedBatchCodes.size})
-              </button>
-            )}
-          </div>
+          <ReviewToolbar
+            filter={{
+              value: commentFilter,
+              onChange: setCommentFilter,
+              without: filteredNoComments.length,
+              with: filteredWithComments.length,
+            }}
+            total={filteredNoComments.length + filteredWithComments.length}
+            selected={selectedBatchCodes.size}
+            onSelectWithout={handleSelectAllNoComments}
+            onSelectAll={handleSelectAllPending}
+            onClear={handleClearBatchSelection}
+            actionLabel="Revisar"
+            onAction={handleOpenBatchModal}
+          />
 
           {/* Lista de Órdenes: Si el filtro es "all", se muestran en 2 secciones visuales claras */}
           {pendingOrders.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-xs">
-              No hay órdenes completadas pendientes de revisión en este momento.
+            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+              No hay órdenes por revisar.
             </div>
           ) : (
             <div className="space-y-8">
@@ -1307,21 +987,12 @@ export default function ReviewOrder() {
                   <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                     <div className="flex items-center gap-2">
                       <h3 className="text-base font-bold text-slate-900">
-                        Órdenes Sin Comentarios (Aprobación Rápida)
+                        Sin comentarios
                       </h3>
                       <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
                         {filteredNoComments.length}
                       </span>
                     </div>
-                    {filteredNoComments.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleSelectAllNoComments}
-                        className="text-xs font-medium text-emerald-700 hover:underline"
-                      >
-                        Marcar todas para lote
-                      </button>
-                    )}
                   </div>
 
                   {filteredNoComments.length === 0 ? (
@@ -1339,36 +1010,36 @@ export default function ReviewOrder() {
                           <div
                             key={`no-comm-${order.code}`}
                             className={`rounded-xl border transition ${isSelected
-                              ? "border-emerald-500 bg-emerald-50/20 shadow-sm"
+                              ? "border-emerald-500 bg-emerald-50/20"
                               : "border-slate-200 bg-white hover:border-slate-300"
                               }`}
                           >
-                            <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
                               {/* Checkbox y Datos Principales */}
-                              <div className="flex items-start gap-3">
+                              <div className="flex min-w-0 items-start gap-3">
                                 <input
                                   type="checkbox"
                                   checked={isSelected}
                                   onChange={() => toggleSelectBatch(order.code)}
-                                  className="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                                  className="mt-1 size-5 shrink-0 cursor-pointer"
                                 />
-                                <div>
+                                <div className="min-w-0">
                                   <div className="flex flex-wrap items-center gap-2">
                                     <span className="font-bold text-slate-900 text-sm">
                                       Orden #{order.code}
                                     </span>
-                                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
+                                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
                                       Sin comentarios
                                     </span>
-                                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
                                       Unidad: {order?.info?.["N Unidad"] || "N/A"}
                                     </span>
                                   </div>
-                                  <p className="mt-1 text-xs text-slate-600 line-clamp-2">
+                                  <p className="mt-1 text-sm font-medium text-ink">
                                     {order?.info?.Descripcion ||
                                       "Sin descripción"}
                                   </p>
-                                  <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+                                  <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
                                     <span>
                                       Mantenedor:{" "}
                                       <strong className="text-slate-700">
@@ -1377,7 +1048,7 @@ export default function ReviewOrder() {
                                     </span>
                                     {order?.info?.fecha_fin && (
                                       <span>
-                                        F. Ejecución:{" "}
+                                        Realizada:{" "}
                                         <strong className="text-slate-700">
                                           {formatExecutionDate(order.info.fecha_fin)}
                                         </strong>
@@ -1396,7 +1067,7 @@ export default function ReviewOrder() {
                                           ✓ {chkStats.si} Sí
                                         </span>{" "}
                                         {chkStats.no > 0 && (
-                                          <span className="font-medium text-rose-600">
+                                          <span className="font-medium text-bad-ink">
                                             • {chkStats.no} No
                                           </span>
                                         )}
@@ -1407,11 +1078,11 @@ export default function ReviewOrder() {
                               </div>
 
                               {/* Acciones */}
-                              <div className="flex items-center gap-2 self-end sm:self-center">
+                              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 self-end md:self-center">
                                 <button
                                   type="button"
                                   onClick={() => toggleExpand(order.code)}
-                                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                                  className="btn btn-sm"
                                 >
                                   {isExpanded ? "Ocultar" : "Detalles"}
                                 </button>
@@ -1421,9 +1092,9 @@ export default function ReviewOrder() {
                                   onClick={() =>
                                     handleOpenIndividualChecklist(order)
                                   }
-                                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 active:scale-95"
+                                  className="btn btn-sm btn-primary"
                                 >
-                                  Revisar checklist completo
+                                  Revisar checklist
                                 </button>
                               </div>
                             </div>
@@ -1431,7 +1102,7 @@ export default function ReviewOrder() {
                             {/* Acordeón de Detalles Desplegable */}
                             {isExpanded && (
                               <div className="border-t border-slate-100 bg-slate-50/60 p-4 space-y-3">
-                                <h5 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                                <h5 className="text-xs font-bold text-slate-500">
                                   Tareas de la Orden
                                 </h5>
                                 <div className="space-y-1.5">
@@ -1445,7 +1116,7 @@ export default function ReviewOrder() {
                                           Tarea {idx + 1}:{" "}
                                           {task?.Descripcion || "Sin título"}
                                         </span>
-                                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
                                           {getTaskStatusLabel(task?.status)}
                                         </span>
                                       </div>
@@ -1472,7 +1143,7 @@ export default function ReviewOrder() {
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
                     <div className="flex items-center gap-2">
                       <h3 className="text-base font-bold text-slate-900">
-                        Órdenes Con Comentarios / Observaciones
+                        Con comentarios
                       </h3>
                       <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
                         {filteredWithComments.length}
@@ -1499,13 +1170,13 @@ export default function ReviewOrder() {
                         <div className="space-y-3">
                           <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
                             <span className="flex items-center gap-1.5 text-amber-900 font-bold">
-                              <span>⚡</span>
+                              
                               <span>
-                                Conjuntos con observaciones idénticas ({groupedCommentsData.identicalGroups.length}):
+                                Con los mismos comentarios ({groupedCommentsData.identicalGroups.length})
                               </span>
                             </span>
-                            <span className="text-[11px] text-slate-500">
-                              Misma fecha de ejecución, mismo mantenedor y observaciones idénticas
+                            <span className="text-xs text-slate-500">
+                              Se pueden firmar juntas
                             </span>
                           </div>
 
@@ -1524,11 +1195,11 @@ export default function ReviewOrder() {
                               return (
                                 <div
                                   key={`group-${group.id}`}
-                                  className="rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-50/40 via-white to-amber-50/20 p-5 shadow-xs transition hover:border-amber-400"
+                                  className="rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-50/40 via-white to-amber-50/20 p-5 transition hover:border-amber-400"
                                 >
                                   {/* Encabezado del Conjunto */}
                                   <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                                    <div className="flex items-start gap-3">
+                                    <div className="flex min-w-0 items-start gap-3">
                                       <input
                                         type="checkbox"
                                         checked={isAllSelected}
@@ -1537,27 +1208,27 @@ export default function ReviewOrder() {
                                         }}
                                         onChange={() => toggleSelectGroup(group)}
                                         title="Seleccionar todas las órdenes de este conjunto para revisión por lote"
-                                        className="mt-1 h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
+                                        className="mt-1 size-5 shrink-0 cursor-pointer"
                                       />
-                                      <div>
+                                      <div className="min-w-0">
                                         <div className="flex flex-wrap items-center gap-2">
-                                          <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-white shadow-2xs">
-                                            Conjunto ({group.orders.length} órdenes)
+                                          <span className="tag bg-warn-soft text-warn-ink">
+                                            {group.orders.length} órdenes iguales
                                           </span>
                                           <span className="font-bold text-slate-900 text-sm">
                                             {group.maintainerName}
                                           </span>
-                                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                                            📅 F. Ejecución: {group.fechaDisplay}
+                                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                                            Realizada: {group.fechaDisplay}
                                           </span>
                                           {sampleChkStats && (
-                                            <span className="text-[11px] text-slate-500">
+                                            <span className="text-xs text-slate-500">
                                               Checklist:{" "}
                                               <span className="font-semibold text-emerald-600">
                                                 ✓ {sampleChkStats.si} Sí
                                               </span>{" "}
                                               {sampleChkStats.no > 0 && (
-                                                <span className="font-bold text-rose-600">
+                                                <span className="font-bold text-bad-ink">
                                                   • {sampleChkStats.no} No
                                                 </span>
                                               )}
@@ -1565,8 +1236,8 @@ export default function ReviewOrder() {
                                           )}
                                         </div>
 
-                                        <p className="mt-1 text-xs text-slate-600">
-                                          {group.orders.length} órdenes de trabajo ejecutadas en la misma fecha con observaciones idénticas registradas.
+                                        <p className="mt-1 text-sm font-medium text-ink">
+                                          Mismo mantenedor, mismo día y los mismos comentarios.
                                         </p>
                                       </div>
                                     </div>
@@ -1576,7 +1247,7 @@ export default function ReviewOrder() {
                                       <button
                                         type="button"
                                         onClick={() => toggleExpandGroup(group.id)}
-                                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                                        className="btn btn-sm"
                                       >
                                         {isGroupExpanded
                                           ? "Ocultar órdenes"
@@ -1588,17 +1259,17 @@ export default function ReviewOrder() {
                                         onClick={() =>
                                           handleOpenIndividualChecklist(group.orders[0])
                                         }
-                                        className="rounded-lg border border-indigo-200 bg-indigo-50/80 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition cursor-pointer"
+                                        className="btn btn-sm"
                                         title="Inspeccionar el checklist completo de este conjunto"
                                       >
-                                        Inspeccionar checklist
+                                        Ver checklist
                                       </button>
 
                                       <button
                                         type="button"
                                         onClick={() => handleApproveGroup(group)}
                                         disabled={isProcessingThisGroup}
-                                        className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 active:scale-95 disabled:opacity-50 transition cursor-pointer"
+                                        className="btn btn-primary"
                                         title="Revisar y firmar todas las órdenes de este conjunto con un solo clic"
                                       >
                                         {isProcessingThisGroup ? (
@@ -1616,7 +1287,7 @@ export default function ReviewOrder() {
                                                 d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
                                               />
                                             </svg>
-                                            <span>Aprobando conjunto...</span>
+                                            <span>Firmando…</span>
                                           </>
                                         ) : (
                                           <>
@@ -1634,7 +1305,7 @@ export default function ReviewOrder() {
                                               />
                                             </svg>
                                             <span>
-                                              Revisar y Aprobar Conjunto ({group.orders.length})
+                                              Firmar las {group.orders.length}
                                             </span>
                                           </>
                                         )}
@@ -1643,15 +1314,15 @@ export default function ReviewOrder() {
                                   </div>
 
                                   {/* Resumen de Observaciones Compartidas */}
-                                  <div className="mt-3 rounded-xl border border-amber-200/80 bg-white/95 p-3 shadow-2xs">
-                                    <div className="flex items-center justify-between text-[11px] font-bold text-amber-900 mb-2">
+                                  <div className="mt-3 rounded-xl border border-amber-200/80 bg-white/95 p-3">
+                                    <div className="flex items-center justify-between text-xs font-bold text-amber-900 mb-2">
                                       <span className="flex items-center gap-1.5">
-                                        <span>📋</span>
+                                        
                                         <span>
-                                          Comentarios / Observaciones idénticos registrados ({group.commentsList.length}):
+                                          Comentarios ({group.commentsList.length})
                                         </span>
                                       </span>
-                                      <span className="text-[10px] text-amber-700 font-medium">
+                                      <span className="text-xs text-amber-700 font-medium">
                                         Compartido en las {group.orders.length} órdenes
                                       </span>
                                     </div>
@@ -1661,7 +1332,7 @@ export default function ReviewOrder() {
                                           key={cIdx}
                                           className="text-xs text-amber-950 flex items-start gap-2 rounded-md bg-amber-50/60 p-2 border border-amber-100"
                                         >
-                                          <span className="font-semibold text-amber-800 text-[11px] whitespace-nowrap">
+                                          <span className="font-semibold text-amber-800 text-xs whitespace-nowrap">
                                             [{comm.badge}]:
                                           </span>
                                           <span className="italic font-medium">
@@ -1674,13 +1345,13 @@ export default function ReviewOrder() {
 
                                   {/* Chips de Órdenes Incluidas en el Conjunto */}
                                   <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                                    <span className="font-semibold text-slate-500 text-[11px]">
+                                    <span className="font-semibold text-slate-500 text-xs">
                                       Órdenes incluidas:
                                     </span>
                                     {group.orders.map((ord) => (
                                       <span
                                         key={ord.code}
-                                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-700 shadow-2xs"
+                                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-700"
                                       >
                                         <strong className="text-slate-900">#{ord.code}</strong>
                                         <span className="text-slate-500">
@@ -1693,8 +1364,8 @@ export default function ReviewOrder() {
                                   {/* Acordeón Desplegable con Tarjetas de Órdenes */}
                                   {isGroupExpanded && (
                                     <div className="mt-4 pt-4 border-t border-amber-200/80 space-y-3">
-                                      <h5 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                                        Detalle individual de órdenes en este conjunto:
+                                      <h5 className="text-xs font-bold text-slate-500">
+                                        Órdenes
                                       </h5>
                                       <div className="grid grid-cols-1 gap-2.5">
                                         {group.orders.map((order) => {
@@ -1703,7 +1374,7 @@ export default function ReviewOrder() {
                                           return (
                                             <div
                                               key={`group-order-${order.code}`}
-                                              className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs"
+                                              className="rounded-xl border border-slate-200 bg-white p-3"
                                             >
                                               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                                                 <div className="flex flex-wrap items-center gap-2">
@@ -1711,26 +1382,26 @@ export default function ReviewOrder() {
                                                     type="checkbox"
                                                     checked={isSelected}
                                                     onChange={() => toggleSelectBatch(order.code)}
-                                                    className="h-3.5 w-3.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
+                                                    className="size-5 shrink-0 cursor-pointer"
                                                   />
                                                   <span className="font-bold text-slate-900 text-xs">
                                                     Orden #{order.code}
                                                   </span>
-                                                  <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 font-medium">
+                                                  <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600 font-medium">
                                                     Unidad: {order?.info?.["N Unidad"] || "N/A"}
                                                   </span>
-                                                  <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 font-medium">
+                                                  <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600 font-medium">
                                                     Frecuencia: {getFrequencyLabel(order)}
                                                   </span>
-                                                  <span className="text-[11px] text-slate-600 line-clamp-1 max-w-sm">
+                                                  <span className="text-xs text-slate-600 line-clamp-1 max-w-sm">
                                                     {order?.info?.Descripcion || "Sin descripción"}
                                                   </span>
                                                 </div>
-                                                <div className="flex items-center gap-2 self-end sm:self-center">
+                                                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 self-end md:self-center">
                                                   <button
                                                     type="button"
                                                     onClick={() => toggleExpand(order.code)}
-                                                    className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-700 hover:bg-slate-100"
+                                                    className="btn btn-sm"
                                                   >
                                                     {isOrderExpanded ? "Ocultar tareas" : "Ver tareas"}
                                                   </button>
@@ -1739,7 +1410,7 @@ export default function ReviewOrder() {
                                                     onClick={() =>
                                                       handleOpenIndividualChecklist(order)
                                                     }
-                                                    className="rounded-md bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                                                    className="btn btn-sm"
                                                   >
                                                     Revisar individual
                                                   </button>
@@ -1748,14 +1419,14 @@ export default function ReviewOrder() {
 
                                               {isOrderExpanded && (
                                                 <div className="mt-2.5 pt-2 border-t border-slate-100 text-xs space-y-1.5">
-                                                  <span className="font-semibold text-slate-600 text-[11px]">
+                                                  <span className="font-semibold text-slate-600 text-xs">
                                                     Tareas ({Array.isArray(order?.tasks?.data) ? order.tasks.data.length : 0}):
                                                   </span>
                                                   {Array.isArray(order?.tasks?.data) &&
                                                     order.tasks.data.map((task, tIdx) => (
                                                       <div
                                                         key={tIdx}
-                                                        className="flex items-center justify-between rounded-md bg-slate-50 px-2.5 py-1 text-[11px]"
+                                                        className="flex items-center justify-between rounded-md bg-slate-50 px-2.5 py-1 text-xs"
                                                       >
                                                         <span className="text-slate-700">
                                                           Tarea {tIdx + 1}:{" "}
@@ -1786,7 +1457,7 @@ export default function ReviewOrder() {
                         <div className="space-y-3">
                           {groupedCommentsData.identicalGroups.length > 0 && (
                             <div className="pt-2 border-t border-slate-200">
-                              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+                              <h4 className="text-xs font-bold text-slate-500 mb-3">
                                 Órdenes con Observaciones Individuales ({groupedCommentsData.singleOrders.length}):
                               </h4>
                             </div>
@@ -1802,40 +1473,40 @@ export default function ReviewOrder() {
                                 <div
                                   key={`has-comm-${order.code}`}
                                   className={`rounded-xl border transition ${isSelected
-                                    ? "border-amber-500 bg-amber-50/20 shadow-sm"
+                                    ? "border-amber-500 bg-amber-50/20"
                                     : "border-amber-200 bg-amber-50/10 hover:border-amber-300"
                                     }`}
                                 >
                                   <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
                                     {/* Checkbox y Datos Principales */}
-                                    <div className="flex items-start gap-3">
+                                    <div className="flex min-w-0 items-start gap-3">
                                       <input
                                         type="checkbox"
                                         checked={isSelected}
                                         onChange={() => toggleSelectBatch(order.code)}
-                                        className="mt-1 h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
+                                        className="mt-1 size-5 shrink-0 cursor-pointer"
                                       />
-                                      <div>
+                                      <div className="min-w-0">
                                         <div className="flex flex-wrap items-center gap-2">
                                           <span className="font-bold text-slate-900 text-sm">
                                             Orden #{order.code}
                                           </span>
-                                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 border border-amber-300">
+                                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 border border-amber-300">
                                             {order.commentsList.length}{" "}
                                             {order.commentsList.length === 1
                                               ? "comentario"
                                               : "comentarios"}
                                           </span>
-                                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
                                             Unidad: {order?.info?.["N Unidad"] || "N/A"}
                                           </span>
                                         </div>
-                                        <p className="mt-1 text-xs text-slate-600">
+                                        <p className="mt-1 text-sm font-medium text-ink">
                                           {order?.info?.Descripcion ||
                                             "Sin descripción"}
                                         </p>
 
-                                        <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+                                        <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
                                           <span>
                                             Mantenedor:{" "}
                                             <strong className="text-slate-700">
@@ -1844,7 +1515,7 @@ export default function ReviewOrder() {
                                           </span>
                                           {order?.info?.fecha_fin && (
                                             <span>
-                                              F. Ejecución:{" "}
+                                              Realizada:{" "}
                                               <strong className="text-slate-700">
                                                 {formatExecutionDate(order.info.fecha_fin)}
                                               </strong>
@@ -1863,7 +1534,7 @@ export default function ReviewOrder() {
                                                 ✓ {chkStats.si} Sí
                                               </span>{" "}
                                               {chkStats.no > 0 && (
-                                                <span className="font-medium text-rose-600 font-bold">
+                                                <span className="font-medium text-bad-ink font-bold">
                                                   • {chkStats.no} No
                                                 </span>
                                               )}
@@ -1873,8 +1544,8 @@ export default function ReviewOrder() {
 
                                         {/* Resumen Destacado de Comentarios */}
                                         <div className="mt-3 space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 p-2.5">
-                                          <div className="text-[11px] font-bold text-amber-900">
-                                            Observaciones registradas por el mantenedor:
+                                          <div className="text-xs font-bold text-amber-900">
+                                            Comentarios del mantenedor
                                           </div>
                                           <div className="space-y-1">
                                             {order.commentsList.map((comm, cIdx) => (
@@ -1900,7 +1571,7 @@ export default function ReviewOrder() {
                                       <button
                                         type="button"
                                         onClick={() => toggleExpand(order.code)}
-                                        className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                                        className="btn btn-sm"
                                       >
                                         {isExpanded ? "Ocultar" : "Detalles"}
                                       </button>
@@ -1910,9 +1581,9 @@ export default function ReviewOrder() {
                                         onClick={() =>
                                           handleOpenIndividualChecklist(order)
                                         }
-                                        className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 active:scale-95"
+                                        className="btn btn-sm btn-primary"
                                       >
-                                        Revisar checklist completo
+                                        Revisar checklist
                                       </button>
                                     </div>
                                   </div>
@@ -1920,7 +1591,7 @@ export default function ReviewOrder() {
                                   {/* Acordeón de Detalles Desplegable */}
                                   {isExpanded && (
                                     <div className="border-t border-amber-100 bg-white p-4 space-y-3">
-                                      <h5 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                                      <h5 className="text-xs font-bold text-slate-500">
                                         Detalles de Tareas y Checklist
                                       </h5>
                                       <div className="space-y-1.5">
@@ -1935,7 +1606,7 @@ export default function ReviewOrder() {
                                                   Tarea {idx + 1}:{" "}
                                                   {task?.Descripcion || "Sin título"}
                                                 </span>
-                                                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
                                                   {getTaskStatusLabel(task?.status)}
                                                 </span>
                                               </div>
@@ -1974,88 +1645,22 @@ export default function ReviewOrder() {
       {/* ============================================================== */}
       {activeTab === "no_checklist" && (
         <div className="space-y-6">
-          {/* Tarjeta Informativa / Encabezado */}
-          <div className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between shadow-xs">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500 font-black text-white text-sm shadow-2xs">
-                  {"{}"}
-                </span>
-                <div>
-                  <h3 className="font-bold text-amber-900 text-sm">
-                    Órdenes Completadas sin CheckList
-                  </h3>
-                  <p className="text-amber-800 text-[11px]">
-                    Órdenes marcadas como completadas que no registran respuestas de CheckList, cuya fecha de ejecución no corresponde al día de hoy.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="rounded-full bg-amber-200 px-3 py-1 text-xs font-bold text-amber-900 border border-amber-300">
-                {filteredNoChecklist.length} {filteredNoChecklist.length === 1 ? "orden" : "órdenes"}
-              </span>
-            </div>
-          </div>
-
-          {/* Barra de Herramientas de Selección por Lote */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-slate-700">Selección:</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedBatchCodes((prev) => {
-                    const next = new Set(prev);
-                    filteredNoChecklist.forEach((o) => next.add(o.code));
-                    return next;
-                  });
-                }}
-                disabled={filteredNoChecklist.length === 0}
-                className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
-              >
-                Seleccionar todas ({filteredNoChecklist.length})
-              </button>
-
-              {selectedBatchCodes.size > 0 && (
-                <button
-                  type="button"
-                  onClick={handleClearBatchSelection}
-                  className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-slate-600 hover:text-slate-900 cursor-pointer"
-                >
-                  Deseleccionar todas
-                </button>
-              )}
-            </div>
-
-            {selectedBatchCodes.size > 0 && (
-              <button
-                type="button"
-                onClick={handleOpenBatchModal}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 font-bold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95 cursor-pointer"
-              >
-                <svg
-                  className="h-4 w-4"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-                Revisar y generar checklist por lote ({selectedBatchCodes.size})
-              </button>
-            )}
-          </div>
+          <p className="muted">
+            Se completaron en días anteriores sin responder el checklist. Al revisarlas se genera con tu firma.
+          </p>
+          <ReviewToolbar
+            total={filteredNoChecklist.length}
+            selected={selectedBatchCodes.size}
+            onSelectAll={() => setSelectedBatchCodes(new Set(filteredNoChecklist.map((o) => o.code)))}
+            onClear={handleClearBatchSelection}
+            actionLabel="Revisar"
+            onAction={handleOpenBatchModal}
+          />
 
           {/* Lista de Órdenes */}
           {filteredNoChecklist.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-xs">
-              No hay órdenes completadas sin checklist en este momento.
+            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+              No hay órdenes sin checklist.
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3">
@@ -2075,40 +1680,37 @@ export default function ReviewOrder() {
                   <div
                     key={`no-chk-${order.code}`}
                     className={`rounded-xl border transition ${isSelected
-                      ? "border-amber-500 bg-amber-50/20 shadow-sm"
+                      ? "border-amber-500 bg-amber-50/20"
                       : "border-amber-200 bg-white hover:border-amber-300"
                       }`}
                   >
                     <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
                       {/* Checkbox y Datos Principales */}
-                      <div className="flex items-start gap-3">
+                      <div className="flex min-w-0 items-start gap-3">
                         <input
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleSelectBatch(order.code)}
-                          className="mt-1 h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
+                          className="mt-1 size-5 shrink-0 cursor-pointer"
                         />
-                        <div>
+                        <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-bold text-slate-900 text-sm">
                               Orden #{order.code}
                             </span>
-                            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900 border border-amber-300 flex items-center gap-1">
-                              <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
-                              Completada sin CheckList
+                            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900 border border-amber-300 flex items-center gap-1">
+                              <span className="size-1.5 rounded-full bg-amber-500" />
+                              Sin checklist
                             </span>
-                            <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-600 border border-slate-200">
-                              {"{}"} Vacío
-                            </span>
-                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
                               Unidad: {order?.info?.["N Unidad"] || "N/A"}
                             </span>
                           </div>
-                          <p className="mt-1 text-xs text-slate-700">
+                          <p className="mt-1 text-sm font-medium text-ink">
                             {order?.info?.Descripcion || order?.info?.Parte || "Sin descripción"}
                           </p>
 
-                          <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+                          <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-slate-500">
                             <span>
                               Mantenedor:{" "}
                               <strong className="text-slate-700">
@@ -2126,7 +1728,7 @@ export default function ReviewOrder() {
                             )}
                             {order?.info?.fecha_fin && (
                               <span>
-                                F. Ejecución:{" "}
+                                Realizada:{" "}
                                 <strong className="text-slate-700">
                                   {formatExecutionDate(order.info.fecha_fin)}
                                 </strong>
@@ -2149,9 +1751,6 @@ export default function ReviewOrder() {
                           </div>
 
                           {/* Alerta contextual */}
-                          <div className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50/80 p-2.5 text-xs text-amber-900">
-                            <span className="font-semibold">Atención:</span> Esta orden está finalizada pero no tiene respuestas de CheckList registradas. Puedes revisarla y generar el checklist formalmente con tu firma.
-                          </div>
                         </div>
                       </div>
 
@@ -2161,7 +1760,7 @@ export default function ReviewOrder() {
                           <button
                             type="button"
                             onClick={() => toggleExpand(order.code)}
-                            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                            className="btn btn-sm"
                           >
                             {isExpanded ? "Ocultar tareas" : `Tareas (${tasks.length})`}
                           </button>
@@ -2170,7 +1769,7 @@ export default function ReviewOrder() {
                         <button
                           type="button"
                           onClick={() => handleOpenIndividualChecklist(order)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-amber-700 active:scale-95 cursor-pointer"
+                          className="btn btn-sm btn-primary"
                         >
                           <svg
                             className="h-3.5 w-3.5"
@@ -2185,7 +1784,7 @@ export default function ReviewOrder() {
                               d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
                             />
                           </svg>
-                          Completar / Revisar CheckList
+                          Completar checklist
                         </button>
                       </div>
                     </div>
@@ -2213,7 +1812,7 @@ export default function ReviewOrder() {
                                 )}
                               </div>
                               <span
-                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${Number(task?.status) === 2
+                                className={`rounded-full px-2 py-0.5 text-xs font-bold ${Number(task?.status) === 2
                                   ? "bg-emerald-100 text-emerald-800"
                                   : "bg-slate-100 text-slate-600"
                                   }`}
@@ -2241,10 +1840,10 @@ export default function ReviewOrder() {
           <div className="flex items-center justify-between border-b border-slate-200 pb-2">
             <div>
               <h3 className="text-base font-bold text-slate-900">
-                Órdenes Aprobadas y Firmadas por Supervisor
+                Aprobadas
               </h3>
               <p className="text-xs text-slate-500">
-                Órdenes de tu especialidad que ya cuentan con aprobación formal.
+                Ya tienen la firma del supervisor.
               </p>
             </div>
             <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
@@ -2263,14 +1862,14 @@ export default function ReviewOrder() {
                 return (
                   <div
                     key={`appr-${order.code}`}
-                    className="flex flex-col gap-2 rounded-xl border border-emerald-100 bg-white p-4 text-xs shadow-xs sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2 rounded-xl border border-emerald-100 bg-white p-4 text-xs sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-slate-900 text-sm">
                           Orden #{order.code}
                         </span>
-                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
                           ✓ Aprobada
                         </span>
                         <span className="text-slate-500">
@@ -2280,13 +1879,13 @@ export default function ReviewOrder() {
                       <p className="mt-1 text-slate-600">
                         {order?.info?.Descripcion || "Sin descripción"}
                       </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+                      <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
                         <span>
                           Mantenedor: {order?.info?.asignado_a_name || "N/A"}
                         </span>
                         {order?.info?.fecha_fin && (
                           <span>
-                            F. Ejecución: {formatExecutionDate(order.info.fecha_fin)}
+                            Realizada: {formatExecutionDate(order.info.fecha_fin)}
                           </span>
                         )}
                         <span>
@@ -2297,12 +1896,12 @@ export default function ReviewOrder() {
                         </span>
                       </div>
                     </div>
-                    <div className="rounded-lg bg-emerald-50 p-2 text-right text-[11px] text-emerald-900">
+                    <div className="rounded-lg bg-emerald-50 p-2 text-right text-xs text-emerald-900">
                       <div>
                         Firmado por: <strong>{sup?.nombre || "Supervisor"}</strong>
                       </div>
                       <div className="text-emerald-700">
-                        Fecha: {sup?.fecha || "N/A"}
+                        Fecha: {formatExecutionDate(sup?.fecha)}
                       </div>
                     </div>
                   </div>
@@ -2321,10 +1920,10 @@ export default function ReviewOrder() {
           <div className="flex items-center justify-between border-b border-slate-200 pb-2">
             <div>
               <h3 className="text-base font-bold text-slate-900">
-                Órdenes Anuladas
+                Anuladas
               </h3>
               <p className="text-xs text-slate-500">
-                Órdenes canceladas con su respectiva justificación.
+                No se hicieron. Aquí está el motivo.
               </p>
             </div>
             <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-800">
@@ -2347,21 +1946,21 @@ export default function ReviewOrder() {
                 return (
                   <div
                     key={`annulled-${order.code}`}
-                    className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-white p-4 text-xs shadow-xs"
+                    className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-white p-4 text-xs"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-slate-900 text-sm">
                           Orden #{order.code}
                         </span>
-                        <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-800">
+                        <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-800">
                           Anulada
                         </span>
                       </div>
                       <div className="flex items-center gap-3 text-slate-500">
                         {order?.info?.fecha_fin && (
                           <span>
-                            F. Ejecución: {formatExecutionDate(order.info.fecha_fin)}
+                            Realizada: {formatExecutionDate(order.info.fecha_fin)}
                           </span>
                         )}
                         <span>
@@ -2397,10 +1996,10 @@ export default function ReviewOrder() {
           <div className="flex items-center justify-between border-b border-slate-200 pb-2">
             <div>
               <h3 className="text-base font-bold text-slate-900">
-                Órdenes Vencidas
+                Vencidas
               </h3>
               <p className="text-xs text-slate-500">
-                Órdenes expiradas sin aprobación a tiempo.
+                Superaron su plazo sin completarse.
               </p>
             </div>
             <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
@@ -2417,21 +2016,21 @@ export default function ReviewOrder() {
               {filteredExpired.map((order) => (
                 <div
                   key={`expired-${order.code}`}
-                  className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-white p-4 text-xs shadow-xs"
+                  className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-white p-4 text-xs"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-slate-900 text-sm">
                         Orden #{order.code}
                       </span>
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
                         Vencida
                       </span>
                     </div>
                     <div className="flex items-center gap-3 text-slate-500">
                       {order?.info?.fecha_fin && (
                         <span>
-                          F. Ejecución: {formatExecutionDate(order.info.fecha_fin)}
+                          Realizada: {formatExecutionDate(order.info.fecha_fin)}
                         </span>
                       )}
                       <span>
@@ -2459,226 +2058,22 @@ export default function ReviewOrder() {
       {/* MODAL 1: REVISIÓN DE CHECKLIST POR LOTE */}
       {/* ============================================================== */}
       {batchModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-4 backdrop-blur-xs">
-          <div className="flex w-full max-w-2xl max-h-[92vh] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-            {/* Cabecera del Modal */}
-            <header className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-6 py-4">
-              <div>
-                <h4 className="text-lg font-bold text-slate-900">
-                  Revisar Checklist Completo por Lote
-                </h4>
-                <p className="text-xs text-slate-600">
-                  Aprobación y firma simultánea de {selectedBatchOrders.length}{" "}
-                  órdenes seleccionadas.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => !batchProcessing && setBatchModalOpen(false)}
-                disabled={batchProcessing}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
-              >
-                ✕
-              </button>
-            </header>
-
-            {/* Contenido del Modal */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-4">
-              {/* Alerta si hay órdenes con comentarios */}
-              {batchCountWithComments > 0 ? (
-                <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900">
-                  <div className="flex items-center gap-2 font-bold text-amber-950">
-                    <span>Atención:</span>
-                    <span>
-                      Has incluido {batchCountWithComments} órdenes con
-                      comentarios u observaciones.
-                    </span>
-                  </div>
-                  <p className="mt-1">
-                    Se recomienda verificar que dichas observaciones no impidan
-                    la puesta en marcha antes de aprobarlas por lote.
-                  </p>
-                </div>
-              ) : (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
-                  <div className="font-bold flex items-center gap-1.5 text-emerald-950">
-                    <span>✓ Órdenes 100% de rutina:</span>
-                  </div>
-                  <p className="mt-1">
-                    Todas las {selectedBatchOrders.length} órdenes seleccionadas
-                    están sin comentarios ni observaciones negativas.
-                  </p>
-                </div>
-              )}
-
-              {/* Lista de órdenes incluidas */}
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                  Órdenes en este lote ({selectedBatchOrders.length}):
-                </div>
-                <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2 space-y-1.5">
-                  {selectedBatchOrders.map((o) => {
-                    const comms = extractOrderComments(o);
-                    return (
-                      <div
-                        key={o.code}
-                        className="flex items-center justify-between rounded-lg bg-white px-3 py-2 text-xs border border-slate-100 shadow-2xs"
-                      >
-                        <div>
-                          <span className="font-bold text-slate-800">
-                            Orden #{o.code}
-                          </span>{" "}
-                          <span className="text-slate-500">
-                            - {o?.info?.["N Unidad"] || "Sin unidad"}
-                          </span>
-                          <span className="text-slate-400 ml-2">
-                            ({o?.info?.asignado_a_name || "N/A"})
-                          </span>
-                        </div>
-                        {comms.length > 0 ? (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                            {comms.length} obs.
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
-                            Sin obs.
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Protocolo de Verificación Validado */}
-              <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 text-xs text-indigo-950 space-y-1.5">
-                <span className="font-bold">
-                  Declaración de Validación del Supervisor:
-                </span>
-                <p className="text-[11px] text-slate-600">
-                  Al confirmar la firma, se registrará formalmente la aprobación
-                  del supervisor para cada orden, certificando que los trabajos
-                  concluyeron de acuerdo con las normativas de mantención y
-                  seguridad (herramientas e insumos retirados, protecciones
-                  puestas, áreas limpias, lockout retirado y equipo probado).
-                </p>
-              </div>
-
-              {/* Datos de Firma de Supervisor */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <span className="text-slate-500 block">Supervisor:</span>
-                    <strong className="text-slate-800">{user.name}</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block">Firma / Código:</span>
-                    <strong className="text-slate-800">{user.code}</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block">Fecha de Revisión:</span>
-                    <strong className="text-slate-800">{formatChileISODate()}</strong>
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="batch-note"
-                    className="block text-slate-700 font-medium mb-1"
-                  >
-                    Observación general del supervisor para el lote (opcional):
-                  </label>
-                  <input
-                    id="batch-note"
-                    type="text"
-                    placeholder="Ej: Aprobadas por lote conforme a revisión en terreno"
-                    value={batchNote}
-                    onChange={(e) => setBatchNote(e.target.value)}
-                    disabled={batchProcessing}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                  />
-                </div>
-              </div>
-
-              {/* Barra de Progreso durante ejecución */}
-              {batchProcessing && (
-                <div className="space-y-2 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
-                  <div className="flex items-center justify-between text-xs font-semibold text-indigo-900">
-                    <span>Firmando y actualizando órdenes...</span>
-                    <span>
-                      {batchProgress.current} de {batchProgress.total}
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-indigo-200">
-                    <div
-                      className="h-full bg-indigo-600 transition-all duration-200"
-                      style={{
-                        width: `${(batchProgress.current /
-                          (batchProgress.total || 1)) *
-                          100
-                          }%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Pie del Modal */}
-            <footer className="flex items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
-              <button
-                type="button"
-                onClick={() => setBatchModalOpen(false)}
-                disabled={batchProcessing}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={handleExecuteBatchChecklist}
-                disabled={batchProcessing || selectedBatchOrders.length === 0}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 active:scale-95 disabled:opacity-50"
-              >
-                {batchProcessing ? (
-                  <>
-                    <svg
-                      className="h-4 w-4 animate-spin"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                      />
-                    </svg>
-                    Aprobando lote...
-                  </>
-                ) : (
-                  <>
-                    <svg
-                      className="h-4 w-4"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M5 13l4 4L19 7"
-                      />
-                    </svg>
-                    Firmar y Aprobar {selectedBatchOrders.length} Órdenes
-                  </>
-                )}
-              </button>
-            </footer>
-          </div>
-        </div>
+        <BatchReviewModal
+          title="Revisar y firmar órdenes"
+          meaning="Con tu firma certificas que el trabajo terminó bien: herramientas e insumos retirados, protecciones puestas, área limpia, bloqueo retirado y equipo probado."
+          rows={selectedBatchOrders.map((order) => ({
+            code: order.code,
+            detail: [order.info?.["N Unidad"] || "Sin unidad", order.info?.asignado_a_name].filter(Boolean).join(" · "),
+            notes: extractOrderComments(order).length,
+          }))}
+          user={user}
+          busy={batchProcessing}
+          progress={batchProgress}
+          confirmLabel="Firmar y aprobar"
+          placeholder="Por ejemplo: revisadas en terreno"
+          onConfirm={handleExecuteBatchChecklist}
+          onClose={() => setBatchModalOpen(false)}
+        />
       )}
 
       {/* ============================================================== */}

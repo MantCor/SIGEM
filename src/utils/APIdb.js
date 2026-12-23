@@ -295,7 +295,7 @@ const isTransientError = (error) => {
   return /fetch|network|load failed|timeout|abort/i.test(error?.message || "");
 };
 
-const describeRejection = (error) => {
+export const describeRejection = (error) => {
   if (error?.status === 403 || error?.code === "42501") {
     return "El servidor no permite que tu usuario haga este cambio.";
   }
@@ -2504,6 +2504,8 @@ export async function deleteUser(code) {
 export async function exportDatabaseBackup(scope = "all") {
   let users = [];
   let orders = [];
+  // Sin servidor solo queda lo guardado en el equipo, que puede estar incompleto.
+  let fromCache = false;
   const roles = scope === "all" || scope === "users" ? (await listRoles()).roles : [];
   await loadSpecialities();
   const specialities = getSpecialities()
@@ -2535,12 +2537,14 @@ export async function exportDatabaseBackup(scope = "all") {
         "[Backup] Falló consulta remota para exportar. Extrayendo de la caché local...",
         err,
       );
+      fromCache = true;
       if (scope === "all" || scope === "users")
         users = (await getCacheItem(CACHE_USERS_KEY)) || [];
       if (scope === "all" || scope === "orders")
         orders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
     }
   } else {
+    fromCache = true;
     if (scope === "all" || scope === "users")
       users = (await getCacheItem(CACHE_USERS_KEY)) || [];
     if (scope === "all" || scope === "orders")
@@ -2548,6 +2552,7 @@ export async function exportDatabaseBackup(scope = "all") {
   }
 
   return {
+    fromCache,
     type: "SIGEMBackup",
     version: 2,
     scope,

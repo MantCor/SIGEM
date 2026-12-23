@@ -551,7 +551,9 @@ export default function ReviewOrder() {
       const mantKey = (mantCode || mantName).toLowerCase();
 
       const commentsSig = getOrderCommentsSignature(order);
-      const groupKey = `${fechaKey}___${mantKey}___${commentsSig}`;
+      // Cada checklist es un grupo, aunque la misma persona haga dos en un día.
+      const checklistId = order?.info?.checkListDict?.meta?.checklist_id;
+      const groupKey = `${checklistId || `${fechaKey}___${mantKey}`}___${commentsSig}`;
 
       if (!groupsMap.has(groupKey)) {
         groupsMap.set(groupKey, {

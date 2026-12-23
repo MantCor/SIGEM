@@ -19,10 +19,20 @@ export default function PlanningView({
   user,
   onDone,
 }) {
-  const [noMaintenance, setNoMaintenance] = useState(null);
+  // Casillas elegidas para anular; null cuando no se está anulando.
+  const [blocking, setBlocking] = useState(null);
+  const [confirmingBlock, setConfirmingBlock] = useState(false);
   const [extraDate, setExtraDate] = useState(null);
   const [unlocking, setUnlocking] = useState(null);
   const [changing, setChanging] = useState(null);
+
+  // Al mirar otros días se termina de anular: quedarían casillas elegidas sin verse.
+  const period = `${days[0]}|${days.at(-1)}`;
+  const [blockingPeriod, setBlockingPeriod] = useState(period);
+  if (blockingPeriod !== period) {
+    setBlockingPeriod(period);
+    setBlocking(null);
+  }
 
   return (
     <div className="min-w-0 space-y-3">
@@ -32,7 +42,10 @@ export default function PlanningView({
         orders={orders}
         plan={plan}
         machineMarks={machineMarks}
-        onNoMaintenance={setNoMaintenance}
+        storageKey={storageKey}
+        blocking={blocking}
+        onBlockingChange={setBlocking}
+        onBlock={() => setConfirmingBlock(true)}
         onUnlock={setUnlocking}
         onChange={setChanging}
       />
@@ -49,18 +62,18 @@ export default function PlanningView({
         onNewExtra={setExtraDate}
         onDone={onDone}
       />
-      {noMaintenance ? (
+      {confirmingBlock ? (
         <NoMaintenanceDialog
-          days={days}
+          cells={blocking}
           machines={machines}
-          initial={noMaintenance}
           orders={orders}
           canSavePlan={plan.available && !plan.offline}
           onlySpeciality={Boolean(fixedSpeciality)}
           user={user}
-          onClose={() => setNoMaintenance(null)}
+          onClose={() => setConfirmingBlock(false)}
           onDone={(message) => {
-            setNoMaintenance(null);
+            setConfirmingBlock(false);
+            setBlocking(null);
             onDone(message);
           }}
         />

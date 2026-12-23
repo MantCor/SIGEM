@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { cancelOrder, startOrderTask } from "@/utils/APIdb";
-import { formatExecutionDate } from "@/utils/orderFilters";
+import { formatExecutionDate, isOrderChecklistEmpty } from "@/utils/orderFilters";
 import Modal, { ModalError, ModalFooter } from "@/components/Modal";
 
 const TASK_STATUS_META = {
@@ -253,9 +253,16 @@ export default function ViewOrder({ orden, onUpdateOrder, user, savedTask = null
                 : "No quedan tareas en esta orden."}
             </p>
             {remaining > 0 ? null : (
-              <Link to="/mantenedor" className="btn btn-sm">
-                Ir a mis órdenes
-              </Link>
+              <span className="flex flex-wrap gap-2">
+                <Link to="/mantenedor" className="btn btn-sm">
+                  Ir a mis órdenes
+                </Link>
+                {isOrderChecklistEmpty(orden) ? (
+                  <Link to="/mantenedor?tab=checklist" className="btn btn-sm btn-primary">
+                    Hacer checklist
+                  </Link>
+                ) : null}
+              </span>
             )}
           </div>
         ) : null}

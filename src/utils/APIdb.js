@@ -7,6 +7,7 @@ import { getPdfCode, getSpecialities, setCustomSpecialities } from "./specialiti
 import { cleanName, getNameKey } from "@/utils/names";
 import { BUILT_IN_ROLES, VIEWS } from "@/utils/views";
 import { getMachineKey, getMachineLabel, getPlannedISO } from "@/utils/maintenancePlan";
+import { isOrderChecklistEmpty } from "@/utils/orderFilters";
 import { supabase } from "@/utils/supabase";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -33,7 +34,6 @@ const STORE_NAME = "cache_store";
 const OFFLINE_QUEUE_KEY = "sigem_offline_mutations";
 const CACHE_ORDERS_KEY = "sigem_cache_orders";
 const CACHE_USERS_KEY = "sigem_cache_users";
-const CACHE_DAILY_CHECKLISTS_KEY = "sigem_cache_daily_checklists";
 const CACHE_ROLES_KEY = "sigem_cache_roles";
 const REJECTED_KEY = "sigem_rejected_changes";
 
@@ -191,7 +191,6 @@ async function migrateLocalStorageToIndexedDB() {
   const keysToMigrate = [
     CACHE_ORDERS_KEY,
     CACHE_USERS_KEY,
-    CACHE_DAILY_CHECKLISTS_KEY,
   ];
   for (const key of keysToMigrate) {
     try {
@@ -1959,13 +1958,8 @@ const hoursBetween = (start, end) => {
 export async function completeOrderTask(orderCode, taskIndex, updates = {}) {
   const index = parseInt(taskIndex, 10);
   const timestamp = nowISO();
-  const today = formatChileISODate();
   const current = await getOrderByCode(orderCode);
   if (!current) throw new Error("Orden no encontrada.");
-  const maintainerCode = toInt(current.info?.asignado_a_code ?? updates.completed_by);
-  const dailyChecklist = maintainerCode
-    ? await getDailyChecklistLocal(maintainerCode, today)
-    : null;
 
   const order = await changeOrder(
     orderCode,
@@ -2000,27 +1994,6 @@ export async function completeOrderTask(orderCode, taskIndex, updates = {}) {
         info.fecha_fin = timestamp;
         info.hs_reales =
           (Number(info.hs_reales) || 0) + hoursBetween(previous.init_task, timestamp);
-      }
-
-      // El checklist diario de hoy se adjunta al terminar la orden.
-      if (
-        dailyChecklist &&
-        !isCorrection &&
-        calculateOrderStatus(tasks.data) === 2
-      ) {
-        info.checkListDict = {
-          ...dailyChecklist,
-          meta: {
-            ...(dailyChecklist.meta || {}),
-            order_id: toInt(orderCode),
-            fecha: dailyChecklist.meta?.fecha || today,
-            detalle_mant:
-              info.Descripcion ||
-              info.detalle_mant ||
-              dailyChecklist.meta?.detalle_mant ||
-              "",
-          },
-        };
       }
       return { info, tasks };
     },
@@ -2278,96 +2251,6 @@ export async function saveBatchOrderReviews(items, onProgress = null, concurrenc
 
 
 /**
- * Obtiene el checklist diario de un mantenedor desde el caché local offline (IndexedDB).
- */
-export async function getDailyChecklistLocal(mantenedorCode, fecha = formatChileISODate()) {
-  const code = toInt(mantenedorCode);
-  if (!code) return null;
-  const id = `${code}_${fecha}`;
-  try {
-    const cache = (await getCacheItem(CACHE_DAILY_CHECKLISTS_KEY)) || {};
-    if (cache[id]?.data) return cache[id].data;
-  } catch {
-    // ignore
-  }
-
-  // Fallback: si no está en la clave de checklists, buscar en alguna orden asignada del día
-  try {
-    const localOrders = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-    const orderWithChecklist = localOrders.find((o) => {
-      if (toInt(o.info?.asignado_a_code) !== code) return false;
-      const chk = o.info?.checkListDict;
-      return (
-        chk &&
-        (chk.meta?.fecha === fecha ||
-          (!chk.meta?.fecha && fecha === formatChileISODate()))
-      );
-    });
-    if (orderWithChecklist?.info?.checkListDict) {
-      return orderWithChecklist.info.checkListDict;
-    }
-  } catch {
-    // ignore
-  }
-  return null;
-}
-
-/**
- * Obtiene el checklist diario del mantenedor para una fecha específica (por defecto hoy).
- * Consulta primero localmente y luego busca en las órdenes del mantenedor en Supabase.
- */
-export async function getDailyChecklist(mantenedorCode, fecha = formatChileISODate()) {
-  const code = toInt(mantenedorCode);
-  if (!code) return null;
-  const id = `${code}_${fecha}`;
-
-  const localData = await getDailyChecklistLocal(code, fecha);
-  if (localData) return localData;
-
-  // Si no está en caché local, buscar en las órdenes del mantenedor en Supabase
-  if (navigator.onLine) {
-    try {
-      const { data: remoteOrders } = await supabase
-        .from("orders")
-        .select("code, info")
-        .filter("info->>asignado_a_code", "eq", String(code))
-        .order("updated_at", { ascending: false })
-        .limit(20);
-
-      if (Array.isArray(remoteOrders)) {
-        for (const ro of remoteOrders) {
-          const chk = ro?.info?.checkListDict;
-          if (
-            chk &&
-            (chk.meta?.fecha === fecha ||
-              (!chk.meta?.fecha && fecha === formatChileISODate()))
-          ) {
-            const cache =
-              (await getCacheItem(CACHE_DAILY_CHECKLISTS_KEY)) || {};
-            cache[id] = {
-              id,
-              mantenedor_code: code,
-              fecha,
-              data: chk,
-              updated_at: nowISO(),
-            };
-            await setCacheItem(
-              CACHE_DAILY_CHECKLISTS_KEY,
-              cache,
-            );
-            return chk;
-          }
-        }
-      }
-    } catch {
-      // ignore
-    }
-  }
-
-  return localData;
-}
-
-/**
  * Extrae la fecha de realización (YYYY-MM-DD en Chile) de una orden.
  * Evalúa fecha_fin, F Real Ejecucion, fechas de fin de subtareas, fecha_inicio y updated_at.
  */
@@ -2407,89 +2290,68 @@ export function getOrderRealizationISODate(order) {
   return null;
 }
 
+// Lo más antiguo sin checklist ya lo ve el supervisor en «Sin checklist», y
+// preguntar semanas después si se retiraron las herramientas no sirve.
+const CHECKLIST_DAYS = 7;
+
 /**
- * Adjunta un checklist diario únicamente a las órdenes asignadas al mantenedor
- * que fueron realizadas el mismo día que el checklist.
- * Actualiza tanto el caché local como la base de datos (Supabase).
+ * MANTENEDOR: sus pautas por hacer y las completadas que aún no tienen
+ * checklist. Sin el detalle de las tareas.
  */
-export async function attachDailyChecklistToMaintainerOrders(
-  mantenedorCode,
-  checklistData,
-  fecha = formatChileISODate(),
-) {
-  const code = toInt(mantenedorCode);
-  if (!code || !checklistData) return;
-
-  const targetDate = checklistData?.meta?.fecha || fecha || formatChileISODate();
-  // Solo las órdenes que esta persona hizo el mismo día del checklist.
-  const codes = (await readCachedOrders())
-    .filter(
-      (o) =>
-        toInt(o.info?.asignado_a_code) === code &&
-        getOrderRealizationISODate(o) === targetDate,
-    )
-    .map((o) => toInt(o.code));
-
-  await changeOrders(
-    codes,
-    (order) => ({
-      info: {
-        ...(order.info || {}),
-        checkListDict: {
-          ...checklistData,
-          meta: {
-            ...(checklistData.meta || {}),
-            order_id: order.code,
-            fecha: targetDate,
-            detalle_mant:
-              order.info?.Descripcion ||
-              order.info?.detalle_mant ||
-              checklistData.meta?.detalle_mant ||
-              "",
-          },
-        },
-      },
-    }),
-    { reason: "daily-checklist-attached" },
-  );
+export async function listChecklistWork(userCode) {
+  const uid = toInt(userCode);
+  if (!uid) return { open: [], completed: [] };
+  const since = addChileDays(startOfChileDay(new Date()), -CHECKLIST_DAYS);
+  const isMine = (order) => toInt(order?.info?.asignado_a_code) === uid;
+  const isRecent = (order) => new Date(order?.info?.fecha_fin) >= since;
+  const fetchMine = (narrow, matches) =>
+    queryOrders(
+      (table) =>
+        narrow(table.select("code,info,updated_at").contains("info", { asignado_a_code: uid })),
+      { matches: (order) => isMine(order) && matches(order) },
+    );
+  const [open, completed] = await Promise.all([
+    fetchMine((query) => query.in("info->>status", ["0", "1"]), hasStatus(0, 1)),
+    fetchMine(
+      (query) =>
+        query.filter("info->>status", "eq", "2").gte("info->>fecha_fin", formatChileISODate(since)),
+      (order) => hasStatus(2)(order) && isRecent(order),
+    ),
+  ]);
+  return {
+    open: open.filter((order) => hasStatus(0, 1)(order) && !isOrderExpired(order)),
+    completed: completed
+      .filter((order) => hasStatus(2)(order) && isRecent(order) && isOrderChecklistEmpty(order))
+      .sort((a, b) => String(a.info.fecha_fin).localeCompare(String(b.info.fecha_fin))),
+  };
 }
 
 /**
- * Guarda el checklist diario del mantenedor.
- * Lo guarda en caché local (IndexedDB) y lo adjunta a todas las órdenes del mantenedor en la base de datos (orders.info.checkListDict).
+ * MANTENEDOR: guarda una misma checklist en todas esas pautas completadas. Si
+ * alguna ya tiene la suya (la respondió el supervisor, por ejemplo) se respeta.
  */
-export async function saveDailyChecklist(mantenedorCode, checklistData) {
-  const code = toInt(mantenedorCode);
-  if (!code) throw new Error("Código de mantenedor no válido.");
-  const fecha = checklistData?.meta?.fecha || formatChileISODate();
-  const id = `${code}_${fecha}`;
-  const timestamp = nowISO();
-
-  const payload = {
-    id,
-    mantenedor_code: code,
-    fecha,
-    data: checklistData,
-    updated_at: timestamp,
-  };
-
-  // 1. Guardar en caché local (IndexedDB)
-  const cache = (await getCacheItem(CACHE_DAILY_CHECKLISTS_KEY)) || {};
-  cache[id] = payload;
-  await setCacheItem(CACHE_DAILY_CHECKLISTS_KEY, cache);
-
-  // 2. Adjuntar a las órdenes asignadas del mantenedor en la tabla orders de Supabase y localmente
-  await attachDailyChecklistToMaintainerOrders(code, checklistData, fecha);
-
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(
-      new CustomEvent("daily-checklist:changed", {
-        detail: { mantenedorCode: code, fecha, checklist: checklistData },
-      }),
-    );
-  }
-
-  return checklistData;
+export async function saveChecklistForOrders(orderCodes, checklist) {
+  return changeOrders(
+    orderCodes,
+    (order) => {
+      if (toInt(order.info?.status) !== 2 || !isOrderChecklistEmpty(order)) return order;
+      return {
+        info: {
+          ...order.info,
+          checkListDict: {
+            ...(order.info.checkListDict || {}),
+            ...checklist,
+            meta: {
+              ...checklist.meta,
+              order_id: toInt(order.code),
+              detalle_mant: order.info.Descripcion || checklist.meta?.detalle_mant || "",
+            },
+          },
+        },
+      };
+    },
+    { reason: "checklist-saved" },
+  );
 }
 
 export async function deleteUser(code) {

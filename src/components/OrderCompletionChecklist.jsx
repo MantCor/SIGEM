@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Modal, { ModalError, ModalFooter } from "@/components/Modal";
 import { useAuth } from "@/Context/AuthContext";
+import { getOrderUnidad } from "@/utils/orderFilters";
 import { formatChileDate, formatChileISODate } from "@/utils/timezone";
 import { CHECKLIST_ITEMS } from "@/utils/checklistItems";
 
@@ -26,7 +27,7 @@ const buildInitialChecklist = ({
       task?.Descripcion ??
       order?.info?.Descripcion ??
       order?.info?.detalle_mant ??
-      (isDaily || !order ? "Checklist Diario de Mantención y Seguridad" : ""),
+      (isDaily || !order ? "Checklist de Mantención y Seguridad" : ""),
     mantenedor_code: user?.code ?? "",
     mantenedor_name: user?.name ?? "",
     fecha: formatChileISODate(),
@@ -145,6 +146,8 @@ export default function OrderCompletionChecklist({
   saving = false,
   submitError = null,
   isDaily = false,
+  orders,
+  openCount = 0,
 }) {
   const { user: currentUser } = useAuth();
   const user = propUser || currentUser;
@@ -290,6 +293,7 @@ export default function OrderCompletionChecklist({
       : canFinalize
         ? ""
         : "Falta tu código en la firma.";
+  const pautas = orders ?? (Array.isArray(checklist.meta.pautas) ? checklist.meta.pautas : []);
   const facts = [
     checklist.meta.mantenedor_name || (isDailyMode ? user?.name : null),
     checklist.meta.mantenedor_code || (isDailyMode ? user?.code : null),
@@ -298,10 +302,10 @@ export default function OrderCompletionChecklist({
 
   return (
     <Modal
-      title={isDailyMode ? "Checklist del día" : `Checklist de la orden ${order?.code ?? ""}`}
+      title={isDailyMode ? "Checklist de mis pautas" : `Checklist de la orden ${order?.code ?? ""}`}
       description={
         isDailyMode
-          ? `${facts.join(" · ")}. Se adjunta a tus órdenes de hoy.`
+          ? facts.join(" · ")
           : [checklist.meta.detalle_mant, ...facts].filter(Boolean).join(" · ")
       }
       busy={saving}
@@ -389,6 +393,18 @@ export default function OrderCompletionChecklist({
         />
       )}
 
+      {pautas.length ? (
+        <PautaList title={`Pautas asociadas a esta checklist (${pautas.length})`} orders={pautas}>
+          {openCount ? (
+            <p className="muted mt-2">
+              {openCount === 1
+                ? "Te queda 1 pauta por hacer: irá en la próxima checklist."
+                : `Te quedan ${openCount} pautas por hacer: irán en la próxima checklist.`}
+            </p>
+          ) : null}
+        </PautaList>
+      ) : null}
+
       <ModalError>{submitError}</ModalError>
       <ModalFooter>
         <p className="mr-auto self-center text-sm text-ink-2" role="status">
@@ -402,6 +418,34 @@ export default function OrderCompletionChecklist({
         </button>
       </ModalFooter>
     </Modal>
+  );
+}
+
+/** Pautas que cubre una checklist. Acepta órdenes o el resumen guardado en ella. */
+export function PautaList({ title, orders, children }) {
+  return (
+    <section>
+      <h3 className="text-sm font-semibold">{title}</h3>
+      <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
+        {orders.map((item) => {
+          const end = item.fecha_fin ?? item.info?.fecha_fin;
+          return (
+            <li key={item.code} className="px-3 py-2.5 text-sm">
+              <p className="break-words">
+                <span className="font-semibold tabular-nums">{item.code}</span>{" "}
+                {item.descripcion ?? item.info?.Descripcion ?? "Sin descripción"}
+              </p>
+              <p className="text-xs text-ink-2">
+                {[item.unidad ?? getOrderUnidad(item), end && `completada el ${formatChileDate(new Date(end))}`]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+      {children}
+    </section>
   );
 }
 

@@ -1,11 +1,11 @@
 /**
- * Anula por no mantención uno o más días y máquinas. Propone qué pautas anular
- * y la persona decide cada una.
+ * Confirma la anulación de las casillas elegidas en la tabla. Propone qué pautas
+ * anular y la persona decide cada una.
  */
 import { useMemo, useState } from "react";
 import Modal, { ModalError, ModalFooter } from "@/components/Modal";
 import { cancelOrders, releaseOrders, saveMachinePlan } from "@/utils/APIdb";
-import { formatDayNumeric, formatDayShort, isWeekend } from "@/utils/dateRange";
+import { formatDayNumeric, formatDayShort } from "@/utils/dateRange";
 import {
   NO_MAINTENANCE,
   findAffected,
@@ -19,20 +19,15 @@ import {
   getTitle,
   isExtra,
   shouldCancel,
+  splitCellKey,
 } from "@/utils/maintenancePlan";
 import { getSpeciality } from "@/utils/specialities";
 
-const toggleIn = (set, value) => {
-  const next = new Set(set);
-  if (!next.delete(value)) next.add(value);
-  return next;
-};
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 export default function NoMaintenanceDialog({
-  days,
+  cells,
   machines,
-  initial,
   orders,
   canSavePlan,
   onlySpeciality,
@@ -40,25 +35,25 @@ export default function NoMaintenanceDialog({
   onClose,
   onDone,
 }) {
-  const [chosenDays, setChosenDays] = useState(() => new Set(initial.days));
-  const [chosenMachines, setChosenMachines] = useState(() => new Set(initial.machines));
   // Solo lo que la persona cambió a mano; el resto sigue la propuesta.
   const [choices, setChoices] = useState({});
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const affected = useMemo(
-    () => findAffected(orders, { days: chosenDays, machines: chosenMachines }),
-    [orders, chosenDays, chosenMachines],
-  );
+  const affected = useMemo(() => findAffected(orders, cells), [orders, cells]);
+  const chosen = [...cells].sort().map(splitCellKey);
+  const summary = machines
+    .map((machine) => ({
+      machine,
+      days: chosen.filter(({ maquina }) => maquina === machine).map(({ fecha }) => fecha),
+    }))
+    .filter(({ days }) => days.length);
   const willCancel = (order) => choices[order.code] ?? shouldCancel(order);
   const toCancel = affected.open.filter(willCancel);
   const toRelease = affected.open.filter(
     (order) => !willCancel(order) && getPlannedISO(order) && getStatus(order) === 0,
   );
-  const hasScope = chosenDays.size > 0 && chosenMachines.size > 0;
-  const allMachines = machines.every((key) => chosenMachines.has(key));
 
   const setAll = (value) =>
     setChoices(Object.fromEntries(affected.open.map((order) => [order.code, value])));
@@ -84,9 +79,7 @@ export default function NoMaintenanceDialog({
       }
       if (canSavePlan) {
         await saveMachinePlan(
-          [...chosenDays].flatMap((fecha) =>
-            [...chosenMachines].map((maquina) => ({ fecha, maquina, estado: "sin" })),
-          ),
+          chosen.map((cell) => ({ ...cell, estado: "sin" })),
           { reason: detail, by: user },
         );
       }
@@ -110,57 +103,20 @@ export default function NoMaintenanceDialog({
   return (
     <Modal
       title="Anular por no mantención"
-      description="Elige los días y las máquinas que no tendrán mantención y revisa qué pautas se anulan."
+      description="Revisa los días que quedan bloqueados y qué pautas se anulan."
       busy={busy}
       onClose={onClose}
       onSubmit={save}
     >
-      <fieldset disabled={busy}>
-        <legend className="mb-1.5 text-sm font-semibold">Días</legend>
-        <div className="flex flex-wrap gap-1.5">
-          {days.map((day) => (
-            <button
-              key={day}
-              type="button"
-              className={`chip ${isWeekend(day) ? "chip-weekend" : ""}`}
-              aria-pressed={chosenDays.has(day)}
-              onClick={() => setChosenDays((prev) => toggleIn(prev, day))}
-            >
-              {formatDayShort(day)}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset disabled={busy}>
-        <legend className="mb-1.5 text-sm font-semibold">Máquinas</legend>
-        <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            className="chip"
-            aria-pressed={allMachines}
-            onClick={() => setChosenMachines(new Set(allMachines ? [] : machines))}
-          >
-            Todas
-          </button>
-          {machines.map((key) => (
-            <button
-              key={key}
-              type="button"
-              className="chip"
-              aria-pressed={chosenMachines.has(key)}
-              onClick={() => setChosenMachines((prev) => toggleIn(prev, key))}
-            >
-              {getMachineLabel(key)}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      <ul className="max-h-40 space-y-1 overflow-y-auto rounded-lg bg-sunken p-3 text-sm">
+        {summary.map(({ machine, days }) => (
+          <li key={machine}>
+            <strong>{getMachineLabel(machine)}</strong>: {days.map(formatDayShort).join(", ")}
+          </li>
+        ))}
+      </ul>
 
-      {!hasScope ? (
-        <p className="rounded-lg bg-sunken p-4 text-center text-sm text-ink-2">
-          Elige al menos un día y una máquina.
-        </p>
-      ) : (
+      {affected.open.length || affected.started ? (
         <div>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-sm font-semibold">
@@ -241,6 +197,8 @@ export default function NoMaintenanceDialog({
             </p>
           ) : null}
         </div>
+      ) : (
+        <p className="muted">No hay pautas esos días. Solo se bloquean las casillas.</p>
       )}
 
       <label className="block">
@@ -263,7 +221,7 @@ export default function NoMaintenanceDialog({
         <button
           type="submit"
           className="btn btn-danger"
-          disabled={busy || !hasScope || (!affected.open.length && !canSavePlan)}
+          disabled={busy || (!affected.open.length && !canSavePlan)}
         >
           {busy
             ? "Guardando…"

@@ -2,15 +2,16 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router";
 import ListOrder from "@/components/mantenedor/component_listOrder";
 import { useAuth } from "@/Context/AuthContext";
+import { useChecklistWork } from "@/Context/ChecklistContext";
 import {
   fetchOrdersByAssignedUser,
   markOrdersExpired,
   getOrderExpirationDetails,
-  getDailyChecklist,
-  saveDailyChecklist,
+  saveChecklistForOrders,
 } from "@/utils/APIdb";
-import OrderCompletionChecklist from "@/components/OrderCompletionChecklist";
-import { startOfChileDay, formatChileDate } from "@/utils/timezone";
+import OrderCompletionChecklist, { PautaList } from "@/components/OrderCompletionChecklist";
+import Modal, { ModalFooter } from "@/components/Modal";
+import { startOfChileDay } from "@/utils/timezone";
 import { unstable_Activity, Activity as ActivityStable } from "react";
 
 let Activity = ActivityStable ?? unstable_Activity;
@@ -50,6 +51,10 @@ const getSavedFilters = () => {
 const filterClass = (value) =>
   `input min-h-12 w-full text-base sm:min-h-10 sm:text-sm ${value ? "border-accent-ink bg-accent-soft font-semibold" : ""}`;
 
+// Sin crypto.randomUUID: no existe cuando la página se abre por http en la red local.
+const newChecklistId = () =>
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
 export default function Mantenedor() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -60,31 +65,15 @@ export default function Mantenedor() {
   const [selectService, setSelectService] = useState(() => getSavedFilters().service);
   const [selectUnit, setSelectUnit] = useState(() => getSavedFilters().unit);
   const [showFilters, setShowFilters] = useState(false);
-  const [showChecklistModal, setShowChecklistModal] = useState(false);
-  const [dailyChecklist, setDailyChecklist] = useState(null);
+  const checklist = useChecklistWork();
+  const showChecklistModal = tabParam === "checklist" && checklist.isVisible;
+  // Identifica la checklist que se está respondiendo. Si alguna pauta no se
+  // pudo guardar, el reintento sigue siendo la misma checklist.
+  const [checklistId, setChecklistId] = useState(newChecklistId);
+  const checklistOrders = useRef(null);
   const [isSavingChecklist, setIsSavingChecklist] = useState(false);
   const [checklistError, setChecklistError] = useState(null);
   const [checklistSuccessMsg, setChecklistSuccessMsg] = useState(null);
-
-  useEffect(() => {
-    if (tabParam === "checklist") {
-      setChecklistError(null);
-      setShowChecklistModal(true);
-    } else {
-      setShowChecklistModal(false);
-    }
-  }, [tabParam]);
-
-  useEffect(() => {
-    const handleOpenDailyChecklist = () => {
-      setChecklistError(null);
-      setShowChecklistModal(true);
-    };
-    window.addEventListener("open-daily-checklist", handleOpenDailyChecklist);
-    return () => {
-      window.removeEventListener("open-daily-checklist", handleOpenDailyChecklist);
-    };
-  }, []);
 
   const onloadOrders = (listOrders) => {
     if (!Array.isArray(listOrders) || listOrders.length === 0) {
@@ -235,55 +224,57 @@ export default function Mantenedor() {
     };
   }, [loadAssignedOrders]);
 
-  const loadDailyChecklistData = useCallback(async () => {
-    const mantenedorCode = user?.code ? parseInt(user.code, 10) : null;
-    if (!mantenedorCode || isNaN(mantenedorCode)) return;
-    try {
-      const chk = await getDailyChecklist(mantenedorCode);
-      setDailyChecklist(chk);
-    } catch (err) {
-      console.error("Error al cargar checklist diario:", err);
-    }
-  }, [user?.code]);
-
-  useEffect(() => {
-    loadDailyChecklistData();
-  }, [loadDailyChecklistData]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    const handleDailyChecklistChanged = () => {
-      loadDailyChecklistData();
-    };
-    window.addEventListener("daily-checklist:changed", handleDailyChecklistChanged);
-    return () => {
-      window.removeEventListener("daily-checklist:changed", handleDailyChecklistChanged);
-    };
-  }, [loadDailyChecklistData]);
-
-  const handleCloseChecklistModal = () => {
+  const closeChecklist = useCallback(() => {
     setChecklistError(null);
-    setShowChecklistModal(false);
-    if (searchParams.get("tab") === "checklist") {
-      setSearchParams({}, { replace: true });
-    }
-  };
+    setSearchParams({}, { replace: true });
+  }, [setSearchParams]);
 
-  const handleSaveDailyChecklist = async (payload) => {
-    const mantenedorCode = user?.code ? parseInt(user.code, 10) : null;
-    if (!mantenedorCode) return;
+  // Sin pautas no hay checklist: un enlace antiguo no la abre.
+  useEffect(() => {
+    if (tabParam === "checklist" && checklist.ready && !checklist.isVisible) closeChecklist();
+  }, [tabParam, checklist.ready, checklist.isVisible, closeChecklist]);
+
+  const handleSaveChecklist = async (payload) => {
+    const group = checklist.completed;
+    if (!group.length) return;
+    const before = checklistOrders.current ?? [];
+    checklistOrders.current = [
+      ...before,
+      ...group
+        .filter((order) => !before.some(({ code }) => code === order.code))
+        .map((order) => ({
+          code: order.code,
+          descripcion: order.info?.Descripcion || "",
+          unidad: order.info?.["N Unidad"] || "",
+          fecha_fin: order.info?.fecha_fin || null,
+        })),
+    ];
+    setIsSavingChecklist(true);
+    setChecklistError(null);
     try {
-      setIsSavingChecklist(true);
-      setChecklistError(null);
-      await saveDailyChecklist(mantenedorCode, payload);
-      setDailyChecklist(payload);
-      handleCloseChecklistModal();
-      setChecklistSuccessMsg("Checklist diario guardado y adjuntado a todas tus órdenes.");
+      const { failed } = await saveChecklistForOrders(
+        group.map((order) => order.code),
+        {
+          ...payload,
+          meta: { ...payload.meta, checklist_id: checklistId, pautas: checklistOrders.current },
+        },
+      );
+      if (failed.length) {
+        throw new Error(
+          `${failed.length === 1 ? "Falta 1 pauta" : `Faltan ${failed.length} pautas`} por guardar. Toca «Guardar checklist» otra vez. ${failed[0].error?.message ?? ""}`,
+        );
+      }
+      const total = checklistOrders.current.length;
+      checklistOrders.current = null;
+      setChecklistId(newChecklistId());
+      closeChecklist();
+      setChecklistSuccessMsg(
+        `Checklist guardada en ${total === 1 ? "1 pauta" : `${total} pautas`}.`,
+      );
       setTimeout(() => setChecklistSuccessMsg(null), 5000);
-      await loadAssignedOrders();
     } catch (err) {
-      console.error("Error al guardar checklist diario:", err);
-      setChecklistError(err?.message || "No se pudo guardar el checklist diario.");
+      console.error("Error al guardar la checklist:", err);
+      setChecklistError(err?.message || "No se pudo guardar la checklist.");
     } finally {
       setIsSavingChecklist(false);
     }
@@ -431,6 +422,26 @@ export default function Mantenedor() {
         </div>
       )}
 
+      {checklist.completed.length ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warn-soft p-4 text-warn-ink">
+          <p className="min-w-0 flex-1 basis-56 text-base">
+            <strong>
+              {checklist.completed.length === 1
+                ? "Completaste 1 pauta."
+                : `Completaste ${checklist.completed.length} pautas.`}
+            </strong>{" "}
+            {checklist.completed.length === 1 ? "Falta su checklist." : "Falta hacer su checklist."}
+          </p>
+          <button
+            type="button"
+            className="btn btn-lg w-full sm:w-auto"
+            onClick={() => setSearchParams({ tab: "checklist" })}
+          >
+            Hacer checklist
+          </button>
+        </div>
+      ) : null}
+
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-bold">{orderCountLabel}</h1>
         <div className="flex shrink-0 gap-2">
@@ -522,15 +533,34 @@ export default function Mantenedor() {
       ) : null}
 
       <OrderCompletionChecklist
-        isOpen={showChecklistModal}
+        key={checklistId}
+        isOpen={showChecklistModal && checklist.completed.length > 0}
         user={user}
-        isDaily={true}
-        initialData={dailyChecklist}
-        onCancel={handleCloseChecklistModal}
-        onSubmit={handleSaveDailyChecklist}
+        isDaily
+        orders={checklist.completed}
+        openCount={checklist.open.length}
+        onCancel={closeChecklist}
+        onSubmit={handleSaveChecklist}
         saving={isSavingChecklist}
         submitError={checklistError}
       />
+      {showChecklistModal && !checklist.completed.length ? (
+        <Modal title="Todavía no hay pautas completadas" size="md" onClose={closeChecklist}>
+          <p className="text-base">
+            La checklist se hace al terminar. Cuando completes tu primera pauta aparecerá aquí para
+            responderla.
+          </p>
+          <PautaList
+            title={`Te ${checklist.open.length === 1 ? "queda 1 pauta" : `quedan ${checklist.open.length} pautas`}`}
+            orders={checklist.open}
+          />
+          <ModalFooter>
+            <button type="button" className="btn btn-primary" onClick={closeChecklist}>
+              Ver mis órdenes
+            </button>
+          </ModalFooter>
+        </Modal>
+      ) : null}
     </div>
   );
 }

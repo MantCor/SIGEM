@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "@/Context/AuthContext";
-import { getDailyChecklist } from "@/utils/APIdb";
+import { useChecklistWork } from "@/Context/ChecklistContext";
 import { VIEWS, getHome } from "@/utils/views";
 import ThemeMenu from "@/Layout/ThemeMenu";
 
@@ -221,8 +221,8 @@ const ROLE_TABS = {
     },
     {
       id: "checklist",
-      label: "Checklist diario",
-      title: "Checklist Diario de Mantención y Seguridad",
+      label: "Checklist",
+      title: "Checklist de las pautas que completaste",
       icon: (
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -246,49 +246,12 @@ export default function Header() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, logout } = useAuth();
-  const [dailyChecklist, setDailyChecklist] = useState(null);
-
-  const loadDailyChecklistData = useCallback(async () => {
-    if (user?.role !== "mantenedor") return;
-    const mantenedorCode = user?.code ? parseInt(user.code, 10) : null;
-    if (!mantenedorCode || isNaN(mantenedorCode)) return;
-    try {
-      const chk = await getDailyChecklist(mantenedorCode);
-      setDailyChecklist(chk);
-    } catch (err) {
-      console.error("Error al cargar checklist diario en Header:", err);
-    }
-  }, [user?.role, user?.code]);
-
-  useEffect(() => {
-    loadDailyChecklistData();
-  }, [loadDailyChecklistData]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    const handleDailyChecklistChanged = () => {
-      loadDailyChecklistData();
-    };
-    window.addEventListener("daily-checklist:changed", handleDailyChecklistChanged);
-    return () => {
-      window.removeEventListener("daily-checklist:changed", handleDailyChecklistChanged);
-    };
-  }, [loadDailyChecklistData]);
-
-  const isChecklistCompletedToday = useMemo(() => {
-    if (!dailyChecklist) return false;
-    const answers = Array.isArray(dailyChecklist.answers) ? dailyChecklist.answers : [];
-    if (answers.length === 0) return false;
-    return answers.every((a) => {
-      const estado = typeof a?.estado === "string" ? a.estado.trim() : "";
-      return estado === "SI" || estado === "NO" || estado === "NA";
-    });
-  }, [dailyChecklist]);
+  const checklist = useChecklistWork();
 
   const [showLogoutWarning, setShowLogoutWarning] = useState(false);
 
   const handleLogoutClick = () => {
-    if (user?.role === "mantenedor" && !isChecklistCompletedToday) {
+    if (user?.role === "mantenedor" && checklist.completed.length > 0) {
       setShowLogoutWarning(true);
       return;
     }
@@ -311,7 +274,7 @@ export default function Header() {
     if (isMetricas) {
       return ROLE_TABS.metricas.filter((tab) => !tab.onlyAdmin || user.role === "admin");
     }
-    return ROLE_TABS[user.role] || [];
+    return (ROLE_TABS[user.role] || []).filter((tab) => tab.id !== "checklist" || checklist.isVisible);
   })();
 
   const activeTabId = (() => {
@@ -347,7 +310,6 @@ export default function Header() {
     if (user.role === "mantenedor") {
       if (tabId === "checklist") {
         if (location.pathname === "/mantenedor") {
-          window.dispatchEvent(new CustomEvent("open-daily-checklist"));
           setSearchParams({ tab: "checklist" });
         } else {
           navigate("/mantenedor?tab=checklist");
@@ -377,7 +339,6 @@ export default function Header() {
 
   const renderTab = (tab) => {
     const isActive = activeTabId === tab.id;
-    const isChecklist = tab.id === "checklist";
     return (
       <button
         key={tab.id}
@@ -392,14 +353,8 @@ export default function Header() {
         }`}
       >
         {tab.label}
-        {isChecklist ? (
-          <span
-            className={`tag ${
-              isChecklistCompletedToday ? "bg-ok-soft text-ok-ink" : "bg-warn-soft text-warn-ink"
-            }`}
-          >
-            {isChecklistCompletedToday ? "Listo" : "Pendiente"}
-          </span>
+        {tab.id === "checklist" && checklist.completed.length ? (
+          <span className="tag bg-warn-soft text-warn-ink">Pendiente</span>
         ) : null}
       </button>
     );
@@ -490,7 +445,7 @@ export default function Header() {
         </nav>
       ) : null}
 
-      {/* Popup de advertencia de Checklist Diario Pendiente al hacer Salir */}
+      {/* Pautas completadas sin checklist al salir */}
       {showLogoutWarning && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
@@ -500,11 +455,13 @@ export default function Header() {
         >
           <div className="w-full max-w-md rounded-xl border border-line bg-surface p-5">
             <h3 id="logout-warning-title" className="text-lg font-bold text-ink">
-              Falta el checklist diario
+              Falta la checklist
             </h3>
             <p className="mt-2 text-base text-ink-2">
-              Aún no registras el checklist de mantención y seguridad de hoy. Hazlo antes de
-              salir para confirmar herramientas, insumos y condiciones seguras.
+              {checklist.completed.length === 1
+                ? "Completaste 1 pauta y todavía no haces su checklist."
+                : `Completaste ${checklist.completed.length} pautas y todavía no haces su checklist.`}{" "}
+              Hazla antes de salir para confirmar herramientas, insumos y condiciones seguras.
             </p>
             <div className="mt-5 space-y-2">
               <button

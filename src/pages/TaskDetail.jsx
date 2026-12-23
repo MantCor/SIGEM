@@ -4,6 +4,7 @@ import {
   completeOrderTask,
   getOrderByCode,
 } from "@/utils/APIdb";
+import { isOrderChecklistEmpty } from "@/utils/orderFilters";
 
 const TASK_STATUS_LABEL = {
   0: "Pendiente",
@@ -395,7 +396,7 @@ export default function TaskDetail() {
               {form.medicion === "0" ? <p className="muted">Elige una medición para poder guardar.</p> : null}
             </form>
           )}
-          {order?.info?.checkListDict ? <p className="muted">La orden ya tiene su checklist adjunto.</p> : null}
+          {isOrderChecklistEmpty(order) ? null : <p className="muted">Esta orden ya tiene su checklist.</p>}
         </section>
       </div>
     </div>

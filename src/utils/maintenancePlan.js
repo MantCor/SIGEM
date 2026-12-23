@@ -95,13 +95,12 @@ export const shouldCancel = (order) => {
   );
 };
 
-/** Órdenes que afecta dejar sin mantención esas máquinas en esos días. */
-export const findAffected = (orders, { days, machines }) => {
+/** Órdenes que afecta dejar sin mantención esas casillas (máquina en un día). */
+export const findAffected = (orders, cells) => {
   const inScope = orders.filter(
     (order) =>
       [0, 1, 4].includes(getStatus(order)) &&
-      machines.has(getMachineKey(order)) &&
-      days.has(getPlanISO(order)),
+      cells.has(cellKey(getPlanISO(order), getMachineKey(order))),
   );
   return {
     open: inScope.filter((order) => !hasStarted(order)),

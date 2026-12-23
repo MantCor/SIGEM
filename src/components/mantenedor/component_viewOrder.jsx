@@ -131,6 +131,10 @@ export default function ViewOrder({ orden, onUpdateOrder, user, savedTask = null
   }, [orden?.code]);
 
   const isOrderCancelled = Number(info?.status) === 3;
+  // Lo que ya se hizo no se anula: el trabajo y sus horas quedan registrados.
+  const isOrderDone =
+    !isOrderCancelled &&
+    (Number(info?.status) === 2 || (tasks.length > 0 && completedTasks === tasks.length));
 
   const cancellationNotes = useMemo(() => {
     const raw = info?.obs_anulada;
@@ -318,14 +322,21 @@ export default function ViewOrder({ orden, onUpdateOrder, user, savedTask = null
         </details>
       ) : null}
 
-      <div className="flex flex-wrap justify-between gap-2 border-t border-line pt-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
         <button type="button" className="btn" onClick={() => setShowProtocolModal(true)} disabled={!protocolos.length}>
           {protocolos.length ? `Anexos (${protocolos.length})` : "Sin anexos"}
         </button>
+        {isOrderDone ? (
+          <p id="cancel-blocked" className="order-last w-full text-right text-sm text-ink-2 sm:order-none sm:ml-auto sm:w-auto">
+            No se puede anular: esta pauta ya se realizó.
+          </p>
+        ) : null}
         {isOrderCancelled ? null : (
           <button
             type="button"
-            className="btn text-bad-ink"
+            className={`btn ml-auto ${isOrderDone ? "sm:ml-0" : "text-bad-ink"}`}
+            disabled={isOrderDone}
+            aria-describedby={isOrderDone ? "cancel-blocked" : undefined}
             onClick={() => {
               setShowCancelModal(true);
               setCancelError(null);
@@ -360,7 +371,7 @@ export default function ViewOrder({ orden, onUpdateOrder, user, savedTask = null
         </Modal>
       )}
 
-      {showCancelModal && (
+      {showCancelModal && !isOrderDone && (
         <Modal
           title={`Anular la orden ${orden.code}`}
           description="Sale de tus órdenes por hacer. El motivo queda guardado."

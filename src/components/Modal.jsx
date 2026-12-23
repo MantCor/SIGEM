@@ -76,7 +76,7 @@ export default function Modal({
       ref={dialog}
       tabIndex={-1}
       aria-labelledby={titleId}
-      className={`m-auto w-[calc(100%-1rem)] rounded-xl border border-line bg-surface p-0 text-ink outline-none backdrop:bg-black/60 ${SIZES[size]}`}
+      className={`m-auto max-h-none w-[calc(100%-1rem)] rounded-xl border border-line bg-surface p-0 text-ink outline-none backdrop:bg-black/60 ${SIZES[size]}`}
       onCancel={(event) => {
         if (event.target !== dialog.current) return;
         event.preventDefault();

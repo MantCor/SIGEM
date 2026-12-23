@@ -4,9 +4,11 @@ import Modal, { ModalError, ModalFooter } from "@/components/Modal";
 import { Field, inputClass } from "@/components/metricas/controls";
 import { createExtraOrder } from "@/utils/APIdb";
 import { formatDayNumeric } from "@/utils/dateRange";
+import { getMachineKey, getMachineLabel, isBlocked } from "@/utils/maintenancePlan";
 import { getOrderUnidad } from "@/utils/orderFilters";
 import { useSpecialities } from "@/utils/specialities";
 import { formatChileISODate } from "@/utils/timezone";
+import { useMachinePlan } from "./useMachinePlan";
 
 export default function ExtraWorkDialog({
   orders,
@@ -38,6 +40,8 @@ export default function ExtraWorkDialog({
       ),
     [orders],
   );
+  const plan = useMachinePlan({ from: form.date, to: form.date });
+  const machine = form.unit ? getMachineKey({ info: { "N Unidad": form.unit } }) : "";
   const people = maintainers.filter((m) => String(m.speciality ?? "") === form.speciality);
   const set = (patch) => setForm((prev) => ({ ...prev, ...patch }));
 
@@ -175,6 +179,12 @@ export default function ExtraWorkDialog({
           </Field>
         </div>
       </fieldset>
+      {machine && isBlocked(plan, form.date, machine) ? (
+        <p className="rounded-lg bg-warn-soft p-3 text-sm text-warn-ink">
+          {getMachineLabel(machine)} está bloqueada ese día por no mantención. Puedes crear el trabajo igual si
+          es una urgencia; la máquina seguirá bloqueada para las pautas.
+        </p>
+      ) : null}
       <ModalError>{error}</ModalError>
       <ModalFooter>
         <button type="button" className="btn" onClick={onClose} disabled={busy}>

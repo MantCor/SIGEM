@@ -42,6 +42,10 @@
   --color-bad-ink: light-dark(#a11626, #ffabb3);
   --color-bad-soft: light-dark(#fde9eb, #45212b);
   --color-idle: light-dark(#8492a6, #7f90a8);
+
+  /* Sábado y domingo en los calendarios: horario especial */
+  --color-weekend: light-dark(#f2eafc, #2b2342);
+  --color-weekend-ink: light-dark(#5f2ca5, #d3bcff);
 }
 
 /* Nombres por tono: 50 a 300 son fondos y bordes; de 400 en adelante, el texto se aclara en oscuro */

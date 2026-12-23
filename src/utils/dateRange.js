@@ -18,6 +18,9 @@ export const listDays = ({ from, to }) =>
 
 export const isInRange = (iso, { from, to }) => Boolean(iso) && iso >= from && iso <= to;
 
+/** Sábado o domingo. */
+export const isWeekend = (iso) => [0, 6].includes(new Date(toTime(iso)).getUTCDay());
+
 /** Lunes a domingo de la semana de ese día. */
 export const getWeekRange = (iso) => {
   const weekday = (new Date(toTime(iso)).getUTCDay() + 6) % 7;

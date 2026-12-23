@@ -178,6 +178,13 @@
   }
 }
 
+/* Sábado o domingo en una fila de días */
+@utility chip-weekend {
+  &:not([aria-pressed="true"]) {
+    @apply border-weekend-ink bg-weekend text-weekend-ink;
+  }
+}
+
 /* Etiqueta de estado: siempre con texto, nunca solo color */
 @utility tag {
   @apply inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap;

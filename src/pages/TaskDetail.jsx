@@ -42,7 +42,8 @@ export default function TaskDetail() {
   });
   const [isFinalizing, setIsFinalizing] = useState(false);
   const [finalizeError, setFinalizeError] = useState(null);
-  const [finalizeSuccess, setFinalizeSuccess] = useState(false);
+  // null: abierto mientras falte leerlo.
+  const [annexOpen, setAnnexOpen] = useState(null);
 
   useEffect(() => {
     let canceled = false;
@@ -125,14 +126,6 @@ export default function TaskDetail() {
     }));
   }, [task]);
 
-  useEffect(() => {
-    if (!finalizeSuccess) return;
-    const timeout = setTimeout(() => setFinalizeSuccess(false), 3000);
-    return () => clearTimeout(timeout);
-  }, [finalizeSuccess]);
-
-
-
   const statusLabel = useMemo(() => {
     if (!task) return "N/A";
     const key = Number(task.status);
@@ -154,6 +147,7 @@ export default function TaskDetail() {
   };
 
   const handleCheckboxChange = (checked) => {
+    setAnnexOpen(null);
     setForm((prev) => ({
       ...prev,
       checkbox: checked,
@@ -176,7 +170,6 @@ export default function TaskDetail() {
     try {
       setIsFinalizing(true);
       setFinalizeError(null);
-      setFinalizeSuccess(false);
       const payload = {
         accepted: true,
         obs: form.obs?.trim?.() ?? "",
@@ -223,13 +216,13 @@ export default function TaskDetail() {
           },
         };
 
-        setOrder(mergedOrder);
-        setFinalizeSuccess(true);
-        // Al recargar la página se ve lo recién guardado, no la orden con que se entró.
-        navigate(location, { replace: true, state: { ...location.state, order: mergedOrder } });
-      } else {
-        setFinalizeSuccess(true);
+        nextOrderSnapshot = mergedOrder;
       }
+      // De vuelta a la lista de tareas para seguir con las que faltan.
+      navigate(`/mantenedor/orden/${orderCode}`, {
+        replace: true,
+        state: { order: nextOrderSnapshot ?? undefined, savedTask: taskIndex, wasEdit: isTaskCompleted },
+      });
     } catch (err) {
       console.error("Failed to complete task", err);
       setFinalizeError(err?.message || "No se pudo finalizar la tarea. Intenta nuevamente.");
@@ -253,6 +246,9 @@ export default function TaskDetail() {
       </div>
     );
   }
+
+  // Ya leído se contrae solo y deja a la vista el registro del trabajo.
+  const isAnnexOpen = annexOpen ?? !form.checkbox;
 
   const facts = [
     ["Taller", task.Taller],
@@ -302,8 +298,22 @@ export default function TaskDetail() {
         <section className="space-y-2">
           <h2 className="text-base font-semibold">Anexo de seguridad</h2>
           {annex ? (
-            <div className="max-h-72 overflow-y-auto rounded-lg bg-sunken p-3 text-sm" tabIndex={0} aria-label="Texto del anexo">
-              <p className="break-words whitespace-pre-wrap">{annex}</p>
+            <div className="rounded-lg bg-sunken text-sm">
+              <button
+                type="button"
+                className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 text-left font-medium hover:bg-hover"
+                aria-expanded={isAnnexOpen}
+                aria-controls="annex-text"
+                onClick={() => setAnnexOpen(!isAnnexOpen)}
+              >
+                {isAnnexOpen ? "Contraer anexo" : "Ver anexo"}
+                <svg aria-hidden="true" className={`size-5 shrink-0 transition-transform ${isAnnexOpen ? "rotate-180" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+              <p id="annex-text" hidden={!isAnnexOpen} className="px-3 pt-1 pb-3 break-words whitespace-pre-wrap">
+                {annex}
+              </p>
             </div>
           ) : (
             <p className="text-sm text-ink-2">Esta tarea no trae anexo.</p>
@@ -377,11 +387,6 @@ export default function TaskDetail() {
               {finalizeError ? (
                 <p role="alert" className="rounded-lg bg-bad-soft p-3 text-sm text-bad-ink">
                   {finalizeError}
-                </p>
-              ) : null}
-              {finalizeSuccess ? (
-                <p role="status" className="rounded-lg bg-ok-soft p-3 text-sm text-ok-ink">
-                  Tarea guardada.
                 </p>
               ) : null}
               <button type="submit" className="btn btn-lg btn-primary w-full" disabled={!canFinalize}>

@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import Modal, { ModalError, ModalFooter } from "@/components/Modal";
 import { cancelOrders, releaseOrders, saveMachinePlan } from "@/utils/APIdb";
-import { formatDayNumeric, formatDayShort } from "@/utils/dateRange";
+import { formatDayNumeric, formatDayShort, isWeekend } from "@/utils/dateRange";
 import {
   NO_MAINTENANCE,
   findAffected,
@@ -91,10 +91,15 @@ export default function NoMaintenanceDialog({
         );
       }
       onDone(
-        `${plural(toCancel.length, "pauta anulada", "pautas anuladas")} por no mantención` +
-          (toRelease.length
-            ? ` y ${plural(toRelease.length, "devuelta", "devueltas")} a la lista por planificar.`
-            : "."),
+        [
+          canSavePlan ? "Bloqueado por no mantención" : "",
+          toCancel.length ? plural(toCancel.length, "pauta anulada", "pautas anuladas") : "",
+          toRelease.length
+            ? plural(toRelease.length, "pauta devuelta a la lista", "pautas devueltas a la lista")
+            : "",
+        ]
+          .filter(Boolean)
+          .join(". ") + ".",
       );
     } catch (err) {
       setError(err?.message || "No se pudo guardar el cambio.");
@@ -117,7 +122,7 @@ export default function NoMaintenanceDialog({
             <button
               key={day}
               type="button"
-              className="chip"
+              className={`chip ${isWeekend(day) ? "chip-weekend" : ""}`}
               aria-pressed={chosenDays.has(day)}
               onClick={() => setChosenDays((prev) => toggleIn(prev, day))}
             >

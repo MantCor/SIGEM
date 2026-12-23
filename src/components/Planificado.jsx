@@ -23,12 +23,14 @@ import {
     formatChileDate,
     parseChileDateString,
 } from "@/utils/timezone";
-import { formatDayNumeric, formatDayShort, formatRange, getWeekRange, isInRange, listDays } from "@/utils/dateRange";
+import { MAX_RANGE_DAYS, countDays, formatDayNumeric, formatDayShort, formatRange, getWeekRange, isInRange, isWeekend, listDays } from "@/utils/dateRange";
+import { useSessionState } from "@/utils/useSessionState";
 import { getMachineKey, isAssignedOrder, isExtra, listMachineKeys } from "@/utils/maintenancePlan";
 import ChangePlanDialog from "@/components/planificacion/ChangePlanDialog";
 import PlanHistory from "@/components/planificacion/PlanHistory";
 import PlanningView from "@/components/planificacion/PlanningView";
 import RangeCalendar, { DateRangeField } from "@/components/planificacion/RangeCalendar";
+import { useMachineMarks } from "@/components/planificacion/useMachineMarks";
 import { useMachinePlan } from "@/components/planificacion/useMachinePlan";
 import { downloadDailyReportPdf } from "@/components/DailyReportPDF";
 
@@ -902,6 +904,13 @@ const SECTIONS = [
     { id: "history", label: "Historial" },
 ];
 
+const isValidRange = (value) => {
+    const isDay = (iso) => /^\d{4}-\d{2}-\d{2}$/.test(iso ?? "");
+    if (!isDay(value?.from) || !isDay(value?.to)) return false;
+    const length = countDays(value);
+    return length >= 1 && length <= MAX_RANGE_DAYS;
+};
+
 export default function Planificado() {
     const { user } = useAuth();
 
@@ -930,20 +939,30 @@ export default function Planificado() {
     const [error, setError] = useState(null);
 
     // Estados de calendario y navegación
-    const [range, setRange] = useState(() => getWeekRange(formatChileISODate()));
+    // Lo elegido sigue ahí al salir de la pantalla y volver.
+    const storageKey = `sigem_planificado_${activeUser?.code ?? ""}`;
+    const [range, setRange] = useSessionState(`${storageKey}_rango`, () => getWeekRange(formatChileISODate()), isValidRange);
     const days = useMemo(() => listDays(range), [range]);
     const isSingleDay = range.from === range.to;
     // Día que muestran la cronología, la jornada y el reporte diario.
-    const [selectedDateISO, setSelectedDateISO] = useState(() => formatChileISODate());
+    const [selectedDateISO, setSelectedDateISO] = useState(() => {
+        const today = formatChileISODate();
+        return isInRange(today, range) ? today : range.from;
+    });
     const selectedDate = useMemo(() => parseChileDateString(selectedDateISO), [selectedDateISO]);
-    const [section, setSection] = useState("tracking"); // "tracking" | "planning" | "history"
+    const [section, setSection] = useSessionState(
+        `${storageKey}_seccion`,
+        "tracking",
+        (value) => SECTIONS.some(({ id }) => id === value),
+    );
     const machinePlan = useMachinePlan(range);
+    const machineMarks = useMachineMarks(machinePlan, activeUser);
 
     const changeRange = useCallback((next) => {
         const today = formatChileISODate();
         setRange(next);
         setSelectedDateISO(isInRange(today, next) ? today : next.from);
-    }, []);
+    }, [setRange]);
 
     // Filtros
     const [specialityFilter, setSpecialityFilter] = useState([]); // Array de IDs numéricos seleccionados por admin: [] = todas
@@ -2045,6 +2064,8 @@ export default function Planificado() {
                         orders={allOrders}
                         maintainers={maintainers}
                         plan={machinePlan}
+                        machineMarks={machineMarks}
+                        storageKey={storageKey}
                         fixedSpeciality={isAdmin ? undefined : supervisorSpecId}
                         user={activeUser}
                         onDone={setPlanNotice}
@@ -2310,7 +2331,7 @@ export default function Planificado() {
                 {isSingleDay ? null : (
                     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Día de la cronología">
                         {days.map((day) => (
-                            <button key={day} type="button" className="chip" aria-pressed={day === selectedDateISO} onClick={() => setSelectedDateISO(day)}>
+                            <button key={day} type="button" className={`chip ${isWeekend(day) ? "chip-weekend" : ""}`} aria-pressed={day === selectedDateISO} onClick={() => setSelectedDateISO(day)}>
                                 {formatDayShort(day)}{" "}
                                 <span className="font-normal tabular-nums">{dayCounts.get(day) || 0}</span>
                             </button>

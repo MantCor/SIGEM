@@ -142,3 +142,19 @@ export const listOrderChanges = (orders) =>
 
 /** Identifica una máquina en un día dentro del plan. */
 export const cellKey = (day, machine) => `${day}|${machine}`;
+export const splitCellKey = (key) => {
+  const [fecha, ...machine] = key.split("|");
+  return { fecha, maquina: machine.join("|") };
+};
+
+/** Bloqueada: ese día la máquina se anuló por no mantención. */
+export const isBlocked = (plan, day, machine) => plan.states.get(cellKey(day, machine)) === "sin";
+
+/** Pautas anuladas por no mantención en esas casillas; se pueden reactivar. */
+export const findCancelled = (orders, keys) =>
+  orders.filter(
+    (order) =>
+      getStatus(order) === 3 &&
+      [order.info?.obs_anulada].flat()[0] === NO_MAINTENANCE &&
+      keys.has(cellKey(getPlanISO(order), getMachineKey(order))),
+  );

@@ -67,6 +67,8 @@ export default function OrderDetail() {
         ) : (
           <ViewOrder
             orden={order}
+            savedTask={location.state?.savedTask ?? null}
+            wasEdit={location.state?.wasEdit === true}
             onUpdateOrder={(next) => {
               changed.current = true;
               setOrder(next);

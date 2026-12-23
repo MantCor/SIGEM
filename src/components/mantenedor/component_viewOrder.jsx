@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router";
 import { cancelOrder, startOrderTask } from "@/utils/APIdb";
 import { formatExecutionDate } from "@/utils/orderFilters";
 import Modal, { ModalError, ModalFooter } from "@/components/Modal";
@@ -17,7 +17,7 @@ const normalizeValue = (value, fallback = "N/A") => {
   return value;
 };
 
-export default function ViewOrder({ orden, onUpdateOrder, user }) {
+export default function ViewOrder({ orden, onUpdateOrder, user, savedTask = null, wasEdit = false }) {
   const info = orden?.info ?? {};
   const protocolos = useMemo(() => {
     if (!Array.isArray(orden?.protocolos)) return [];
@@ -51,6 +51,15 @@ export default function ViewOrder({ orden, onUpdateOrder, user }) {
   const [cancelError, setCancelError] = useState(null);
   const [isCancelling, setIsCancelling] = useState(false);
   const navigate = useNavigate();
+  const taskList = useRef(null);
+
+  // Al volver de una tarea se parte por la lista, no por los datos de la orden.
+  useEffect(() => {
+    if (savedTask === null) return undefined;
+    // Un cuadro después: al entrar, la página se lleva sola al comienzo.
+    const frame = requestAnimationFrame(() => taskList.current?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(frame);
+  }, [savedTask]);
 
   useEffect(() => {
     setSelectedProtocolIndex(0);
@@ -202,6 +211,8 @@ export default function ViewOrder({ orden, onUpdateOrder, user }) {
 
   if (!orden) return null;
 
+  const remaining = tasks.length - completedTasks;
+
   return (
     <div className="space-y-5">
       <header className="space-y-1">
@@ -232,7 +243,22 @@ export default function ViewOrder({ orden, onUpdateOrder, user }) {
         </div>
       ) : null}
 
-      <section className="space-y-2">
+      <section ref={taskList} className="scroll-mt-3 space-y-2">
+        {savedTask !== null ? (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-ok-soft p-3 text-sm text-ok-ink">
+            <p>
+              <strong>{wasEdit ? `Cambios de la tarea ${savedTask + 1} guardados.` : `Tarea ${savedTask + 1} guardada.`}</strong>{" "}
+              {remaining > 0
+                ? `${remaining === 1 ? "Queda 1 tarea" : `Quedan ${remaining} tareas`} por hacer.`
+                : "No quedan tareas en esta orden."}
+            </p>
+            {remaining > 0 ? null : (
+              <Link to="/mantenedor" className="btn btn-sm">
+                Ir a mis órdenes
+              </Link>
+            )}
+          </div>
+        ) : null}
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold">Tareas</h2>
           <span className="text-sm text-ink-2 tabular-nums">

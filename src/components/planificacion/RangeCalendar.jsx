@@ -10,6 +10,7 @@ import {
   getMonthDays,
   getWeekRange,
   isInRange,
+  isWeekend,
 } from "@/utils/dateRange";
 import { formatChileISODate } from "@/utils/timezone";
 
@@ -118,8 +119,8 @@ export default function RangeCalendar({ value, onChange, onComplete, counts }) {
       </div>
 
       <div className="mt-1 grid grid-cols-7 text-center text-xs text-ink-2">
-        {WEEKDAYS.map(([letter, name]) => (
-          <abbr key={name} title={name} className="py-1 no-underline">
+        {WEEKDAYS.map(([letter, name], index) => (
+          <abbr key={name} title={name} className={`py-1 no-underline ${index > 4 ? "font-bold text-weekend-ink" : ""}`}>
             {letter}
           </abbr>
         ))}
@@ -138,10 +139,10 @@ export default function RangeCalendar({ value, onChange, onComplete, counts }) {
           const tone = isEdge
             ? "bg-accent font-semibold text-white"
             : selected
-              ? "bg-accent-soft font-semibold text-accent-ink"
-              : iso.slice(0, 7) === month
-                ? "hover:bg-hover"
-                : "text-ink-2 hover:bg-hover";
+              ? `bg-accent-soft font-semibold ${isWeekend(iso) ? "text-weekend-ink" : "text-accent-ink"}`
+              : `hover:bg-hover ${isWeekend(iso) ? "bg-weekend" : ""} ${
+                  iso.slice(0, 7) !== month ? "text-ink-2" : isWeekend(iso) ? "text-weekend-ink" : ""
+                }`;
           const corners = selected
             ? `${iso === value.from ? "rounded-l-lg" : ""} ${iso === value.to ? "rounded-r-lg" : ""}`
             : "rounded-lg";

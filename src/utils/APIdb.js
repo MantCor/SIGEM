@@ -6,6 +6,7 @@
 import { getPdfCode, getSpecialities, setCustomSpecialities } from "./specialities";
 import { cleanName, getNameKey } from "@/utils/names";
 import { BUILT_IN_ROLES, VIEWS } from "@/utils/views";
+import { getMachineKey, getMachineLabel, getPlannedISO } from "@/utils/maintenancePlan";
 import { supabase } from "@/utils/supabase";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -2778,6 +2779,18 @@ const addToHistory = (info, entry) => {
   return [...history, entry];
 };
 
+// Máquinas bloqueadas por no mantención ese día. Si no se puede saber (sin
+// conexión o sin la tabla), no se impide planificar.
+const listBlockedMachines = async (day) => {
+  try {
+    const { changes } = await listMachinePlan({ from: day, to: day });
+    const states = new Map(changes.map((row) => [row.maquina, row.estado]));
+    return new Set([...states.keys()].filter((key) => states.get(key) === "sin"));
+  } catch {
+    return new Set();
+  }
+};
+
 /**
  * Planifica órdenes o cambia una planificación existente. Lo que no se indica
  * se conserva: sin `maintainer` sigue el mismo responsable y sin `date`, la
@@ -2794,11 +2807,21 @@ export async function planOrders(orderCodes, { maintainer, date, reason, by, ext
     ? toPlanDate(typeof date === "string" ? parseChileDateString(date) : date)
     : null;
   const timestamp = new Date().toISOString();
+  const planDay = formatChileISODate(requestedDate ? parseChileDateString(requestedDate) : new Date());
+  const blocked = await listBlockedMachines(planDay);
 
   return changeOrders(
     orderCodes,
     (order) => {
       assertOpen(order);
+      // Sin fecha nueva la orden se queda en su día, y eso no se impide.
+      const plannedISO = getPlannedISO(order);
+      const entersDay = requestedDate ? plannedISO !== planDay : !plannedISO;
+      if (entersDay && blocked.has(getMachineKey(order))) {
+        throw new Error(
+          `${getMachineLabel(getMachineKey(order))} está bloqueada por no mantención ese día. Para usarla, quita la anulación en Planificado.`,
+        );
+      }
       const info = order.info || {};
       const currentDate = parseChileDateString(info.Fecha_Asignada || info.fecha_asignacion);
       const plannedDate = requestedDate || toPlanDate(currentDate || new Date());
@@ -2989,7 +3012,7 @@ export async function listMachinePlan({ from, to }) {
 }
 
 /**
- * @param {Array<{ fecha: string, maquina: string, estado: "con"|"sin"|"quitada" }>} changes
+ * @param {Array<{ fecha: string, maquina: string, estado: "con"|"sin"|"quitada", motivo?: string }>} changes
  */
 export async function saveMachinePlan(changes, { reason, by } = {}) {
   if (!changes.length) return;
@@ -2999,7 +3022,7 @@ export async function saveMachinePlan(changes, { reason, by } = {}) {
       await supabase.from("plan_maquinas").insert(
         changes.map((change) => ({
           ...change,
-          motivo: reason || null,
+          motivo: (change.motivo || reason || "").slice(0, 200) || null,
           por_code: by?.code ?? null,
           por_name: by?.name ?? null,
         })),

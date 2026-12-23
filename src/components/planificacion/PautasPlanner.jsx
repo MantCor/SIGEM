@@ -8,7 +8,7 @@ import {
   planOrders,
   saveMachinePlan,
 } from "@/utils/APIdb";
-import { formatDayNumeric, formatISO } from "@/utils/dateRange";
+import { formatDayNumeric, formatISO, isWeekend } from "@/utils/dateRange";
 import {
   cellKey,
   getEstimatedHours,
@@ -19,12 +19,14 @@ import {
   getStatus,
   getTitle,
   isAssignedOrder,
+  isBlocked,
   isExtra,
   sumHours,
 } from "@/utils/maintenancePlan";
 import { getOrderUnidad, matchesSearchTerm } from "@/utils/orderFilters";
 import { getSpeciality, useSpecialities } from "@/utils/specialities";
 import { formatChileISODate } from "@/utils/timezone";
+import { useSessionState } from "@/utils/useSessionState";
 
 const PAGE = 50;
 const MARKED = "marked";
@@ -37,7 +39,9 @@ export default function PautasPlanner({
   maintainers,
   plan,
   fixedSpeciality,
+  storageKey,
   user,
+  onUnlock,
   onNewExtra,
   onDone,
 }) {
@@ -49,7 +53,10 @@ export default function PautasPlanner({
   const [speciality, setSpeciality] = useState(String(fixedSpeciality ?? ""));
   const [frequency, setFrequency] = useState("");
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState(() => new Set());
+  // La selección se conserva al cambiar de días, de sección o de pantalla.
+  const [selectedCodes, setSelectedCodes] = useSessionState(`${storageKey}_pautas`, [], Array.isArray);
+  const selected = useMemo(() => new Set(selectedCodes), [selectedCodes]);
+  const setSelected = (change) => setSelectedCodes((prev) => [...change(new Set(prev))]);
   const [limit, setLimit] = useState(PAGE);
   const [date, setDate] = useState("");
   const [person, setPerson] = useState("");
@@ -105,8 +112,8 @@ export default function PautasPlanner({
       ? maintainers.filter((m) => Number(m.speciality) === chosenSpecialities[0])
       : [];
   const maintainer = people.find((m) => String(m.code) === person);
-  const withoutMaintenance = [...new Set(chosen.map(getMachineKey))].filter(
-    (key) => plan.states.get(cellKey(chosenDate, key)) === "sin",
+  const blockedMachines = [...new Set(chosen.map(getMachineKey))].filter((key) =>
+    isBlocked(plan, chosenDate, key),
   );
 
   const toggle = (code) =>
@@ -130,7 +137,7 @@ export default function PautasPlanner({
     setError("");
     try {
       onDone(await action());
-      setSelected(new Set());
+      setSelectedCodes([]);
       setCancelling(false);
       setDetail("");
     } catch (err) {
@@ -357,6 +364,7 @@ export default function PautasPlanner({
                     {openDays.map((day) => (
                       <option key={day} value={day}>
                         {formatISO(day, { weekday: "long", day: "numeric", month: "short" })}
+                        {isWeekend(day) ? " (horario especial)" : ""}
                       </option>
                     ))}
                   </select>
@@ -392,7 +400,7 @@ export default function PautasPlanner({
               <button type="button" className="btn text-bad-ink lg:ml-auto" onClick={() => setCancelling(true)} disabled={busy}>
                 Anular
               </button>
-              <button type="button" className="btn btn-primary" onClick={planSelected} disabled={busy || !maintainer || !chosenDate}>
+              <button type="button" className="btn btn-primary" onClick={planSelected} disabled={busy || !maintainer || !chosenDate || blockedMachines.length > 0}>
                 {busy ? "Guardando…" : "Planificar"}
               </button>
             </div>
@@ -405,11 +413,21 @@ export default function PautasPlanner({
           {chosenSpecialities.length > 1 && !cancelling ? (
             <p className="text-sm text-warn-ink">Para planificar, elige pautas de una sola especialidad.</p>
           ) : null}
-          {withoutMaintenance.length && !cancelling ? (
-            <p className="text-sm text-warn-ink">
-              {withoutMaintenance.map(getMachineLabel).join(", ")} está sin mantención ese día. Al
-              planificar volverá a quedar con mantención.
-            </p>
+          {blockedMachines.length && !cancelling ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warn-soft p-3 text-sm text-warn-ink">
+              <p>
+                {blockedMachines.map(getMachineLabel).join(", ")}{" "}
+                {blockedMachines.length === 1 ? "está bloqueada" : "están bloqueadas"} por no mantención ese
+                día. Elige otra fecha o quita la anulación.
+              </p>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => onUnlock({ day: chosenDate, machine: blockedMachines[0] })}
+              >
+                Quitar anulación{blockedMachines.length > 1 ? ` de ${getMachineLabel(blockedMachines[0])}` : ""}
+              </button>
+            </div>
           ) : null}
           {error ? (
             <p role="alert" className="rounded-lg bg-bad-soft p-3 text-sm text-bad-ink">

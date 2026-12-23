@@ -146,6 +146,18 @@ export const splitCellKey = (key) => {
   return { fecha, maquina: machine.join("|") };
 };
 
+/** Pautas planificadas por casilla. Es lo que cuentan la tabla y su calendario. */
+export const countPlanned = (orders) => {
+  const counts = new Map();
+  for (const order of orders) {
+    const day = getPlannedISO(order);
+    if (!day || getStatus(order) === 3) continue;
+    const key = cellKey(day, getMachineKey(order));
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  return counts;
+};
+
 /** Bloqueada: ese día la máquina se anuló por no mantención. */
 export const isBlocked = (plan, day, machine) => plan.states.get(cellKey(day, machine)) === "sin";
 

@@ -1,13 +1,17 @@
 /** Planificación de pautas: máquinas con mantención, pautas y trabajos extra. */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import ChangeMachineDialog from "./ChangeMachineDialog";
 import ExtraWorkDialog from "./ExtraWorkDialog";
 import MachineBoard from "./MachineBoard";
 import NoMaintenanceDialog from "./NoMaintenanceDialog";
 import PautasPlanner from "./PautasPlanner";
+import RangeCalendar, { DateRangeField } from "./RangeCalendar";
 import UnlockDialog from "./UnlockDialog";
+import { countPlanned, splitCellKey } from "@/utils/maintenancePlan";
 
 export default function PlanningView({
+  range,
+  onRangeChange,
   days,
   machines,
   orders,
@@ -34,12 +38,35 @@ export default function PlanningView({
     setBlocking(null);
   }
 
+  const planned = useMemo(() => countPlanned(orders), [orders]);
+  // El calendario cuenta lo mismo que suma cada columna de la tabla.
+  const dayCounts = useMemo(() => {
+    const counts = new Map();
+    for (const [key, count] of planned) {
+      const { fecha } = splitCellKey(key);
+      counts.set(fecha, (counts.get(fecha) || 0) + count);
+    }
+    return counts;
+  }, [planned]);
+  const calendarProps = { value: range, onChange: onRangeChange, counts: dayCounts };
+
   return (
-    <div className="min-w-0 space-y-3">
+    <div className="min-w-0">
+      <h1 className="sr-only">Planificar pautas</h1>
       <MachineBoard
+        calendar={
+          <>
+            <div className="hidden lg:block">
+              <RangeCalendar {...calendarProps} />
+            </div>
+            <div className="lg:hidden">
+              <DateRangeField {...calendarProps} />
+            </div>
+          </>
+        }
         days={days}
         machines={machines}
-        orders={orders}
+        planned={planned}
         plan={plan}
         machineMarks={machineMarks}
         storageKey={storageKey}
@@ -49,19 +76,21 @@ export default function PlanningView({
         onUnlock={setUnlocking}
         onChange={setChanging}
       />
-      <PautasPlanner
-        days={days}
-        machines={machines}
-        orders={orders}
-        maintainers={maintainers}
-        plan={plan}
-        fixedSpeciality={fixedSpeciality}
-        storageKey={storageKey}
-        user={user}
-        onUnlock={setUnlocking}
-        onNewExtra={setExtraDate}
-        onDone={onDone}
-      />
+      <div className="mt-12 border-t border-line-strong pt-8">
+        <PautasPlanner
+          days={days}
+          machines={machines}
+          orders={orders}
+          maintainers={maintainers}
+          plan={plan}
+          fixedSpeciality={fixedSpeciality}
+          storageKey={storageKey}
+          user={user}
+          onUnlock={setUnlocking}
+          onNewExtra={setExtraDate}
+          onDone={onDone}
+        />
+      </div>
       {confirmingBlock ? (
         <NoMaintenanceDialog
           cells={blocking}

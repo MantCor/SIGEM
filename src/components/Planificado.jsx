@@ -1928,9 +1928,68 @@ export default function Planificado() {
     ];
 
     return (
-        <div className="space-y-3 p-2 sm:p-4">
-            {/* Día elegido y acciones */}
+        <div className="space-y-5 p-2 sm:p-4">
+            {/* Sección y acciones del día */}
             <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="segmented w-full *:flex-1 sm:w-auto" role="group" aria-label="Sección">
+                    {SECTIONS.map(({ id, label }) => (
+                        <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>
+                            {label}
+                        </button>
+                    ))}
+                </div>
+                <div className="flex w-full flex-wrap gap-2 *:flex-1 empty:hidden sm:w-auto sm:*:flex-none">
+                    {section === "tracking" ? (
+                        <button
+                            type="button"
+                            className="btn whitespace-nowrap"
+                            onClick={handleGenerateDailyReportPDF}
+                            disabled={isGeneratingPdf}
+                            title={`Descargar el reporte diario del ${formatDayNumeric(selectedDateISO)} en PDF`}
+                        >
+                            {isGeneratingPdf ? "Generando…" : `Reporte PDF${daySuffix}`}
+                        </button>
+                    ) : null}
+                    {/* La jornada en curso se puede terminar desde cualquier sección. */}
+                    {section === "tracking" || maintenanceActive ? (
+                        <button
+                            type="button"
+                            className="btn whitespace-nowrap"
+                            onClick={toggleMaintenanceSession}
+                            title={
+                                maintenanceActive
+                                    ? "Terminar la jornada de mantención de este día"
+                                    : "Empezar a contar la jornada de mantención de este día"
+                            }
+                        >
+                            <span
+                                className={`size-2 rounded-full ${maintenanceActive ? "bg-ok" : "bg-idle"}`}
+                                aria-hidden="true"
+                            />
+                            {maintenanceActive ? `Finalizar mantención (${sessionTime})` : `Iniciar mantención${daySuffix}`}
+                        </button>
+                    ) : null}
+                </div>
+            </div>
+
+            {section === "planning" ? (
+                <PlanningView
+                    range={range}
+                    onRangeChange={changeRange}
+                    days={days}
+                    machines={machines}
+                    orders={allOrders}
+                    maintainers={maintainers}
+                    plan={machinePlan}
+                    machineMarks={machineMarks}
+                    storageKey={storageKey}
+                    fixedSpeciality={isAdmin ? undefined : supervisorSpecId}
+                    user={activeUser}
+                    onDone={setPlanNotice}
+                />
+            ) : (
+            <>
+            <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <h1 className="flex flex-wrap items-center gap-2 text-xl font-bold sm:text-2xl">
                         <span className="first-letter:uppercase inline-block">{formatRange(range)}</span>
@@ -1942,54 +2001,17 @@ export default function Planificado() {
                         {visibleMaintainers.length} mantenedores activos
                     </p>
                 </div>
-                <div className="flex w-full flex-wrap gap-2 *:flex-1 sm:w-auto sm:*:flex-none">
-                    <button
-                        type="button"
-                        className="btn whitespace-nowrap"
-                        onClick={handleGenerateDailyReportPDF}
-                        disabled={isGeneratingPdf}
-                        title={`Descargar el reporte diario del ${formatDayNumeric(selectedDateISO)} en PDF`}
-                    >
-                        {isGeneratingPdf ? "Generando…" : `Reporte PDF${daySuffix}`}
-                    </button>
-                    <button
-                        type="button"
-                        className="btn whitespace-nowrap"
-                        onClick={toggleMaintenanceSession}
-                        title={
-                            maintenanceActive
-                                ? "Terminar la jornada de mantención de este día"
-                                : "Empezar a contar la jornada de mantención de este día"
-                        }
-                    >
-                        <span
-                            className={`size-2 rounded-full ${maintenanceActive ? "bg-ok" : "bg-idle"}`}
-                            aria-hidden="true"
-                        />
-                        {maintenanceActive ? `Finalizar mantención (${sessionTime})` : `Iniciar mantención${daySuffix}`}
-                    </button>
-                </div>
-            </div>
-
-            <div className="flex flex-wrap items-end gap-3">
-                <div className="segmented w-full *:flex-1 sm:w-auto" role="group" aria-label="Sección">
-                    {SECTIONS.map(({ id, label }) => (
-                        <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>
-                            {label}
-                        </button>
-                    ))}
-                </div>
                 <div className="w-full sm:w-72 lg:hidden">
                     <DateRangeField value={range} onChange={changeRange} counts={dayCounts} />
                 </div>
             </div>
 
-            <div className="grid items-start gap-3 lg:grid-cols-[17rem_minmax(0,1fr)]">
-                <div className={`space-y-3 lg:order-none lg:block ${section === "tracking" ? "order-last" : "hidden"}`}>
+            <div className="grid items-start gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
+                <div className={`space-y-5 lg:order-none lg:block ${section === "tracking" ? "order-last" : "hidden"}`}>
                 <section className="card hidden p-3 lg:block" aria-label="Días del plan">
                     <RangeCalendar value={range} onChange={changeRange} counts={dayCounts} />
                 </section>
-                {/* Resultado del plan */}
+                {section === "tracking" ? (
                 <section className="card" aria-labelledby="plan-result-title">
                     <h2 id="plan-result-title" className="text-base font-bold">
                         Cómo va el plan
@@ -2055,22 +2077,9 @@ export default function Planificado() {
                         </tbody>
                     </table>
                 </section>
+                ) : null}
                 </div>
 
-                {section === "planning" ? (
-                    <PlanningView
-                        days={days}
-                        machines={machines}
-                        orders={allOrders}
-                        maintainers={maintainers}
-                        plan={machinePlan}
-                        machineMarks={machineMarks}
-                        storageKey={storageKey}
-                        fixedSpeciality={isAdmin ? undefined : supervisorSpecId}
-                        user={activeUser}
-                        onDone={setPlanNotice}
-                    />
-                ) : null}
                 {section === "history" ? (
                     <PlanHistory orders={historyOrders} plan={machinePlan} user={activeUser} onDone={setPlanNotice} />
                 ) : null}
@@ -2289,10 +2298,12 @@ export default function Planificado() {
                 </section>
                 ) : null}
             </div>
+            </>
+            )}
 
             {/* Cronología del día: respeta fecha, especialidad, máquina y búsqueda */}
             {section === "tracking" ? (
-            <section id="cronologia-mantenimiento" className="card space-y-4" aria-labelledby="chronology-title">
+            <section id="cronologia-mantenimiento" className="card mt-10 space-y-4" aria-labelledby="chronology-title">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <h2 id="chronology-title" className="text-lg font-bold">

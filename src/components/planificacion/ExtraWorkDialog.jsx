@@ -8,7 +8,11 @@ import { getMachineKey, getMachineLabel, isBlocked } from "@/utils/maintenancePl
 import { getOrderUnidad } from "@/utils/orderFilters";
 import { useSpecialities } from "@/utils/specialities";
 import { formatChileISODate } from "@/utils/timezone";
+import { newTask } from "./extraTasks";
+import TaskListEditor from "./TaskListEditor";
 import { useMachinePlan } from "./useMachinePlan";
+
+const MAX_TASKS = 50;
 
 export default function ExtraWorkDialog({
   orders,
@@ -21,17 +25,18 @@ export default function ExtraWorkDialog({
 }) {
   const specialities = useSpecialities();
   const today = formatChileISODate();
-  const [form, setForm] = useState({
+  const [form, setForm] = useState(() => ({
     title: "",
     unit: "",
     speciality: String(fixedSpeciality ?? ""),
     maintainer: "",
     date: initialDate > today ? initialDate : today,
     hours: "1",
-    tasks: "",
-  });
+    tasks: [newTask()],
+  }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [leaving, setLeaving] = useState(false);
 
   const units = useMemo(
     () =>
@@ -43,7 +48,15 @@ export default function ExtraWorkDialog({
   const plan = useMachinePlan({ from: form.date, to: form.date });
   const machine = form.unit ? getMachineKey({ info: { "N Unidad": form.unit } }) : "";
   const people = maintainers.filter((m) => String(m.speciality ?? "") === form.speciality);
-  const set = (patch) => setForm((prev) => ({ ...prev, ...patch }));
+  const set = (patch) => {
+    setLeaving(false);
+    setForm((prev) => ({ ...prev, ...patch }));
+  };
+
+  // Lo escrito no se pierde por tocar Escape o la X sin querer.
+  const hasText =
+    Boolean(form.title.trim()) || form.tasks.some((task) => task.text.trim() || task.annex?.trim());
+  const leave = () => (hasText ? setLeaving(true) : onClose());
 
   const save = async () => {
     const maintainer = people.find((m) => String(m.code) === form.maintainer);
@@ -51,6 +64,24 @@ export default function ExtraWorkDialog({
     const hours = Number(form.hours);
     if (!form.title.trim() || !maintainer || !speciality || !(hours > 0)) {
       setError("Completa el trabajo, la especialidad, quién lo hace y las horas.");
+      return;
+    }
+    const tasks = form.tasks
+      .map((task, index) => ({
+        number: index + 1,
+        text: task.text.trim(),
+        annex: task.annex?.trim() ?? "",
+      }))
+      .filter((task) => task.text || task.annex);
+    // Un anexo solo, sin tareas escritas, es del trabajo completo.
+    if (tasks.length === 1 && !tasks[0].text) tasks[0].text = form.title.trim();
+    const unnamed = tasks.find((task) => !task.text);
+    if (unnamed) {
+      setError(`La tarea ${unnamed.number} tiene anexo, pero no dice qué hay que hacer. Escríbela o quítala.`);
+      return;
+    }
+    if (tasks.length > MAX_TASKS) {
+      setError(`Son ${tasks.length} tareas y el máximo es ${MAX_TASKS}. Repártelas en más de un trabajo.`);
       return;
     }
     setBusy(true);
@@ -63,7 +94,7 @@ export default function ExtraWorkDialog({
         date: form.date,
         maintainer,
         hours,
-        tasks: form.tasks.split("\n").map((line) => line.trim()).filter(Boolean),
+        tasks,
         by: user,
       });
       onDone(
@@ -80,7 +111,7 @@ export default function ExtraWorkDialog({
       title="Nuevo trabajo extra"
       description="El mantenedor lo verá en su lista como una orden más, con la etiqueta «Extra»."
       busy={busy}
-      onClose={onClose}
+      onClose={leave}
       onSubmit={save}
     >
       <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
@@ -156,7 +187,7 @@ export default function ExtraWorkDialog({
             required
           />
         </Field>
-        <Field label="Horas estimadas">
+        <Field label="Horas estimadas en total">
           <input
             type="number"
             className={inputClass}
@@ -169,14 +200,7 @@ export default function ExtraWorkDialog({
           />
         </Field>
         <div className="sm:col-span-2">
-          <Field label="Tareas, una por línea (opcional)">
-            <textarea
-              className={inputClass}
-              rows={3}
-              value={form.tasks}
-              onChange={(event) => set({ tasks: event.target.value })}
-            />
-          </Field>
+          <TaskListEditor tasks={form.tasks} onChange={(tasks) => set({ tasks })} />
         </div>
       </fieldset>
       {machine && isBlocked(plan, form.date, machine) ? (
@@ -187,12 +211,28 @@ export default function ExtraWorkDialog({
       ) : null}
       <ModalError>{error}</ModalError>
       <ModalFooter>
-        <button type="button" className="btn" onClick={onClose} disabled={busy}>
-          Volver
-        </button>
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? "Creando…" : "Crear trabajo extra"}
-        </button>
+        {leaving ? (
+          <>
+            <p role="alert" className="mr-auto self-center text-sm">
+              Si sales, se pierde lo que escribiste.
+            </p>
+            <button type="button" className="btn btn-danger" onClick={onClose}>
+              Salir sin crear
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => setLeaving(false)}>
+              Seguir escribiendo
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn" onClick={leave} disabled={busy}>
+              Volver
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={busy}>
+              {busy ? "Creando…" : "Crear trabajo extra"}
+            </button>
+          </>
+        )}
       </ModalFooter>
     </Modal>
   );

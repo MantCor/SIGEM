@@ -2,6 +2,7 @@
  * Contenido y formato del PDF de órdenes. Lo comparten la plantilla y los
  * paneles de edición, así lo que se ofrece editar es exactamente lo que se imprime.
  */
+import { getOrderAnnexes } from "@/utils/orderFilters";
 import { STATUS_INFO, hasSupervisorApproval } from "@/utils/orderMetrics";
 
 export const sanitizeIsoOffset = (value) =>
@@ -201,7 +202,7 @@ export function getDocument(order, edit = {}) {
       Object.fromEntries(TASK_COLUMNS.map((c) => [c.key, toText(c.value(task))])),
     );
   const protocols =
-    edit.protocols ?? (Array.isArray(order?.protocolos) ? order.protocolos.map(toText) : []);
+    edit.protocols ?? getOrderAnnexes(order);
 
   return {
     fields,

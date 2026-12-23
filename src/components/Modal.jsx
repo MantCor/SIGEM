@@ -15,9 +15,12 @@ export function ModalFooter({ children }) {
   return target ? createPortal(children, target) : null;
 }
 
+// En una ventana larga, el aviso podría aparecer fuera de lo que se está viendo.
+const bringIntoView = (element) => element?.scrollIntoView({ block: "nearest" });
+
 export function ModalError({ children }) {
   return children ? (
-    <p role="alert" className="rounded-lg bg-bad-soft p-3 text-sm text-bad-ink">
+    <p ref={bringIntoView} role="alert" className="rounded-lg bg-bad-soft p-3 text-sm text-bad-ink">
       {children}
     </p>
   ) : null;
@@ -84,7 +87,12 @@ export default function Modal({
       }}
       onClose={(event) => {
         // El navegador puede cerrarla igual al insistir con Escape.
-        if (event.target === dialog.current && !dialog.current?.open) onClose();
+        if (event.target !== dialog.current || dialog.current.open) return;
+        onClose();
+        // Si quien la usa decidió no cerrarla, vuelve a quedar a la vista.
+        requestAnimationFrame(() => {
+          if (dialog.current && !dialog.current.open) dialog.current.showModal();
+        });
       }}
     >
       <Box

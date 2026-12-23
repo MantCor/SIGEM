@@ -1,6 +1,6 @@
 /** Una orden que se puede marcar, con sus tareas, anexos e historial. */
 import { useId, useState } from "react";
-import { getOrderAssignments } from "@/utils/orderFilters";
+import { getOrderAnnexes, getOrderAssignments } from "@/utils/orderFilters";
 
 const ACTIONS = { liberada: "Liberada", reactivada: "Reactivada", anulada: "Anulada" };
 
@@ -80,7 +80,7 @@ export default function OrderCard({ order, hours, assignedFor, selected, onToggl
   const id = useId();
   const info = order.info ?? {};
   const tasks = Array.isArray(order.tasks?.data) ? order.tasks.data : [];
-  const annexes = Array.isArray(order.protocolos) ? order.protocolos : [];
+  const annexes = getOrderAnnexes(order);
   const history = getOrderAssignments(order);
   const taskCount = tasks.length || order.tasks?.Tasks_N || 0;
   const frequency = info["Frec. Dias"];

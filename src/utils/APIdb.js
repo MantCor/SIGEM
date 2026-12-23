@@ -2744,7 +2744,7 @@ const EXTRA_CODE_ATTEMPTS = 5;
 
 /**
  * Crea un trabajo que no viene de una pauta y lo deja planificado.
- * @param {{ title, unit, speciality: {id, name, code}, date: string, maintainer: {code, name}, hours: number, tasks: string[], by: object }} work
+ * @param {{ title, unit, speciality: {id, name, code}, date: string, maintainer: {code, name}, hours: number, tasks: {text: string, annex?: string}[], by: object }} work
  */
 export async function createExtraOrder({
   title,
@@ -2758,7 +2758,10 @@ export async function createExtraOrder({
 }) {
   requireConnection("crear un trabajo extra");
   const plannedDate = toPlanDate(parseChileDateString(date));
-  const steps = tasks.length ? tasks : [title];
+  const steps = tasks.length ? tasks : [{ text: title }];
+  // El anexo de una tarea va en su misma posición, como en las pautas.
+  const annexes = steps.map((step) => step.annex || "");
+  while (annexes.length && !annexes.at(-1)) annexes.pop();
   const entry = {
     fecha_asignacion: plannedDate,
     asignado_a_code: Number(maintainer.code),
@@ -2800,7 +2803,7 @@ export async function createExtraOrder({
   const taskRows = {
     data: steps.map((step) => ({
       Taller: speciality.code || "",
-      Descripcion: step,
+      Descripcion: step.text,
       "Hs Estim": Math.round((hours / steps.length) * 100) / 100,
       status: 0,
       init_task: null,
@@ -2827,7 +2830,7 @@ export async function createExtraOrder({
           code,
           info: { ...info, "Numero orden": String(code) },
           tasks: taskRows,
-          protocolos: [],
+          protocolos: annexes,
           updated_at: nowISO(),
         })
         .select();

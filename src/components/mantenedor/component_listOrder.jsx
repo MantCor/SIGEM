@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { unstable_Activity, Activity as ActivityStable } from "react";
 import { startOrderTask } from "@/utils/APIdb";
+import { getOrderAnnexes } from "@/utils/orderFilters";
 
 let Activity = ActivityStable ?? unstable_Activity;
 
@@ -145,7 +146,8 @@ export default function ListOrder({ orders: initialOrders }) {
         const tasks = order.tasks?.data ?? [];
         const totalTasks = order.tasks?.Tasks_N || tasks.length;
         const doneTasks = tasks.filter((task) => Number(task.status) === 2).length;
-        const annexCount = order.protocolos?.length || 0;
+        const annexes = getOrderAnnexes(order);
+        const annexCount = annexes.length;
         const isCurrent = actualOrder == order.code;
         const showTasks = hiddenTasks && isCurrent;
         const showAnnexes = hiddenProtocolos && isCurrent;
@@ -268,7 +270,7 @@ export default function ListOrder({ orders: initialOrders }) {
                     value={selectedProtocolIndex}
                     onChange={(e) => setSelectedProtocolIndex(Number(e.target.value))}
                   >
-                    {order.protocolos.map((protocolo, index) => (
+                    {annexes.map((protocolo, index) => (
                       <option key={index} value={index}>
                         Anexo {index + 1} de {annexCount}
                       </option>
@@ -277,7 +279,7 @@ export default function ListOrder({ orders: initialOrders }) {
                 ) : null}
                 <p className="rounded-lg bg-sunken p-4 text-base whitespace-pre-wrap">
                   {annexCount
-                    ? order.protocolos[selectedProtocolIndex]
+                    ? annexes[selectedProtocolIndex]
                     : "Esta orden no tiene anexos."}
                 </p>
               </div>

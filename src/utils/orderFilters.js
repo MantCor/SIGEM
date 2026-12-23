@@ -539,3 +539,9 @@ export const isOrderCompletedWithoutChecklist = (order) => {
     !isOrderExecutionDateToday(order)
   );
 };
+
+/** Anexos de la orden, sin el lugar vacío de las tareas que no traen. */
+export const getOrderAnnexes = (order) =>
+  (Array.isArray(order?.protocolos) ? order.protocolos : []).filter(
+    (text) => typeof text === "string" && text.trim(),
+  );

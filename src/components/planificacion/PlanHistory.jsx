@@ -2,7 +2,14 @@
 import { useMemo, useState } from "react";
 import { restoreOrder } from "@/utils/APIdb";
 import { formatDayNumeric } from "@/utils/dateRange";
-import { getMachineLabel, getTitle, listOrderChanges } from "@/utils/maintenancePlan";
+import {
+  getMachineKey,
+  getMachineLabel,
+  getPlanISO,
+  getTitle,
+  isBlocked,
+  listOrderChanges,
+} from "@/utils/maintenancePlan";
 import { formatChileDate } from "@/utils/timezone";
 
 const PAGE = 50;
@@ -10,6 +17,8 @@ const MACHINE_ACTIONS = {
   con: "Con mantención",
   sin: "Sin mantención",
   quitada: "Mantención desmarcada",
+  solicitada: "Pidió quitar la anulación",
+  rechazada: "Solicitud rechazada, sigue anulada",
 };
 const FILTERS = { all: "Todo", orders: "Órdenes", machines: "Máquinas" };
 
@@ -50,6 +59,10 @@ export default function PlanHistory({ orders, plan, user, onDone }) {
   const visible = changes.filter(
     (change) => filter === "all" || (filter === "machines") === Boolean(change.isMachine),
   );
+
+  // Reactivar una pauta de una máquina bloqueada se saltaría al administrador.
+  const needsAdmin = (order) =>
+    user?.role !== "admin" && isBlocked(plan, getPlanISO(order), getMachineKey(order));
 
   const restore = async (order) => {
     setBusyCode(order.code);
@@ -127,7 +140,11 @@ export default function PlanHistory({ orders, plan, user, onDone }) {
                   </p>
                 ) : null}
               </div>
-              {change.isLastCancel ? (
+              {change.isLastCancel && needsAdmin(change.order) ? (
+                <p className="max-w-44 text-xs text-ink-2">
+                  Máquina bloqueada: pide quitar la anulación en Planificar pautas.
+                </p>
+              ) : change.isLastCancel ? (
                 <button
                   type="button"
                   className="btn btn-sm self-start text-sm"

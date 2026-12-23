@@ -303,8 +303,7 @@ export default function ChangeMachineDialog({ cell, days, machines, orders, main
               </fieldset>
             ) : (
               <p className="rounded-lg bg-sunken p-3 text-sm text-ink-2">
-                {getMachineLabel(target)} no tiene pautas pendientes. Quedará marcada y podrás planificarle
-                pautas o un trabajo extra después.
+                {getMachineLabel(target)} no tiene pautas pendientes. Quedará marcada para ese día.
               </p>
             )
           ) : null}

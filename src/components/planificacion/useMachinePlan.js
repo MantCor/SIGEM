@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { listMachinePlan } from "@/utils/APIdb";
-import { cellKey } from "@/utils/maintenancePlan";
+import { listMachinePlan, watchMachinePlan } from "@/utils/APIdb";
+import { getMachineRequests, getMachineStates } from "@/utils/maintenancePlan";
 
 const EMPTY = { available: true, offline: false, changes: [], error: "", period: null };
+
+// Cada cambio es una fila nueva: si la última es la misma, no cambió nada.
+const isSame = (a, b) =>
+  a.period === b.period &&
+  a.available === b.available &&
+  a.offline === b.offline &&
+  a.error === b.error &&
+  a.changes.length === b.changes.length &&
+  a.changes.at(-1)?.id === b.changes.at(-1)?.id;
 
 /** Máquinas con mantención del período y todos sus cambios. */
 export function useMachinePlan({ from, to }) {
@@ -31,25 +40,28 @@ export function useMachinePlan({ from, to }) {
       const mine = ++turn;
       const next = await load();
       // Solo vale la última consulta: una lenta no pisa a una más nueva.
-      if (active && mine === turn) setResult({ ...next, period });
+      if (!active || mine !== turn) return;
+      setResult((prev) => {
+        // Si una consulta falla se conserva lo último que se supo de esos días.
+        const known = next.error && prev.period === period ? { ...prev, error: next.error } : { ...next, period };
+        return isSame(prev, known) ? prev : known;
+      });
     };
     refresh();
-    window.addEventListener("machine-plan:changed", refresh);
-    window.addEventListener("online", refresh);
+    const stop = watchMachinePlan(refresh);
     return () => {
       active = false;
-      window.removeEventListener("machine-plan:changed", refresh);
-      window.removeEventListener("online", refresh);
+      stop();
     };
   }, [load, period]);
 
-  // Vale el último cambio de cada día y máquina.
   return useMemo(
     () => ({
       ...result,
       // Hasta que llega la respuesta no se sabe qué está bloqueado esos días.
       loading: result.period !== period,
-      states: new Map(result.changes.map((row) => [cellKey(row.fecha, row.maquina), row.estado])),
+      states: getMachineStates(result.changes),
+      requests: getMachineRequests(result.changes),
     }),
     [result, period],
   );

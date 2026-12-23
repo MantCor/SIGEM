@@ -146,6 +146,15 @@ export const splitCellKey = (key) => {
   return { fecha, maquina: machine.join("|") };
 };
 
+/** Junta casillas por máquina, con sus días en orden. */
+export const groupCells = (keys) => {
+  const groups = new Map();
+  for (const { fecha, maquina } of [...keys].sort().map(splitCellKey)) {
+    groups.set(maquina, [...(groups.get(maquina) ?? []), fecha]);
+  }
+  return [...groups].map(([machine, days]) => ({ machine, days }));
+};
+
 /** Pautas planificadas por casilla. Es lo que cuentan la tabla y su calendario. */
 export const countPlanned = (orders) => {
   const counts = new Map();
@@ -156,6 +165,27 @@ export const countPlanned = (orders) => {
     counts.set(key, (counts.get(key) || 0) + 1);
   }
   return counts;
+};
+
+// Pedir que se quite una anulación, o rechazarlo, no cambia cómo está la máquina.
+const REQUESTED = "solicitada";
+const REJECTED = "rechazada";
+
+/** Cómo está cada máquina cada día: vale su último cambio. */
+export const getMachineStates = (changes) =>
+  new Map(
+    changes
+      .filter((row) => ![REQUESTED, REJECTED].includes(row.estado))
+      .map((row) => [cellKey(row.fecha, row.maquina), row.estado]),
+  );
+
+/** Lo último que pasó con las solicitudes de cada casilla que sigue bloqueada. */
+export const getMachineRequests = (changes) => {
+  const last = new Map(changes.map((row) => [cellKey(row.fecha, row.maquina), row]));
+  return {
+    pending: new Map([...last].filter(([, row]) => row.estado === REQUESTED)),
+    rejected: new Map([...last].filter(([, row]) => row.estado === REJECTED)),
+  };
 };
 
 /** Bloqueada: ese día la máquina se anuló por no mantención. */

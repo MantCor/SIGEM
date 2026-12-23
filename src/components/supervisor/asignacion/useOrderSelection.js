@@ -28,8 +28,8 @@ export function useOrderSelection(orders) {
       ...filters,
       [key]: value,
       // Una unidad es de una máquina o de un servicio, nunca de los dos.
-      ...(key === "machine" ? { service: "", unit: "" } : {}),
-      ...(key === "service" ? { machine: "", unit: "" } : {}),
+      ...(key === "machine" ? { service: "", unit: [] } : {}),
+      ...(key === "service" ? { machine: "", unit: [] } : {}),
     };
     const visible = new Set(filterOrders(orders, next).map((order) => Number(order.code)));
     setFilters(next);
@@ -41,7 +41,9 @@ export function useOrderSelection(orders) {
   return {
     filters,
     change,
-    active: Object.keys(NO_FILTERS).some((key) => filters[key] !== NO_FILTERS[key]),
+    active: Object.keys(NO_FILTERS).some((key) =>
+      Array.isArray(filters[key]) ? filters[key].length > 0 : filters[key] !== NO_FILTERS[key],
+    ),
     reset: () => {
       setMarked(selected);
       setFilters(NO_FILTERS);

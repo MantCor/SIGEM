@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listMachinePlan, saveMachinePlan } from "@/utils/APIdb";
-import { cellKey, getMachineLabel, splitCellKey } from "@/utils/maintenancePlan";
+import { getMachineLabel, getMachineStates, splitCellKey } from "@/utils/maintenancePlan";
 import { formatDayNumeric } from "@/utils/dateRange";
 
 const SAVE_DELAY = 700;
@@ -42,9 +42,7 @@ export function useMachineMarks({ states, changes }, user) {
       // Si otra persona bloqueó la máquina mientras tanto, vale el bloqueo.
       const dates = batch.map(({ fecha }) => fecha).sort();
       const latest = await listMachinePlan({ from: dates[0], to: dates.at(-1) });
-      const current = new Map(
-        latest.changes.map((row) => [cellKey(row.fecha, row.maquina), row.estado]),
-      );
+      const current = getMachineStates(latest.changes);
       const blocked = batch.filter(({ key }) => current.get(key) === "sin");
       const allowed = batch.filter((item) => !blocked.includes(item));
       await saveMachinePlan(

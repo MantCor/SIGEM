@@ -2,7 +2,7 @@
  * Planificado: el plan de mantención de los días elegidos en el calendario.
  *
  * - Seguimiento: cómo va el plan, órdenes por máquina y cronología de un día.
- * - Planificar: máquinas con mantención, pautas y trabajos extra.
+ * - Planificar: máquinas con mantención y sus pautas.
  * - Historial: quién cambió qué.
  */
 
@@ -29,6 +29,7 @@ import { getMachineKey, isAssignedOrder, isExtra, listMachineKeys } from "@/util
 import ChangePlanDialog from "@/components/planificacion/ChangePlanDialog";
 import PlanHistory from "@/components/planificacion/PlanHistory";
 import PlanningView from "@/components/planificacion/PlanningView";
+import UnlockRequests from "@/components/planificacion/UnlockRequests";
 import RangeCalendar, { DateRangeField } from "@/components/planificacion/RangeCalendar";
 import { useMachineMarks } from "@/components/planificacion/useMachineMarks";
 import { useMachinePlan } from "@/components/planificacion/useMachinePlan";
@@ -1138,6 +1139,16 @@ export default function Planificado() {
         return () => window.removeEventListener("orders:changed", loadData);
     }, [loadData]);
 
+    // Cuando otra persona anula o quita una anulación, también cambian sus pautas.
+    const blockedCells = [...machinePlan.states].filter(([, state]) => state === "sin").map(([key]) => key).join();
+    const lastBlocked = useRef(null);
+    useEffect(() => {
+        if (machinePlan.loading) return;
+        const before = lastBlocked.current;
+        lastBlocked.current = { range, blockedCells };
+        if (before?.range === range && before.blockedCells !== blockedCells) loadData();
+    }, [machinePlan.loading, range, blockedCells, loadData]);
+
     useEffect(() => {
         if (!planNotice) return undefined;
         const timer = setTimeout(() => setPlanNotice(""), 6000);
@@ -1929,6 +1940,8 @@ export default function Planificado() {
 
     return (
         <div className="space-y-5 p-2 sm:p-4">
+            {isAdmin ? <UnlockRequests orders={allOrders} user={activeUser} onDone={setPlanNotice} /> : null}
+
             {/* Sección y acciones del día */}
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="segmented w-full *:flex-1 sm:w-auto" role="group" aria-label="Sección">

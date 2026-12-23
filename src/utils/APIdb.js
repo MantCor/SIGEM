@@ -6,7 +6,15 @@
 import { getPdfCode, getSpecialities, setCustomSpecialities } from "./specialities";
 import { cleanName, getNameKey } from "@/utils/names";
 import { BUILT_IN_ROLES, VIEWS } from "@/utils/views";
-import { getMachineKey, getMachineLabel, getPlannedISO } from "@/utils/maintenancePlan";
+import {
+  getMachineKey,
+  getMachineLabel,
+  getMachineRequests,
+  getMachineStates,
+  getPlannedISO,
+  isBlocked,
+  splitCellKey,
+} from "@/utils/maintenancePlan";
 import { isOrderChecklistEmpty } from "@/utils/orderFilters";
 import { supabase } from "@/utils/supabase";
 import { createClient } from "@supabase/supabase-js";
@@ -2646,8 +2654,11 @@ const addToHistory = (info, entry) => {
 const listBlockedMachines = async (day) => {
   try {
     const { changes } = await listMachinePlan({ from: day, to: day });
-    const states = new Map(changes.map((row) => [row.maquina, row.estado]));
-    return new Set([...states.keys()].filter((key) => states.get(key) === "sin"));
+    return new Set(
+      [...getMachineStates(changes)]
+        .filter(([, state]) => state === "sin")
+        .map(([key]) => splitCellKey(key).maquina),
+    );
   } catch {
     return new Set();
   }
@@ -2681,7 +2692,7 @@ export async function planOrders(orderCodes, { maintainer, date, reason, by, ext
       const entersDay = requestedDate ? plannedISO !== planDay : !plannedISO;
       if (entersDay && blocked.has(getMachineKey(order))) {
         throw new Error(
-          `${getMachineLabel(getMachineKey(order))} está bloqueada por no mantención ese día. Para usarla, quita la anulación en Planificado.`,
+          `${getMachineLabel(getMachineKey(order))} está bloqueada por no mantención ese día. Antes hay que quitar la anulación en Planificado.`,
         );
       }
       const info = order.info || {};
@@ -2737,119 +2748,6 @@ export async function planOrders(orderCodes, { maintainer, date, reason, by, ext
   );
 }
 
-// Las órdenes que vienen del PDF traen su propio número. Los trabajos que se
-// escriben en SIGEM usan uno aparte para no chocar con ellas.
-const EXTRA_CODE_START = 900000001;
-const EXTRA_CODE_ATTEMPTS = 5;
-
-/**
- * Crea un trabajo que no viene de una pauta y lo deja planificado.
- * @param {{ title, unit, speciality: {id, name, code}, date: string, maintainer: {code, name}, hours: number, tasks: {text: string, annex?: string}[], by: object }} work
- */
-export async function createExtraOrder({
-  title,
-  unit,
-  speciality,
-  date,
-  maintainer,
-  hours,
-  tasks,
-  by,
-}) {
-  requireConnection("crear un trabajo extra");
-  const plannedDate = toPlanDate(parseChileDateString(date));
-  const steps = tasks.length ? tasks : [{ text: title }];
-  // El anexo de una tarea va en su misma posición, como en las pautas.
-  const annexes = steps.map((step) => step.annex || "");
-  while (annexes.length && !annexes.at(-1)) annexes.pop();
-  const entry = {
-    fecha_asignacion: plannedDate,
-    asignado_a_code: Number(maintainer.code),
-    asignado_a_name: maintainer.name,
-    asignado_por_code: by?.code ?? null,
-    asignado_por_name: by?.name ?? null,
-    timestamp: nowISO(),
-    accion: "creada",
-    extra: true,
-  };
-  const info = {
-    Descripcion: title,
-    "N Unidad": unit,
-    Especialidad: speciality.code || speciality.name,
-    Especialidad_id: speciality.id,
-    "F inicial": plannedDate.replace(/\/20(\d\d)$/, "/$1"),
-    "Frec. Dias": null,
-    Clase: "TRABAJO EXTRA",
-    trabajo_extra: true,
-    prioridad: 3,
-    h_estimadas: hours,
-    hs_reales: 0,
-    fecha_inicio: null,
-    fecha_fin: null,
-    status: 0,
-    obs_anulada: null,
-    code_orden_anulada: null,
-    checkListDict: {},
-    asignado_a_code: entry.asignado_a_code,
-    asignado_a_name: entry.asignado_a_name,
-    asignado_por_code: entry.asignado_por_code,
-    asignado_por_name: entry.asignado_por_name,
-    Fecha_Asignada: plannedDate,
-    fecha_asignacion: plannedDate,
-    fecha_planificada: plannedDate,
-    historial_asignaciones: [entry],
-    asignaciones: [entry],
-  };
-  const taskRows = {
-    data: steps.map((step) => ({
-      Taller: speciality.code || "",
-      Descripcion: step.text,
-      "Hs Estim": Math.round((hours / steps.length) * 100) / 100,
-      status: 0,
-      init_task: null,
-      end_task: null,
-    })),
-    Tasks_N: steps.length,
-    h_estimadas: hours,
-  };
-
-  try {
-    const [last] = throwIfError(
-      await supabase
-        .from("orders")
-        .select("code")
-        .gte("code", EXTRA_CODE_START)
-        .order("code", { ascending: false })
-        .limit(1),
-    );
-    let code = last ? toInt(last.code) + 1 : EXTRA_CODE_START;
-    for (let attempt = 1; ; attempt += 1) {
-      const response = await supabase
-        .from("orders")
-        .insert({
-          code,
-          info: { ...info, "Numero orden": String(code) },
-          tasks: taskRows,
-          protocolos: annexes,
-          updated_at: nowISO(),
-        })
-        .select();
-      // Otra persona pudo tomar el mismo número recién.
-      if (response.error?.code === "23505" && attempt < EXTRA_CODE_ATTEMPTS) {
-        code += 1;
-        continue;
-      }
-      const [saved] = throwIfError(response) || [];
-      if (!saved) throw Object.assign(new Error("sin permiso"), { status: 403 });
-      await mergeOrdersIntoCache([saved]);
-      notifyOrdersChanged("extra-order-created");
-      return saved;
-    }
-  } catch (err) {
-    throw toRejection(err);
-  }
-}
-
 // --- MÁQUINAS CON MANTENCIÓN ---
 
 /**
@@ -2877,11 +2775,60 @@ export async function listMachinePlan({ from, to }) {
 }
 
 /**
- * @param {Array<{ fecha: string, maquina: string, estado: "con"|"sin"|"quitada", motivo?: string }>} changes
+ * Solicitudes pendientes para quitar una anulación, de hoy en adelante. Las que
+ * se pidieron juntas se responden juntas. Trae también el plan de esos días.
  */
-export async function saveMachinePlan(changes, { reason, by } = {}) {
+export async function listUnlockRequests() {
+  const none = { requests: [], changes: [] };
+  if (!navigator.onLine) return none;
+  const asked = await fetchAllInChunks((start, end) =>
+    supabase
+      .from("plan_maquinas")
+      .select("*")
+      .eq("estado", "solicitada")
+      .gte("fecha", formatChileISODate())
+      .order("id", { ascending: true })
+      .range(start, end),
+  ).catch((err) => {
+    if (isMissingInDatabase(err)) return [];
+    throw err;
+  });
+  if (!asked.length) return none;
+  const dates = asked.map((row) => row.fecha).sort();
+  const { changes } = await listMachinePlan({ from: dates[0], to: dates.at(-1) });
+  const groups = new Map();
+  for (const [key, row] of getMachineRequests(changes).pending) {
+    const id = [row.created_at, row.por_code, row.motivo].join("|");
+    const group = groups.get(id) ?? { id, by: row.por_name, at: row.created_at, reason: row.motivo, keys: [] };
+    group.keys.push(key);
+    groups.set(id, group);
+  }
+  return { requests: [...groups.values()], changes };
+}
+
+/**
+ * Una máquina bloqueada solo cambia con `unlock`: así una pantalla que quedó
+ * atrasada no quita sin querer una anulación.
+ *
+ * @param {Array<{ fecha: string, maquina: string, estado: "con"|"sin"|"quitada"|"solicitada"|"rechazada", motivo?: string }>} changes
+ */
+export async function saveMachinePlan(changes, { reason, by, unlock = false } = {}) {
   if (!changes.length) return;
   requireConnection("guardar las máquinas de la semana");
+  const opening = changes.filter(({ estado }) => ["con", "quitada"].includes(estado));
+  if (opening.length && !unlock) {
+    const dates = opening.map(({ fecha }) => fecha).sort();
+    const states = getMachineStates(
+      (await listMachinePlan({ from: dates[0], to: dates.at(-1) })).changes,
+    );
+    const blocked = opening.find(({ fecha, maquina }) => isBlocked({ states }, fecha, maquina));
+    if (blocked) {
+      window.dispatchEvent(new Event("machine-plan:changed"));
+      throw new Error(
+        `${getMachineLabel(blocked.maquina)} se bloqueó por no mantención mientras tanto. Antes hay que quitar la anulación.`,
+      );
+    }
+  }
   try {
     throwIfError(
       await supabase.from("plan_maquinas").insert(
@@ -2897,6 +2844,28 @@ export async function saveMachinePlan(changes, { reason, by } = {}) {
     throw isMissingInDatabase(err) ? new Error(MIGRATION_HINT) : toRejection(err);
   }
   window.dispatchEvent(new Event("machine-plan:changed"));
+}
+
+const PLAN_REFRESH = 60000;
+
+/**
+ * Llama a `refresh` cuando el plan de máquinas pudo cambiar: aquí mismo, o por
+ * otra persona al volver a la pestaña y cada minuto. Devuelve cómo detenerlo.
+ */
+export function watchMachinePlan(refresh) {
+  const whenVisible = () => {
+    if (document.visibilityState === "visible") refresh();
+  };
+  const timer = setInterval(whenVisible, PLAN_REFRESH);
+  window.addEventListener("machine-plan:changed", refresh);
+  window.addEventListener("online", refresh);
+  document.addEventListener("visibilitychange", whenVisible);
+  return () => {
+    clearInterval(timer);
+    window.removeEventListener("machine-plan:changed", refresh);
+    window.removeEventListener("online", refresh);
+    document.removeEventListener("visibilitychange", whenVisible);
+  };
 }
 
 /**

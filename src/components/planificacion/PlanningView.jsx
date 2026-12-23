@@ -1,13 +1,14 @@
-/** Planificación de pautas: máquinas con mantención, pautas y trabajos extra. */
+/** Planificación: qué máquinas tienen mantención cada día y sus pautas. */
 import { useMemo, useState } from "react";
 import ChangeMachineDialog from "./ChangeMachineDialog";
-import ExtraWorkDialog from "./ExtraWorkDialog";
 import MachineBoard from "./MachineBoard";
 import NoMaintenanceDialog from "./NoMaintenanceDialog";
 import PautasPlanner from "./PautasPlanner";
 import RangeCalendar, { DateRangeField } from "./RangeCalendar";
 import UnlockDialog from "./UnlockDialog";
-import { countPlanned, splitCellKey } from "@/utils/maintenancePlan";
+import { useUnlockRequests } from "@/Context/UnlockRequestsContext";
+import { cellKey, countPlanned, splitCellKey } from "@/utils/maintenancePlan";
+import { formatChileISODate } from "@/utils/timezone";
 
 export default function PlanningView({
   range,
@@ -26,7 +27,7 @@ export default function PlanningView({
   // Casillas elegidas para anular; null cuando no se está anulando.
   const [blocking, setBlocking] = useState(null);
   const [confirmingBlock, setConfirmingBlock] = useState(false);
-  const [extraDate, setExtraDate] = useState(null);
+  const { requests, plan: requestsPlan } = useUnlockRequests();
   const [unlocking, setUnlocking] = useState(null);
   const [changing, setChanging] = useState(null);
 
@@ -48,6 +49,30 @@ export default function PlanningView({
     }
     return counts;
   }, [planned]);
+  /** Cómo está una máquina un día. Lo usan la tabla y la lista de pautas. */
+  const getCell = (day, machine) => {
+    const key = cellKey(day, machine);
+    const count = planned.get(key) || 0;
+    const mark = machineMarks.marks.get(key);
+    const saved = plan.states.get(key);
+    const locked = mark === undefined && saved === "sin";
+    // Con pautas planificadas la máquina se detiene, aunque nadie la haya marcado.
+    const on = !locked && (count > 0 || (mark ?? saved === "con"));
+    return { key, count, locked, requested: locked && plan.requests.pending.has(key), on };
+  };
+
+  // Días de hoy en adelante en que cada máquina tiene mantención: ahí van sus
+  // pautas. Sin la tabla de máquinas no hay marcas, así que valen todos.
+  const today = formatChileISODate();
+  const openDays = days.filter((day) => day >= today);
+  const machineDays = new Map(
+    machines
+      .map((machine) => [machine, openDays.filter((day) => !plan.available || getCell(day, machine).on)])
+      .filter(([, list]) => list.length),
+  );
+  // Si un supervisor ya pidió quitar esa anulación, se le responde.
+  const request = unlocking && requests.find(({ keys }) => keys.includes(cellKey(unlocking.day, unlocking.machine)));
+
   const calendarProps = { value: range, onChange: onRangeChange, counts: dayCounts };
 
   return (
@@ -66,10 +91,11 @@ export default function PlanningView({
         }
         days={days}
         machines={machines}
-        planned={planned}
+        getCell={getCell}
         plan={plan}
         machineMarks={machineMarks}
         storageKey={storageKey}
+        isAdmin={user?.role === "admin"}
         blocking={blocking}
         onBlockingChange={setBlocking}
         onBlock={() => setConfirmingBlock(true)}
@@ -78,23 +104,20 @@ export default function PlanningView({
       />
       <div className="mt-12 border-t border-line-strong pt-8">
         <PautasPlanner
-          days={days}
-          machines={machines}
+          openDays={openDays}
+          machineDays={machineDays}
           orders={orders}
           maintainers={maintainers}
           plan={plan}
           fixedSpeciality={fixedSpeciality}
           storageKey={storageKey}
           user={user}
-          onUnlock={setUnlocking}
-          onNewExtra={setExtraDate}
           onDone={onDone}
         />
       </div>
       {confirmingBlock ? (
         <NoMaintenanceDialog
           cells={blocking}
-          machines={machines}
           orders={orders}
           canSavePlan={plan.available && !plan.offline}
           onlySpeciality={Boolean(fixedSpeciality)}
@@ -109,11 +132,12 @@ export default function PlanningView({
       ) : null}
       {unlocking ? (
         <UnlockDialog
-          cell={unlocking}
+          cell={request ? undefined : unlocking}
+          request={request}
           days={days}
           machines={machines}
           orders={orders}
-          plan={plan}
+          plan={request ? requestsPlan : plan}
           user={user}
           onClose={() => setUnlocking(null)}
           onDone={(message) => {
@@ -134,20 +158,6 @@ export default function PlanningView({
           onClose={() => setChanging(null)}
           onDone={(message) => {
             setChanging(null);
-            onDone(message);
-          }}
-        />
-      ) : null}
-      {extraDate !== null ? (
-        <ExtraWorkDialog
-          orders={orders}
-          maintainers={maintainers}
-          initialDate={extraDate}
-          fixedSpeciality={fixedSpeciality}
-          user={user}
-          onClose={() => setExtraDate(null)}
-          onDone={(message) => {
-            setExtraDate(null);
             onDone(message);
           }}
         />

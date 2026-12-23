@@ -6,10 +6,10 @@ import {
   extractOrderWeekInfo,
   getAvailableUnits,
   getOrderAssignmentInfo,
+  getOrderUnidad,
   matchesMachine,
   matchesSearchTerm,
   matchesService,
-  matchesUnit,
   parseAnyOrderDate,
 } from "@/utils/orderFilters";
 import { parseChileDateString, startOfChileDay } from "@/utils/timezone";
@@ -158,16 +158,17 @@ export const NO_FILTERS = {
   week: "all",
   machine: "",
   service: "",
-  unit: "",
-  frequency: "",
+  // Unidad y frecuencia aceptan varias; vacías son todas.
+  unit: [],
+  frequency: [],
 };
 
 const TESTS = {
   week: (order, value) => value === "all" || getWeek(order)?.key === value,
   machine: matchesMachine,
   service: matchesService,
-  unit: matchesUnit,
-  frequency: (order, value) => !value || getFrequency(order) === value,
+  unit: (order, values) => !values.length || values.includes(getOrderUnidad(order)),
+  frequency: (order, values) => !values.length || values.includes(getFrequency(order)),
   search: matchesSearchTerm,
 };
 

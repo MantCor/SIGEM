@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "@/Context/AuthContext";
 import { useChecklistWork } from "@/Context/ChecklistContext";
+import { useUnlockRequests } from "@/Context/UnlockRequestsContext";
 import { VIEWS, getHome } from "@/utils/views";
 import ThemeMenu from "@/Layout/ThemeMenu";
 
@@ -247,6 +248,7 @@ export default function Header() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, logout } = useAuth();
   const checklist = useChecklistWork();
+  const { requests } = useUnlockRequests();
 
   const [showLogoutWarning, setShowLogoutWarning] = useState(false);
 
@@ -355,6 +357,12 @@ export default function Header() {
         {tab.label}
         {tab.id === "checklist" && checklist.completed.length ? (
           <span className="tag bg-warn-soft text-warn-ink">Pendiente</span>
+        ) : null}
+        {isMetricas && tab.id === "planificado" && requests.length ? (
+          <span className="tag bg-warn-soft text-warn-ink" title="Solicitudes por responder">
+            {requests.length}
+            <span className="sr-only"> por responder</span>
+          </span>
         ) : null}
       </button>
     );

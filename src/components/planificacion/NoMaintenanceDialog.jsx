@@ -17,6 +17,7 @@ import {
   getSpecialityId,
   getStatus,
   getTitle,
+  groupCells,
   isExtra,
   shouldCancel,
   splitCellKey,
@@ -27,7 +28,6 @@ const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 export default function NoMaintenanceDialog({
   cells,
-  machines,
   orders,
   canSavePlan,
   onlySpeciality,
@@ -43,12 +43,7 @@ export default function NoMaintenanceDialog({
 
   const affected = useMemo(() => findAffected(orders, cells), [orders, cells]);
   const chosen = [...cells].sort().map(splitCellKey);
-  const summary = machines
-    .map((machine) => ({
-      machine,
-      days: chosen.filter(({ maquina }) => maquina === machine).map(({ fecha }) => fecha),
-    }))
-    .filter(({ days }) => days.length);
+  const summary = groupCells(cells);
   const willCancel = (order) => choices[order.code] ?? shouldCancel(order);
   const toCancel = affected.open.filter(willCancel);
   const toRelease = affected.open.filter(

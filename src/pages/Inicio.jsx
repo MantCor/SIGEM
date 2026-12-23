@@ -3,6 +3,7 @@
  */
 import { Link } from "react-router";
 import { useAuth } from "@/Context/AuthContext";
+import { useUnlockRequests } from "@/Context/UnlockRequestsContext";
 
 const MODULES = [
   {
@@ -25,6 +26,7 @@ const MODULES = [
 
 export default function Inicio() {
   const { user } = useAuth();
+  const { requests } = useUnlockRequests();
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:py-14">
@@ -61,7 +63,14 @@ export default function Inicio() {
             </span>
             <ul className="mt-4 space-y-1 text-sm text-slate-700">
               {module.items.map((item) => (
-                <li key={item}>{item}</li>
+                <li key={item}>
+                  {item}
+                  {item === "Planificado" && requests.length ? (
+                    <span className="tag ml-2 bg-warn-soft text-warn-ink">
+                      {requests.length} {requests.length === 1 ? "solicitud" : "solicitudes"} por responder
+                    </span>
+                  ) : null}
+                </li>
               ))}
             </ul>
           </Link>

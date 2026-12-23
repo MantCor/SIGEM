@@ -1,5 +1,9 @@
-/** Lista de pautas sin planificar: se eligen y se les pone fecha y persona. */
+/**
+ * Pautas sin planificar de las máquinas marcadas en la tabla. Cada una solo se
+ * puede poner en un día en que su máquina tiene mantención.
+ */
 import { useMemo, useState } from "react";
+import MultiSelect from "@/components/MultiSelect";
 import { Field, inputClass } from "@/components/metricas/controls";
 import {
   cancelOrders,
@@ -8,7 +12,7 @@ import {
   planOrders,
   saveMachinePlan,
 } from "@/utils/APIdb";
-import { formatDayNumeric, formatISO, isWeekend } from "@/utils/dateRange";
+import { formatDayNumeric, formatDayShort, formatISO, isWeekend } from "@/utils/dateRange";
 import {
   cellKey,
   getEstimatedHours,
@@ -19,7 +23,6 @@ import {
   getStatus,
   getTitle,
   isAssignedOrder,
-  isBlocked,
   isExtra,
   sumHours,
 } from "@/utils/maintenancePlan";
@@ -29,29 +32,26 @@ import { formatChileISODate } from "@/utils/timezone";
 import { useSessionState } from "@/utils/useSessionState";
 
 const PAGE = 50;
-const MARKED = "marked";
+const FIELD_LABEL = "text-xs font-medium text-ink-2";
 const CANCEL_REASONS = ["FALTA REPUESTO", "NO MANTENCION", "OTRO"];
 
 export default function PautasPlanner({
-  days,
-  machines,
+  openDays,
+  machineDays,
   orders,
   maintainers,
   plan,
   fixedSpeciality,
   storageKey,
   user,
-  onUnlock,
-  onNewExtra,
   onDone,
 }) {
   const specialities = useSpecialities();
-  const today = formatChileISODate();
-  const openDays = days.filter((day) => day >= today);
 
   const [machine, setMachine] = useState("");
   const [speciality, setSpeciality] = useState(String(fixedSpeciality ?? ""));
-  const [frequency, setFrequency] = useState("");
+  const [units, setUnits] = useState([]);
+  const [frequencies, setFrequencies] = useState([]);
   const [search, setSearch] = useState("");
   // La selección se conserva al cambiar de días, de sección o de pantalla.
   const [selectedCodes, setSelectedCodes] = useSessionState(`${storageKey}_pautas`, [], Array.isArray);
@@ -67,42 +67,53 @@ export default function PautasPlanner({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const chosenDate = openDays.includes(date) ? date : openDays[0] ?? "";
-  const markedMachines = useMemo(
-    () =>
-      new Set(
-        machines.filter((key) => days.some((day) => plan.states.get(cellKey(day, key)) === "con")),
-      ),
-    [machines, days, plan],
-  );
-  // Si ya se marcaron máquinas, se parte por ellas.
-  const machineFilter = machine || (markedMachines.size ? MARKED : "all");
-
   const pending = useMemo(
     () =>
       orders
         .filter((order) => getStatus(order) === 0 && !isAssignedOrder(order))
-        .map((order) => ({ order, due: getOrderExpirationDetails(order)?.dueDate ?? null }))
+        .map((order) => ({
+          order,
+          machine: getMachineKey(order),
+          due: getOrderExpirationDetails(order)?.dueDate ?? null,
+        }))
         .sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity) || a.order.code - b.order.code),
     [orders],
   );
-  const frequencies = useMemo(
-    () => [...new Set(pending.map(({ order }) => getFrequency(order)).filter(Boolean))].sort((a, b) => a - b),
-    [pending],
-  );
-  const visible = pending.filter(({ order }) => {
-    const key = getMachineKey(order);
-    return (
-      (machineFilter === "all" ||
-        (machineFilter === MARKED ? markedMachines.has(key) : key === machineFilter)) &&
-      (!speciality || String(getSpecialityId(order)) === speciality) &&
-      (!frequency || String(getFrequency(order)) === frequency) &&
-      matchesSearchTerm(order, search)
-    );
-  });
+  // Juntas por máquina y, dentro de cada una, primero las que vencen antes.
+  const inPlan = [...machineDays.keys()].flatMap((key) => pending.filter((item) => item.machine === key));
+  const outOfPlan = pending.length - inPlan.length;
+
+  const machineFilter = machineDays.has(machine) ? machine : "";
+  const matches = ({ order, machine: key }, except) =>
+    (!machineFilter || key === machineFilter) &&
+    (!speciality || String(getSpecialityId(order)) === speciality) &&
+    (except === "unit" || !units.length || units.includes(getOrderUnidad(order))) &&
+    (except === "frequency" || !frequencies.length || frequencies.includes(String(getFrequency(order)))) &&
+    matchesSearchTerm(order, search);
+  const visible = inPlan.filter((item) => matches(item));
+  const shown = visible.slice(0, limit);
+  const groups = [...new Set(shown.map((item) => item.machine))].map((key) => ({
+    key,
+    items: shown.filter((item) => item.machine === key),
+  }));
+  const countBy = (except, getValue) => {
+    const counts = new Map();
+    for (const item of inPlan) {
+      const value = matches(item, except) && getValue(item.order);
+      if (value) counts.set(value, (counts.get(value) || 0) + 1);
+    }
+    return [...counts];
+  };
+  const unitOptions = countBy("unit", getOrderUnidad)
+    .map(([value, count]) => ({ value, label: value, count }))
+    .sort((a, b) => a.label.localeCompare(b.label, "es"));
+  const frequencyLabel = (value) => (Number(value) === 1 ? "Cada día" : `Cada ${value} días`);
+  const frequencyOptions = countBy("frequency", getFrequency)
+    .sort(([a], [b]) => a - b)
+    .map(([value, count]) => ({ value: String(value), label: frequencyLabel(value), count }));
 
   // Lo elegido no se pierde al filtrar, pero sí si otra persona ya lo planificó.
-  const chosen = pending.filter(({ order }) => selected.has(order.code)).map(({ order }) => order);
+  const chosen = inPlan.filter(({ order }) => selected.has(order.code)).map(({ order }) => order);
   const hidden = chosen.length - visible.filter(({ order }) => selected.has(order.code)).length;
   const allVisible =
     visible.length > 0 && visible.every(({ order }) => selected.has(order.code));
@@ -112,9 +123,10 @@ export default function PautasPlanner({
       ? maintainers.filter((m) => Number(m.speciality) === chosenSpecialities[0])
       : [];
   const maintainer = people.find((m) => String(m.code) === person);
-  const blockedMachines = [...new Set(chosen.map(getMachineKey))].filter((key) =>
-    isBlocked(plan, chosenDate, key),
-  );
+  // Solo los días en que todas las máquinas elegidas tienen mantención.
+  const chosenMachines = [...new Set(chosen.map(getMachineKey))];
+  const dates = openDays.filter((day) => chosenMachines.every((key) => machineDays.get(key).includes(day)));
+  const chosenDate = dates.includes(date) ? date : dates[0] ?? "";
 
   const toggle = (code) =>
     setSelected((prev) => {
@@ -133,11 +145,15 @@ export default function PautasPlanner({
     });
 
   const run = async (action) => {
+    const codes = chosen.map((order) => order.code);
     setBusy(true);
     setError("");
     try {
       onDone(await action());
-      setSelectedCodes([]);
+      setSelected((prev) => {
+        codes.forEach((code) => prev.delete(code));
+        return prev;
+      });
       setCancelling(false);
       setDetail("");
     } catch (err) {
@@ -153,6 +169,17 @@ export default function PautasPlanner({
       );
     }
   };
+  const emptyText = plan.loading
+    ? "Cargando…"
+    : !openDays.length
+      ? "Los días elegidos ya pasaron. Elige en el calendario hoy o un día posterior."
+      : !pending.length
+        ? "No quedan pautas por planificar. Las nuevas aparecen al cargar el PDF de órdenes."
+        : !machineDays.size
+          ? "Marca arriba, en la tabla, una máquina con mantención y aquí aparecerán sus pautas."
+          : !inPlan.length
+            ? "Las máquinas marcadas no tienen pautas pendientes."
+            : "No hay pautas con estos filtros.";
   const countText = (count) => `${count} ${count === 1 ? "pauta" : "pautas"}`;
 
   const planSelected = () =>
@@ -164,7 +191,7 @@ export default function PautasPlanner({
         ),
       );
       // Planificar una pauta implica que la máquina tiene mantención ese día.
-      const unmarked = [...new Set(chosen.map(getMachineKey))].filter(
+      const unmarked = chosenMachines.filter(
         (key) => plan.states.get(cellKey(chosenDate, key)) !== "con",
       );
       if (plan.available && !plan.offline) {
@@ -189,130 +216,136 @@ export default function PautasPlanner({
 
   return (
     <section aria-labelledby="planner-title">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-72">
-          <h2 id="planner-title" className="text-xl font-bold">
-            Pautas por planificar
-          </h2>
-          <p className="muted">
-            Es un trabajo aparte: elige pautas de la lista y asígnales una persona y uno de los días
-            del calendario.
-          </p>
-        </div>
-        <button type="button" className="btn" onClick={() => onNewExtra(chosenDate)}>
-          Nuevo trabajo extra
-        </button>
-      </div>
+      <h2 id="planner-title" className="text-xl font-bold">
+        Pautas por planificar
+      </h2>
+      <p className="muted">
+        Son las pautas de las máquinas marcadas arriba. Cada una se puede poner en los días en que su máquina
+        tiene mantención.
+      </p>
 
       <div className="card mt-4 p-0">
-        <div className="grid grid-cols-2 gap-3 p-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 p-4 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
           <Field label="Máquina">
-            <select className={inputClass} value={machineFilter} onChange={(e) => setMachine(e.target.value)}>
-              <option value="all">Todas</option>
-              {markedMachines.size ? <option value={MARKED}>Con mantención estos días</option> : null}
-              {machines.map((key) => (
+            <select
+              className={inputClass}
+              value={machineFilter}
+              onChange={(e) => {
+                setMachine(e.target.value);
+                setUnits([]);
+              }}
+            >
+              <option value="">Todas las marcadas</option>
+              {[...machineDays.keys()].map((key) => (
                 <option key={key} value={key}>
                   {getMachineLabel(key)}
                 </option>
               ))}
             </select>
           </Field>
-          <Field label="Especialidad">
-            <select
-              className={inputClass}
-              value={speciality}
-              disabled={Boolean(fixedSpeciality)}
-              onChange={(e) => setSpeciality(e.target.value)}
-            >
-              <option value="">Todas</option>
-              {specialities.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Frecuencia">
-            <select className={inputClass} value={frequency} onChange={(e) => setFrequency(e.target.value)}>
-              <option value="">Todas</option>
-              {frequencies.map((n) => (
-                <option key={n} value={n}>
-                  Cada {n} días
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Buscar">
-            <input
-              type="search"
-              className={inputClass}
-              placeholder="N° o descripción"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </Field>
+          <MultiSelect label="Unidad" labelClass={FIELD_LABEL} values={units} options={unitOptions} onChange={setUnits} />
+          <MultiSelect
+            label="Frecuencia"
+            labelClass={FIELD_LABEL}
+            values={frequencies}
+            options={frequencyOptions}
+            onChange={setFrequencies}
+          />
+          {fixedSpeciality ? null : (
+            <Field label="Especialidad">
+              <select className={inputClass} value={speciality} onChange={(e) => setSpeciality(e.target.value)}>
+                <option value="">Todas</option>
+                {specialities.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          <div className={fixedSpeciality ? "" : "col-span-2 lg:col-span-1"}>
+            <Field label="Buscar">
+              <input
+                type="search"
+                className={inputClass}
+                placeholder="N° o descripción"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </Field>
+          </div>
         </div>
 
         {visible.length === 0 ? (
-          <p className="border-t border-line p-8 text-center text-sm text-ink-2">
-            {pending.length
-              ? "No hay pautas con estos filtros."
-              : "No quedan pautas por planificar. Las nuevas aparecen al cargar el PDF de órdenes."}
-          </p>
+          <p className="border-t border-line p-8 text-center text-sm text-ink-2">{emptyText}</p>
         ) : (
           <>
             <label className="flex min-h-10 cursor-pointer items-center gap-3 border-t border-line px-4 text-sm font-medium">
               <input type="checkbox" className="size-5" checked={allVisible} onChange={toggleAll} />
               {allVisible ? "Quitar" : "Elegir"} las {visible.length} de la lista
             </label>
-            <ul className="divide-y divide-line border-t border-line">
-              {visible.slice(0, limit).map(({ order, due }) => {
-                const spec = getSpeciality(getSpecialityId(order));
-                const expired = isOrderExpired(order);
-                const tasks = order.tasks?.data || [];
-                return (
-                  <li key={order.code} className={selected.has(order.code) ? "bg-accent-soft" : ""}>
-                    <label className="flex cursor-pointer items-start gap-3 px-4 pt-3 pb-1">
-                      <input
-                        type="checkbox"
-                        className="mt-0.5 size-5 shrink-0"
-                        checked={selected.has(order.code)}
-                        onChange={() => toggle(order.code)}
-                      />
-                      <span className="min-w-0 flex-1 text-sm">
-                        <span className="font-semibold tabular-nums">{order.code}</span> {getTitle(order)}
-                        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2">
-                          {spec ? <span className={`tag border ${spec.badge}`}>{spec.name}</span> : null}
-                          {isExtra(order) ? <span className="tag bg-accent-soft text-accent-ink">Extra</span> : null}
-                          <span>{getOrderUnidad(order)}</span>
-                          {getFrequency(order) ? <span>Cada {getFrequency(order)} días</span> : null}
-                          <span>{getEstimatedHours(order)} h</span>
-                          {due ? (
-                            <span className={expired ? "font-semibold text-bad-ink" : ""}>
-                              {expired ? "Venció" : "Vence"} el {formatDayNumeric(formatChileISODate(due))}
-                            </span>
-                          ) : null}
-                        </span>
+            {groups.map(({ key, items }) => (
+              <section key={key} aria-label={getMachineLabel(key)}>
+                <h3 className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-strong bg-sunken px-4 py-2 text-sm font-bold">
+                  {getMachineLabel(key)}
+                  <span className="flex flex-wrap gap-1">
+                    {machineDays.get(key).map((day) => (
+                      <span key={day} className={`tag ${isWeekend(day) ? "bg-weekend text-weekend-ink" : "bg-accent-soft text-accent-ink"}`}>
+                        {formatDayShort(day)}
                       </span>
-                    </label>
-                    {tasks.length ? (
-                      <details className="pr-4 pb-2 pl-12 text-sm">
-                        <summary className="inline-block min-h-8 cursor-pointer py-1 text-xs font-semibold text-accent-ink">
-                          Ver {tasks.length} {tasks.length === 1 ? "tarea" : "tareas"}
-                        </summary>
-                        <ol className="list-decimal space-y-1 pb-1 pl-5 text-ink-2">
-                          {tasks.map((task, index) => (
-                            <li key={index}>{task.Descripcion}</li>
-                          ))}
-                        </ol>
-                      </details>
-                    ) : (
-                      <div className="pb-2" />
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+                    ))}
+                  </span>
+                </h3>
+                <ul className="divide-y divide-line border-t border-line">
+                  {items.map(({ order, due }) => {
+                    const spec = getSpeciality(getSpecialityId(order));
+                    const expired = isOrderExpired(order);
+                    const tasks = order.tasks?.data || [];
+                    return (
+                      <li key={order.code} className={selected.has(order.code) ? "bg-accent-soft" : ""}>
+                        <label className="flex cursor-pointer items-start gap-3 px-4 pt-3 pb-1">
+                          <input
+                            type="checkbox"
+                            className="mt-0.5 size-5 shrink-0"
+                            checked={selected.has(order.code)}
+                            onChange={() => toggle(order.code)}
+                          />
+                          <span className="min-w-0 flex-1 text-sm">
+                            <span className="font-semibold tabular-nums">{order.code}</span> {getTitle(order)}
+                            <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2">
+                              {spec ? <span className={`tag border ${spec.badge}`}>{spec.name}</span> : null}
+                              {isExtra(order) ? <span className="tag bg-accent-soft text-accent-ink">Extra</span> : null}
+                              <span>{getOrderUnidad(order)}</span>
+                              {getFrequency(order) ? <span>Cada {getFrequency(order)} días</span> : null}
+                              <span>{getEstimatedHours(order)} h</span>
+                              {due ? (
+                                <span className={expired ? "font-semibold text-bad-ink" : ""}>
+                                  {expired ? "Venció" : "Vence"} el {formatDayNumeric(formatChileISODate(due))}
+                                </span>
+                              ) : null}
+                            </span>
+                          </span>
+                        </label>
+                        {tasks.length ? (
+                          <details className="pr-4 pb-2 pl-12 text-sm">
+                            <summary className="inline-block min-h-8 cursor-pointer py-1 text-xs font-semibold text-accent-ink">
+                              Ver {tasks.length} {tasks.length === 1 ? "tarea" : "tareas"}
+                            </summary>
+                            <ol className="list-decimal space-y-1 pb-1 pl-5 text-ink-2">
+                              {tasks.map((task, index) => (
+                                <li key={index}>{task.Descripcion}</li>
+                              ))}
+                            </ol>
+                          </details>
+                        ) : (
+                          <div className="pb-2" />
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
             {visible.length > limit ? (
               <div className="border-t border-line p-3 text-center">
                 <button type="button" className="btn" onClick={() => setLimit((n) => n + PAGE)}>
@@ -322,6 +355,13 @@ export default function PautasPlanner({
             ) : null}
           </>
         )}
+
+        {outOfPlan && !plan.loading ? (
+          <p className="border-t border-line px-4 py-3 text-sm text-ink-2">
+            {outOfPlan === 1 ? "Otra pauta es de una máquina" : `Otras ${outOfPlan} pautas son de máquinas`} sin mantención
+            estos días. Para {outOfPlan === 1 ? "verla" : "verlas"}, marca {outOfPlan === 1 ? "su máquina" : "sus máquinas"} arriba.
+          </p>
+        ) : null}
 
         {chosen.length ? (
           <div className="sticky bottom-0 z-20 space-y-3 rounded-b-xl border-t border-line-strong bg-surface p-4 shadow-lg">
@@ -363,9 +403,9 @@ export default function PautasPlanner({
               <div className="grid grid-cols-2 items-end gap-3 lg:flex">
                 <div className="lg:w-44">
                   <Field label="Fecha">
-                    <select className={inputClass} value={chosenDate} onChange={(e) => setDate(e.target.value)} disabled={busy || !openDays.length}>
-                      {openDays.length ? null : <option value="">Sin días disponibles</option>}
-                      {openDays.map((day) => (
+                    <select className={inputClass} value={chosenDate} onChange={(e) => setDate(e.target.value)} disabled={busy || !dates.length}>
+                      {dates.length ? null : <option value="">Sin días en común</option>}
+                      {dates.map((day) => (
                         <option key={day} value={day}>
                           {formatISO(day, { weekday: "long", day: "numeric", month: "short" })}
                           {isWeekend(day) ? " (horario especial)" : ""}
@@ -404,34 +444,19 @@ export default function PautasPlanner({
                 <button type="button" className="btn text-bad-ink lg:ml-auto" onClick={() => setCancelling(true)} disabled={busy}>
                   Anular
                 </button>
-                <button type="button" className="btn btn-primary" onClick={planSelected} disabled={busy || !maintainer || !chosenDate || blockedMachines.length > 0}>
+                <button type="button" className="btn btn-primary" onClick={planSelected} disabled={busy || plan.loading || !maintainer || !chosenDate}>
                   {busy ? "Guardando…" : "Planificar"}
                 </button>
               </div>
             )}
-            {!openDays.length && !cancelling ? (
+            {!dates.length && !cancelling ? (
               <p className="text-sm text-warn-ink">
-                El período elegido ya pasó. Elige en el calendario uno que incluya hoy o más adelante.
+                {chosenMachines.map(getMachineLabel).join(", ")} no comparten ningún día con mantención. Planifícalas por
+                separado o márcales un mismo día en la tabla.
               </p>
             ) : null}
             {chosenSpecialities.length > 1 && !cancelling ? (
               <p className="text-sm text-warn-ink">Para planificar, elige pautas de una sola especialidad.</p>
-            ) : null}
-            {blockedMachines.length && !cancelling ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warn-soft p-3 text-sm text-warn-ink">
-                <p>
-                  {blockedMachines.map(getMachineLabel).join(", ")}{" "}
-                  {blockedMachines.length === 1 ? "está bloqueada" : "están bloqueadas"} por no mantención ese
-                  día. Elige otra fecha o quita la anulación.
-                </p>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => onUnlock({ day: chosenDate, machine: blockedMachines[0] })}
-                >
-                  Quitar anulación{blockedMachines.length > 1 ? ` de ${getMachineLabel(blockedMachines[0])}` : ""}
-                </button>
-              </div>
             ) : null}
             {error ? (
               <p role="alert" className="rounded-lg bg-bad-soft p-3 text-sm text-bad-ink">

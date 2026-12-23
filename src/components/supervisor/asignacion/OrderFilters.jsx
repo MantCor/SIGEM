@@ -1,4 +1,5 @@
 /** Filtros de Asignar y Reasignar, con cuántas órdenes hay en cada opción. */
+import MultiSelect from "@/components/MultiSelect";
 import { MACHINES, SERVICES } from "@/utils/orderFilters";
 
 function Select({ label, value, allLabel, options, onChange }) {
@@ -65,10 +66,9 @@ export default function OrderFilters({
           options={withCounts(SERVICES, serviceCounts)}
           onChange={(value) => onChange("service", value)}
         />
-        <Select
+        <MultiSelect
           label="Unidad"
-          value={values.unit}
-          allLabel="Todas"
+          values={values.unit}
           options={units.map((item) => ({ value: item.unit, label: item.unit, count: item.count }))}
           onChange={(value) => onChange("unit", value)}
         />
@@ -83,10 +83,9 @@ export default function OrderFilters({
           }))}
           onChange={(value) => onChange("week", value || "all")}
         />
-        <Select
+        <MultiSelect
           label="Frecuencia"
-          value={values.frequency}
-          allLabel="Todas"
+          values={values.frequency}
           options={frequencies}
           onChange={(value) => onChange("frequency", value)}
         />

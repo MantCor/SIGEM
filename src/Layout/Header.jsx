@@ -3,7 +3,8 @@ import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "@/Context/AuthContext";
 import { useChecklistWork } from "@/Context/ChecklistContext";
 import { useRequests } from "@/Context/RequestsContext";
-import { getMachineLabel, getUserMachine } from "@/utils/maintenancePlan";
+import { getMachineLabel } from "@/utils/maintenancePlan";
+import { getMachineLimit } from "@/utils/people";
 import { VIEWS, getHome } from "@/utils/views";
 import ThemeMenu from "@/Layout/ThemeMenu";
 
@@ -258,12 +259,21 @@ export default function Header() {
   };
 
   const currentTabs = (() => {
-    if (!user?.role || isInicio) return [];
+    if (!user?.role || user.hasTemporaryPassword || isInicio) return [];
     if (isMetricas) {
       return ROLE_TABS.metricas.filter((tab) => !tab.onlyAdmin || user.role === "admin");
     }
     return (ROLE_TABS[user.role] || []).filter((tab) => tab.id !== "checklist" || checklist.isVisible);
   })();
+
+  const accountText = user
+    ? [
+        user.roleName || VIEWS[user.role]?.label || user.role,
+        getMachineLimit(user)?.map(getMachineLabel).join(", "),
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
 
   const activeTabId = (() => {
     if (!user) return "";
@@ -396,14 +406,13 @@ export default function Header() {
                 <div className="truncate font-semibold text-ink" title={user.name}>
                   {user.name}
                 </div>
-                <div className="truncate text-ink-2">
-                  {user.roleName || VIEWS[user.role]?.label || user.role}
-                  {getUserMachine(user) ? ` · ${getMachineLabel(getUserMachine(user))}` : null}
+                <div className="truncate text-ink-2" title={accountText}>
+                  {accountText}
                 </div>
               </div>
             ) : null}
             <ThemeMenu />
-            {user?.role === "admin" && !isInicio ? (
+            {user?.role === "admin" && !user.hasTemporaryPassword && !isInicio ? (
               <button
                 type="button"
                 className="btn px-3"

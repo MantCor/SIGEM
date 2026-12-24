@@ -181,6 +181,11 @@ create policy sigem_metricas_leer on public.usuarios
 
 -- 4. Cambio de contraseña ---------------------------------------------------
 
+-- Quien tiene una contraseña temporal crea la suya al entrar. A las personas que
+-- ya existen no se les pide; las que se agreguen después parten con una temporal.
+alter table public.usuarios add column if not exists clave_temporal boolean not null default false;
+alter table public.usuarios alter column clave_temporal set default true;
+
 -- La página no puede cambiar la contraseña de otra persona con su clave
 -- pública. Esta función lo hace en el servidor y solo para administradores.
 create extension if not exists pgcrypto with schema extensions;
@@ -212,6 +217,11 @@ begin
       using errcode = 'P0002';
   end if;
 
+  -- Si la puso otra persona, es temporal.
+  update public.usuarios
+  set clave_temporal = (id::text <> auth.uid()::text)
+  where code = p_codigo;
+
   -- Cierra las sesiones abiertas con la contraseña anterior.
   delete from auth.sessions where user_id::text = v_id;
 end
@@ -219,6 +229,51 @@ $$;
 
 revoke all on function public.cambiar_clave_usuario(integer, text) from public, anon;
 grant execute on function public.cambiar_clave_usuario(integer, text) to authenticated;
+
+-- Primer ingreso: cambia la contraseña temporal y quita la marca en un solo paso.
+create or replace function public.crear_clave_propia(p_clave text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id text := auth.uid()::text;
+begin
+  if length(coalesce(p_clave, '')) < 8 or p_clave !~ '[[:alpha:]]' or p_clave !~ '[0-9]' then
+    raise exception 'Usa al menos 8 caracteres, con una letra y un número.' using errcode = '22023';
+  end if;
+  if not exists (
+    select 1 from public.usuarios u
+    where u.id::text = v_id and u.clave_temporal and u.state is true
+  ) then
+    raise exception 'Ya creaste tu contraseña. Sal y vuelve a entrar con ella.' using errcode = '22023';
+  end if;
+  if exists (
+    select 1 from auth.users a
+    where a.id::text = v_id
+      and a.encrypted_password = extensions.crypt(p_clave, a.encrypted_password)
+  ) then
+    raise exception 'Elige una contraseña distinta de la temporal.' using errcode = '22023';
+  end if;
+
+  update auth.users
+  set encrypted_password = extensions.crypt(p_clave, extensions.gen_salt('bf')),
+      updated_at = now()
+  where id::text = v_id;
+  if not found then
+    raise exception 'Tu usuario no tiene una cuenta para iniciar sesión.' using errcode = '22023';
+  end if;
+  update public.usuarios set clave_temporal = false where id::text = v_id;
+
+  -- Cierra las demás sesiones abiertas con la temporal; esta sigue.
+  delete from auth.sessions
+  where user_id::text = v_id and id::text <> (auth.jwt() ->> 'session_id');
+end
+$$;
+
+revoke all on function public.crear_clave_propia(text) from public, anon;
+grant execute on function public.crear_clave_propia(text) to authenticated;
 
 -- 5. Especialidades propias --------------------------------------------------
 

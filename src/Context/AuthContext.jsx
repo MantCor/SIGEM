@@ -7,7 +7,7 @@ import {
   useCallback,
 } from "react";
 import { supabase } from "@/utils/supabase";
-import { getUserById, limitToMachineOf, loadSpecialities } from "@/utils/APIdb";
+import { createOwnPassword, getUserById, limitToMachinesOf, loadSpecialities } from "@/utils/APIdb";
 
 const AuthContext = createContext(null);
 
@@ -43,7 +43,9 @@ export function AuthProvider({ children }) {
       name: profile.name,
       role: profile.role,
       speciality: profile.speciality,
-      machine: profile.machine,
+      area: profile.area,
+      machines: profile.machines,
+      hasTemporaryPassword: profile.clave_temporal === true,
       roleName: profile.role_name ?? null,
       active: profile.active ?? profile.state,
     };
@@ -59,7 +61,7 @@ export function AuthProvider({ children }) {
         return null;
       }
       const mappedUser = mapProfile(profile);
-      limitToMachineOf(mappedUser);
+      limitToMachinesOf(mappedUser);
       setUser(mappedUser);
       localStorage.setItem("sigem_active_user", JSON.stringify(mappedUser));
       emitAuthUserChanged(mappedUser);
@@ -142,6 +144,16 @@ export function AuthProvider({ children }) {
     [openSession],
   );
 
+  const createPassword = useCallback(
+    async (password) => {
+      await createOwnPassword(password);
+      const { data } = await supabase.auth.getSession();
+      const profile = await getUserById(data.session?.user?.id);
+      await openSession(profile && { ...profile, clave_temporal: false });
+    },
+    [openSession],
+  );
+
   const logout = useCallback(async () => {
     await supabase.auth.signOut();
     setUser(null);
@@ -150,8 +162,8 @@ export function AuthProvider({ children }) {
   }, [emitAuthUserChanged]);
 
   const value = useMemo(
-    () => ({ user, loading, login, logout }),
-    [user, loading, login, logout],
+    () => ({ user, loading, login, logout, createPassword }),
+    [user, loading, login, logout, createPassword],
   );
 
   if (loading) {

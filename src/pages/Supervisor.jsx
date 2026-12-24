@@ -14,7 +14,7 @@ import OrdersMetrics from "@/components/metricas/OrdersMetrics";
 import Planificado from "@/components/Planificado";
 import { useAuth } from "@/Context/AuthContext";
 import { listOrdersSupervisor } from "@/utils/APIdb";
-import { getUserMachine } from "@/utils/maintenancePlan";
+import { lacksMachines } from "@/utils/people";
 
 function SupervisorMetrics() {
   const { user } = useAuth();
@@ -64,7 +64,7 @@ export default function Supervisor() {
       <Empty title="Tu cuenta no tiene especialidad">Pídele al administrador que te asigne una para ver tus pautas.</Empty>
     );
   }
-  if (getUserMachine(user) === null) return <NoMachine />;
+  if (lacksMachines(user)) return <NoMachine />;
 
   return (
     <div className="max-w-8xl">

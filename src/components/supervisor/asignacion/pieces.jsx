@@ -1,5 +1,6 @@
 /** Partes del calendario del supervisor. */
 import { hoursText, ordersText } from "@/utils/assignableOrders";
+import { getMachineLabel } from "@/utils/maintenancePlan";
 
 export function LoadError({ message, onRetry }) {
   return (
@@ -128,6 +129,11 @@ export function MaintainerList({ title, people, getMark, onPick, empty }) {
                     </span>
                     <span className={`tag ${load.tag}`}>{load.label}</span>
                   </span>
+                  {person.maintainer.machines?.length ? (
+                    <span className="block text-ink-2">
+                      {person.maintainer.machines.map(getMachineLabel).join(", ")}
+                    </span>
+                  ) : null}
                   <span className="mt-0.5 block text-ink-2">
                     {ordersText(person.count)} · {hoursText(person.hours)}
                     {person.overdue ? (

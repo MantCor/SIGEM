@@ -7,7 +7,8 @@ import { useRef, useState } from "react";
 import { getOrderRequest, planOrders, withdrawOrderRequest } from "@/utils/APIdb";
 import { getMaintainerCode, getOrderHours, maintainerLabel } from "@/utils/assignableOrders";
 import { formatDayNumeric } from "@/utils/dateRange";
-import { getStatus, sumHours } from "@/utils/maintenancePlan";
+import { getMachineKey, getMachineLabel, getStatus, sumHours } from "@/utils/maintenancePlan";
+import { canSeeMachine } from "@/utils/people";
 import ChangeRequestDialog from "./ChangeRequestDialog";
 import OrderCard from "./OrderCard";
 import OrderFilters from "./OrderFilters";
@@ -57,11 +58,16 @@ export default function DayPautas({ mode, day, orders, people, person, onPersonC
   const chosen = orders.filter((order) => selected.includes(Number(order.code)));
   const target = people.find((item) => String(item.code) === person) ?? null;
   const moving = target ? chosen.filter((order) => free || getMaintainerCode(order) !== target.code) : [];
+  const foreign = target
+    ? [...new Set(moving.map(getMachineKey))].filter((machine) => !canSeeMachine(target.maintainer, machine))
+    : [];
   const problem = chosen.some((order) => getStatus(order) === 4)
     ? "Hay pautas vencidas: pide cambiarlas de día."
     : target && !moving.length
       ? `Ya las tiene ${target.name}.`
-      : "";
+      : foreign.length
+        ? `${target.name} no trabaja en ${foreign.map(getMachineLabel).join(", ")}.`
+        : "";
 
   const run = async (action) => {
     if (running.current) return;

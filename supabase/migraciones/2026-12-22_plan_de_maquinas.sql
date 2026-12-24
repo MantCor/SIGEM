@@ -1,9 +1,9 @@
--- SIGEM: máquinas con mantención por día, con el historial de sus cambios, la
--- máquina de quienes trabajan en Autónomo y quién puede asignar, anular y mover
--- las órdenes.
+-- SIGEM: máquinas con mantención por día, con el historial de sus cambios, el
+-- área y las máquinas de cada persona, y quién puede asignar, anular y mover las
+-- órdenes.
 --
 -- OJO: al aplicarlo, los supervisores y mantenedores de Autónomo no verán pautas
--- hasta que el administrador les ponga su máquina en Usuarios.
+-- hasta que el administrador les ponga sus máquinas en Usuarios.
 --
 -- Aplicar después de 2026-12-22_roles_claves_y_especialidades.sql, que crea la
 -- función sigem_vista(). Se pega completo en Supabase Studio > SQL Editor
@@ -82,8 +82,18 @@ drop function if exists public.sigem_maquina_bloqueada(date, text);
 revoke all on public.plan_maquinas from anon, authenticated;
 grant select, insert on public.plan_maquinas to authenticated;
 
--- Quien trabaja en Autónomo (especialidad 3) tiene una sola máquina.
-alter table public.usuarios add column if not exists machine text;
+-- Área, máquinas asociadas y vínculo de cada persona. En Producción limitan lo
+-- que ve; en Mantenimiento las máquinas son solo una referencia.
+alter table public.usuarios add column if not exists area text;
+alter table public.usuarios add column if not exists machines text[];
+alter table public.usuarios add column if not exists vinculo text;
+
+alter table public.usuarios drop constraint if exists usuarios_area_check;
+alter table public.usuarios add constraint usuarios_area_check
+  check (area in ('mantenimiento', 'produccion'));
+alter table public.usuarios drop constraint if exists usuarios_vinculo_check;
+alter table public.usuarios add constraint usuarios_vinculo_check
+  check (vinculo in ('planta', 'externo'));
 
 -- Máquina de una orden según su "N Unidad". Es la misma regla de getMachineKey()
 -- en la página: una línea (FL) cuenta como la máquina que nombra.
@@ -123,41 +133,54 @@ as $$
   from partes p
 $$;
 
--- Máquina a la que se limita quien consulta: '' si es de Autónomo y le falta, y
--- nulo si no tiene límite.
-create or replace function public.sigem_maquina_propia()
-returns text
+-- Máquinas a las que se limita una persona: ninguna si es de Producción y le
+-- faltan, y nulo si no tiene límite. Es la misma regla de getMachineLimit() en la
+-- página: las pautas de Autónomo (especialidad 3) las hace Producción.
+create or replace function public.sigem_maquinas_de(p_id text)
+returns text[]
 language sql
 stable
 security definer
 set search_path = ''
 as $$
   select case
-    when u.speciality::text = '3' and u.role::text in ('supervisor', 'mantenedor')
-      then coalesce(u.machine, '')
+    when u.role::text in ('supervisor', 'mantenedor')
+      and (u.speciality::text = '3' or u.area = 'produccion')
+      then coalesce(u.machines, '{}'::text[])
   end
   from public.usuarios u
-  where u.id::text = auth.uid()::text
+  where u.id::text = p_id
   limit 1
 $$;
 
+create or replace function public.sigem_maquinas_propias()
+returns text[]
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.sigem_maquinas_de(auth.uid()::text)
+$$;
+
 revoke all on function public.sigem_maquina_orden(jsonb) from public, anon;
-revoke all on function public.sigem_maquina_propia() from public, anon;
+revoke all on function public.sigem_maquinas_de(text) from public, anon, authenticated;
+revoke all on function public.sigem_maquinas_propias() from public, anon;
 grant execute on function public.sigem_maquina_orden(jsonb) to authenticated;
-grant execute on function public.sigem_maquina_propia() to authenticated;
+grant execute on function public.sigem_maquinas_propias() to authenticated;
 
 -- Es restrictiva: se suma a los permisos que ya tenga la tabla, no da ninguno.
 -- Solo actúa si la tabla orders tiene activada la seguridad por filas (RLS).
-drop policy if exists sigem_autonomo_su_maquina on public.orders;
-create policy sigem_autonomo_su_maquina on public.orders
+drop policy if exists sigem_produccion_sus_maquinas on public.orders;
+create policy sigem_produccion_sus_maquinas on public.orders
   as restrictive for all to authenticated
   using (
-    (select public.sigem_maquina_propia()) is null
-    or public.sigem_maquina_orden(info::jsonb) = (select public.sigem_maquina_propia())
+    (select public.sigem_maquinas_propias()) is null
+    or public.sigem_maquina_orden(info::jsonb) = any ((select public.sigem_maquinas_propias())::text[])
   );
 
 -- Órdenes. Asignar una pauta es solo del supervisor de su especialidad, y a
--- alguien de esa especialidad; en Autónomo, además, de su misma máquina. Anular,
+-- alguien de esa especialidad; en Producción, además, de esa máquina. Anular,
 -- reactivar, cambiar el día de una pauta ya asignada o sacarla del plan es solo
 -- del administrador: los demás dejan una solicitud en info.solicitud. No alcanza
 -- a los procesos del servidor, que no tienen usuario.
@@ -172,10 +195,12 @@ declare
   v_dia_ahora text := coalesce(new.info ->> 'Fecha_Asignada', '');
   v_persona_antes text := coalesce(old.info ->> 'asignado_a_code', '');
   v_persona_ahora text := coalesce(new.info ->> 'asignado_a_code', '');
+  v_maquina text;
 begin
   if auth.uid() is null then
     return new;
   end if;
+  v_maquina := public.sigem_maquina_orden(new.info::jsonb);
   if v_persona_ahora <> '' and v_persona_ahora <> v_persona_antes and (
     coalesce(public.sigem_vista(), '') <> 'supervisor'
     or not exists (
@@ -185,10 +210,9 @@ begin
       where s.id::text = auth.uid()::text
         and m.code::text = v_persona_ahora
         and s.speciality::text = new.info ->> 'Especialidad_id'
-        and (
-          public.sigem_maquina_propia() is null
-          or (m.machine = s.machine and s.machine = public.sigem_maquina_orden(new.info::jsonb))
-        )
+        -- Nulo es que no tiene límite.
+        and coalesce(v_maquina = any (public.sigem_maquinas_de(s.id::text)), true)
+        and coalesce(v_maquina = any (public.sigem_maquinas_de(m.id::text)), true)
     )
   ) then
     raise exception 'Las pautas las asigna el supervisor de su especialidad, a su equipo.' using errcode = '42501';

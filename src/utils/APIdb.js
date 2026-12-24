@@ -12,11 +12,10 @@ import {
   getMachineRequests,
   getMachineStates,
   getPlannedISO,
-  getUserMachine,
   isBlocked,
-  isInTeam,
   splitCellKey,
 } from "@/utils/maintenancePlan";
+import { canSeeMachine, isInTeam } from "@/utils/people";
 import { isOrderChecklistEmpty } from "@/utils/orderFilters";
 import { supabase } from "@/utils/supabase";
 import { createClient } from "@supabase/supabase-js";
@@ -1355,7 +1354,9 @@ export async function addUser({
   role,
   roleId,
   speciality = null,
-  machine,
+  area,
+  machines,
+  link,
   active = true,
   password,
   signature = null,
@@ -1422,7 +1423,9 @@ export async function addUser({
     updated_at: timestamp,
   };
   if (roleId !== undefined) profile.role_id = roleId;
-  if (machine !== undefined) profile.machine = machine;
+  if (area !== undefined) profile.area = area;
+  if (machines !== undefined) profile.machines = machines;
+  if (link !== undefined) profile.vinculo = link;
 
   try {
     throwIfError(
@@ -1437,7 +1440,21 @@ export async function addUser({
   notifyUsersChanged("add-user");
 }
 
-/** Cambia la contraseña de otra persona. Solo funciona para administradores. */
+/** Reemplaza la contraseña temporal de quien inició sesión por una propia. */
+export async function createOwnPassword(password) {
+  requireConnection("crear tu contraseña");
+  try {
+    throwIfError(await supabase.rpc("crear_clave_propia", { p_clave: password }));
+  } catch (err) {
+    // 22023: el servidor explica qué le falta a la contraseña.
+    throw new Error(err?.code === "22023" ? err.message : describeRejection(err));
+  }
+}
+
+/**
+ * Cambia la contraseña de una persona. Solo funciona para administradores; si no
+ * es la suya, el servidor la marca como temporal.
+ */
 async function changeUserPassword(code, password) {
   requireConnection("cambiar una contraseña");
   try {
@@ -1461,7 +1478,9 @@ export async function updateUser(code, patch = {}) {
   if (patch.name !== undefined) updates.name = String(patch.name).trim();
   if (patch.role !== undefined) updates.role = String(patch.role).trim();
   if (patch.roleId !== undefined) updates.role_id = patch.roleId;
-  if (patch.machine !== undefined) updates.machine = patch.machine;
+  if (patch.area !== undefined) updates.area = patch.area;
+  if (patch.machines !== undefined) updates.machines = patch.machines;
+  if (patch.link !== undefined) updates.vinculo = patch.link;
   if (patch.active !== undefined) updates.state = !!patch.active;
   if (patch.signature !== undefined) updates.signature = patch.signature;
   if (patch.speciality !== undefined)
@@ -1503,14 +1522,13 @@ export async function updateUser(code, patch = {}) {
 
 // --- SISTEMA DE ÓRDENES Y TAREAS (Híbrido) ---
 
-// Máquina de quien inició sesión, si es de Autónomo. Se aplica aquí, al leer,
-// para que ninguna pantalla muestre pautas de otra máquina.
-let ownMachine;
-export const limitToMachineOf = (user) => {
-  ownMachine = getUserMachine(user);
+// Quien inició sesión. En Producción solo ve sus máquinas: se aplica aquí, al
+// leer, para que ninguna pantalla muestre pautas de otras.
+let reader = null;
+export const limitToMachinesOf = (user) => {
+  reader = user;
 };
-const isOwnMachine = (machine) => ownMachine === undefined || machine === ownMachine;
-const isVisible = (order) => isOwnMachine(getMachineKey(order));
+const isVisible = (order) => canSeeMachine(reader, getMachineKey(order));
 
 const readCachedOrders = async (matches = () => true) =>
   ((await getCacheItem(CACHE_ORDERS_KEY)) || []).filter((order) => isVisible(order) && matches(order));
@@ -1859,8 +1877,8 @@ const requireAdmin = (by, action) => {
   }
 };
 
-// Repartir las pautas es del supervisor, dentro de su especialidad. En Autónomo,
-// además, dentro de su máquina.
+// Repartir las pautas es del supervisor, dentro de su especialidad. En Producción,
+// además, dentro de las máquinas de ambos.
 const assertCanAssign = (order, maintainer, by) => {
   if (by?.role !== "supervisor") {
     throw new Error("Las pautas las asigna el supervisor de su especialidad.");
@@ -1869,12 +1887,15 @@ const assertCanAssign = (order, maintainer, by) => {
   if (!speciality || speciality !== toInt(by.speciality)) {
     throw new Error(`la ${order.code} no es de tu especialidad.`);
   }
-  const machine = getUserMachine(by);
-  if (machine !== undefined && machine !== getMachineKey(order)) {
-    throw new Error(`la ${order.code} no es de tu máquina.`);
+  const machine = getMachineKey(order);
+  if (!canSeeMachine(by, machine)) {
+    throw new Error(`la ${order.code} no es de tus máquinas.`);
   }
   if (!isInTeam(maintainer, by)) {
     throw new Error(`${maintainer.name} no es de tu equipo.`);
+  }
+  if (!canSeeMachine(maintainer, machine)) {
+    throw new Error(`${maintainer.name} no trabaja en ${getMachineLabel(machine)}.`);
   }
 };
 
@@ -2581,11 +2602,11 @@ export async function importDatabaseBackup(fileText) {
   const rolesToRestore = backupObj?.data?.roles || [];
   const { available: hasRoles } = await listRoles();
 
-  // Sin la actualización del servidor, los usuarios no tienen máquina.
-  const hasMachines =
+  // Sin la actualización del servidor, los usuarios no tienen área ni máquinas.
+  const hasWorkData =
     navigator.onLine &&
-    usersToRestore.some((u) => u.machine !== undefined) &&
-    !(await supabase.from("usuarios").select("machine").limit(1)).error;
+    usersToRestore.some((u) => u.machines !== undefined) &&
+    !(await supabase.from("usuarios").select("machines").limit(1)).error;
 
   const specialitiesToRestore = backupObj?.data?.specialities || [];
   const { available: hasSpecialities } = await loadSpecialities();
@@ -2616,7 +2637,9 @@ export async function importDatabaseBackup(fileText) {
           created_at: u.created_at || nowISO(),
           updated_at: nowISO(),
           ...(hasRoles ? { role_id: u.role_id ?? null } : {}),
-          ...(hasMachines ? { machine: u.machine ?? null } : {}),
+          ...(hasWorkData
+            ? { area: u.area ?? null, machines: u.machines ?? null, vinculo: u.vinculo ?? null }
+            : {}),
         })),
         { onConflict: "code" },
       );
@@ -2905,7 +2928,7 @@ export async function listMachinePlan({ from, to }) {
         .order("id", { ascending: true })
         .range(start, end),
     );
-    return { available: true, changes: changes.filter(({ maquina }) => isOwnMachine(maquina)) };
+    return { available: true, changes: changes.filter(({ maquina }) => canSeeMachine(reader, maquina)) };
   } catch (err) {
     if (isMissingInDatabase(err)) return { available: false, changes: [] };
     throw toRejection(err);

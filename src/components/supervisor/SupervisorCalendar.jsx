@@ -17,11 +17,11 @@ import {
   getMachineStates,
   getPlannedISO,
   getStatus,
-  getUserMachine,
   isAssignedOrder,
   listMachineKeys,
   splitCellKey,
 } from "@/utils/maintenancePlan";
+import { getMachineLimit } from "@/utils/people";
 import { formatChileISODate } from "@/utils/timezone";
 import { useSessionState } from "@/utils/useSessionState";
 import ChangeRequestDialog from "./asignacion/ChangeRequestDialog";
@@ -190,7 +190,7 @@ export default function SupervisorCalendar() {
             people={people}
             getMark={(code) => (String(code) === person ? "Elegido" : "")}
             onPick={({ code }) => setPerson(String(code) === person ? "" : String(code))}
-            empty={`No hay mantenedores activos en tu ${getUserMachine(user) ? "máquina" : "especialidad"}.`}
+            empty={`No hay mantenedores activos en ${getMachineLimit(user) ? "tus máquinas" : "tu especialidad"}.`}
           />
         </div>
       </div>

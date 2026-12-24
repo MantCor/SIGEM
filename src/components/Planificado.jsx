@@ -25,7 +25,8 @@ import {
 } from "@/utils/timezone";
 import { MAX_RANGE_DAYS, countDays, formatDayNumeric, formatDayShort, formatRange, getWeekRange, isInRange, isWeekend, listDays } from "@/utils/dateRange";
 import { useSessionState } from "@/utils/useSessionState";
-import { getMachineKey, isAssignedOrder, isExtra, isInTeam, listMachineKeys } from "@/utils/maintenancePlan";
+import { getMachineKey, isAssignedOrder, isExtra, listMachineKeys } from "@/utils/maintenancePlan";
+import { isInTeam } from "@/utils/people";
 import ChangePlanDialog from "@/components/planificacion/ChangePlanDialog";
 import PlanHistory from "@/components/planificacion/PlanHistory";
 import PlanningView from "@/components/planificacion/PlanningView";

@@ -1,6 +1,7 @@
 import { createHashRouter, RouterProvider, Navigate } from "react-router";
 import MainLayout from "@/Layout/MainLayout";
 import { AuthProvider, useAuth } from "@/Context/AuthContext";
+import CreatePassword from "@/pages/CreatePassword";
 import Login from "@/pages/Login";
 import Inicio from "@/pages/Inicio";
 import Admin from "@/pages/Admin";
@@ -16,6 +17,7 @@ function ProtectedRoute({ children, roles }) {
   const { user, loading } = useAuth();
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
+  if (user.hasTemporaryPassword) return <CreatePassword />;
   if (roles && !roles.includes(user.role))
     return <Navigate to={getHome(user.role)} replace />;
   return children;

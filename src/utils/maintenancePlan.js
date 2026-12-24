@@ -57,6 +57,29 @@ export const getMachineKey = (order) => {
 export const getMachineLabel = (key) =>
   MACHINES[key] || SERVICES[key] || (key === "OTRAS" ? "Otras" : key);
 
+/** Quien trabaja en Autónomo tiene una sola máquina y solo ve sus pautas. */
+export const needsMachine = (speciality) => Number(speciality) === AUTONOMOUS;
+
+/**
+ * Máquina a la que se limita una persona: null si le falta y undefined si no
+ * tiene límite (otra especialidad, o el servidor aún no guarda la máquina).
+ */
+export const getUserMachine = (user) =>
+  ["supervisor", "mantenedor"].includes(user?.role) && needsMachine(user.speciality)
+    ? user.machine === undefined
+      ? undefined
+      : user.machine || null
+    : undefined;
+
+/** Si alguien es del equipo de quien supervisa: misma especialidad y máquina. */
+export const isInTeam = (person, supervisor) => {
+  const machine = getUserMachine(supervisor);
+  return (
+    Number(person?.speciality) === Number(supervisor?.speciality) &&
+    (machine === undefined || person.machine === machine)
+  );
+};
+
 /** Las máquinas de siempre y las demás que aparezcan en las órdenes. */
 export const listMachineKeys = (orders) => {
   const found = new Set(orders.map(getMachineKey));

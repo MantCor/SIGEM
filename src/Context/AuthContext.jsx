@@ -7,7 +7,7 @@ import {
   useCallback,
 } from "react";
 import { supabase } from "@/utils/supabase";
-import { getUserById, loadSpecialities } from "@/utils/APIdb";
+import { getUserById, limitToMachineOf, loadSpecialities } from "@/utils/APIdb";
 
 const AuthContext = createContext(null);
 
@@ -43,6 +43,7 @@ export function AuthProvider({ children }) {
       name: profile.name,
       role: profile.role,
       speciality: profile.speciality,
+      machine: profile.machine,
       roleName: profile.role_name ?? null,
       active: profile.active ?? profile.state,
     };
@@ -58,6 +59,7 @@ export function AuthProvider({ children }) {
         return null;
       }
       const mappedUser = mapProfile(profile);
+      limitToMachineOf(mappedUser);
       setUser(mappedUser);
       localStorage.setItem("sigem_active_user", JSON.stringify(mappedUser));
       emitAuthUserChanged(mappedUser);

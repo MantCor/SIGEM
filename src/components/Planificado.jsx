@@ -2,7 +2,7 @@
  * Planificado: el plan de mantención de los días elegidos en el calendario.
  *
  * - Seguimiento: cómo va el plan, órdenes por máquina y cronología de un día.
- * - Planificar: máquinas con mantención y sus pautas.
+ * - Definir mantenciones: máquinas con mantención cada día (administrador).
  * - Historial: quién cambió qué.
  */
 
@@ -25,7 +25,7 @@ import {
 } from "@/utils/timezone";
 import { MAX_RANGE_DAYS, countDays, formatDayNumeric, formatDayShort, formatRange, getWeekRange, isInRange, isWeekend, listDays } from "@/utils/dateRange";
 import { useSessionState } from "@/utils/useSessionState";
-import { getMachineKey, isAssignedOrder, isExtra, listMachineKeys } from "@/utils/maintenancePlan";
+import { getMachineKey, isAssignedOrder, isExtra, isInTeam, listMachineKeys } from "@/utils/maintenancePlan";
 import ChangePlanDialog from "@/components/planificacion/ChangePlanDialog";
 import PlanHistory from "@/components/planificacion/PlanHistory";
 import PlanningView from "@/components/planificacion/PlanningView";
@@ -901,7 +901,7 @@ function Chevron({ left, down }) {
 
 const SECTIONS = [
     { id: "tracking", label: "Seguimiento" },
-    { id: "planning", label: "Planificar pautas" },
+    { id: "planning", label: "Definir mantenciones" },
     { id: "history", label: "Historial" },
 ];
 
@@ -927,9 +927,8 @@ export default function Planificado() {
             const parsed = parseInt(activeUser.speciality, 10);
             if (!isNaN(parsed)) return parsed;
         }
-        if (isSupervisor) return 1;
         return null;
-    }, [activeUser, isSupervisor]);
+    }, [activeUser]);
 
     // Estados de datos
     const [allOrders, setAllOrders] = useState([]);
@@ -1428,10 +1427,7 @@ export default function Planificado() {
     // Mantenedores activos visibles según especialidad del supervisor o filtro de admin
     const visibleMaintainers = useMemo(() => {
         if (!isAdmin && supervisorSpecId) {
-            return maintainers.filter((u) => {
-                const s = u.speciality !== undefined && u.speciality !== null && u.speciality !== "" ? Number(u.speciality) : null;
-                return s === supervisorSpecId;
-            });
+            return maintainers.filter((u) => isInTeam(u, activeUser));
         }
         if (specialityFilter.length > 0) {
             return maintainers.filter((u) => {
@@ -1440,7 +1436,7 @@ export default function Planificado() {
             });
         }
         return maintainers;
-    }, [maintainers, isAdmin, supervisorSpecId, specialityFilter]);
+    }, [maintainers, activeUser, isAdmin, supervisorSpecId, specialityFilter]);
 
     const toggleExpandMaintainer = (key) => {
         setExpandedMaintainers((prev) => ({
@@ -1994,7 +1990,6 @@ export default function Planificado() {
                     days={days}
                     machines={machines}
                     orders={allOrders}
-                    maintainers={maintainers}
                     plan={machinePlan}
                     machineMarks={machineMarks}
                     storageKey={storageKey}
@@ -2196,10 +2191,12 @@ export default function Planificado() {
                         </p>
                     ) : machineGroups.length === 0 ? (
                         <div className="card p-8 text-center">
-                            <p className="font-semibold">No hay órdenes planificadas para esta selección.</p>
-                            <button type="button" className="btn btn-primary mt-3" onClick={() => setSection("planning")}>
-                                Planificar pautas
-                            </button>
+                            <p className="font-semibold">No hay pautas asignadas para esta selección.</p>
+                            {isAdmin ? (
+                                <button type="button" className="btn btn-primary mt-3" onClick={() => setSection("planning")}>
+                                    Definir mantenciones
+                                </button>
+                            ) : null}
                         </div>
                     ) : (
                         machineGroups
@@ -2289,10 +2286,10 @@ export default function Planificado() {
                                                                                     <button
                                                                                         type="button"
                                                                                         onClick={() => setChangingOrder(o)}
-                                                                                        aria-label={`Cambiar la planificación de la orden ${o.code}`}
+                                                                                        aria-label={`Cambiar el día de la orden ${o.code}`}
                                                                                         className="btn btn-sm text-sm"
                                                                                     >
-                                                                                        Cambiar
+                                                                                        Cambiar día
                                                                                     </button>
                                                                                 )}
                                                                             </li>
@@ -2405,11 +2402,8 @@ export default function Planificado() {
                             <p className="muted mt-1">
                                 {hasPlanFilters
                                     ? "Quita los filtros para ver las demás órdenes del día."
-                                    : "Puedes planificar órdenes para esta fecha."}
+                                    : "Nadie tiene pautas asignadas para esta fecha."}
                             </p>
-                            <button type="button" className="btn mt-3" onClick={() => setSection("planning")}>
-                                Planificar pautas
-                            </button>
                         </div>
                     ) : (
                         <ol className="divide-y divide-line border-y border-line">
@@ -2503,7 +2497,7 @@ export default function Planificado() {
                                                 )}
                                                 {isAdmin && item.status !== 2 && item.status !== 3 && (
                                                     <button type="button" onClick={() => setChangingOrder(item.order)} className="btn btn-sm text-sm">
-                                                        Cambiar fecha o persona
+                                                        Cambiar día
                                                     </button>
                                                 )}
                                             </div>
@@ -2629,7 +2623,6 @@ export default function Planificado() {
             {changingOrder && (
                 <ChangePlanDialog
                     order={changingOrder}
-                    maintainers={maintainers}
                     user={activeUser}
                     onClose={() => setChangingOrder(null)}
                     onDone={(message) => {

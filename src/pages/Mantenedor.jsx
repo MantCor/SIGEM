@@ -11,6 +11,8 @@ import {
 } from "@/utils/APIdb";
 import OrderCompletionChecklist, { PautaList } from "@/components/OrderCompletionChecklist";
 import Modal, { ModalFooter } from "@/components/Modal";
+import NoMachine from "@/components/NoMachine";
+import { getUserMachine } from "@/utils/maintenancePlan";
 import { startOfChileDay } from "@/utils/timezone";
 import { unstable_Activity, Activity as ActivityStable } from "react";
 
@@ -402,6 +404,8 @@ export default function Mantenedor() {
     loading && !hasOrders
       ? "Cargando órdenes…"
       : `${filteredOrders.length} ${filteredOrders.length === 1 ? "orden" : "órdenes"}`;
+
+  if (getUserMachine(user) === null) return <NoMachine />;
 
   return (
     <div className="mx-auto max-w-3xl px-2 py-4 sm:px-4">

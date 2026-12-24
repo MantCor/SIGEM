@@ -234,7 +234,7 @@ export default function UnlockDialog({ cell, request, days = [], machines = [], 
                     <span className="block text-xs text-ink-2">
                       {getPlannedISO(order)
                         ? `${formatDayNumeric(getPlannedISO(order))} con ${order.info.asignado_a_name || "sin nombre"}`
-                        : "Vuelve a la lista por planificar"}
+                        : "Vuelve a la lista por asignar"}
                     </span>
                   </span>
                 </label>

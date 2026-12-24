@@ -17,6 +17,7 @@ import {
   getMachineStates,
   getPlannedISO,
   getStatus,
+  getUserMachine,
   isAssignedOrder,
   listMachineKeys,
   splitCellKey,
@@ -26,7 +27,7 @@ import { useSessionState } from "@/utils/useSessionState";
 import ChangeRequestDialog from "./asignacion/ChangeRequestDialog";
 import DayPautas from "./asignacion/DayPautas";
 import MonthPlan from "./asignacion/MonthPlan";
-import { Empty, LoadError, MaintainerList, Notice } from "./asignacion/pieces";
+import { LoadError, MaintainerList, Notice } from "./asignacion/pieces";
 import { useMaintainers } from "./asignacion/useMaintainers";
 
 const NONE = { on: [], blocked: [] };
@@ -34,7 +35,7 @@ const isDay = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value ?? "");
 
 export default function SupervisorCalendar() {
   const { user } = useAuth();
-  const speciality = parseInt(user?.speciality, 10) || null;
+  const speciality = parseInt(user?.speciality, 10);
   const today = formatChileISODate();
   const [day, setDay] = useSessionState(`sigem_calendario_${user?.code ?? ""}`, today, isDay);
   const [mode, setMode] = useState("free");
@@ -44,7 +45,7 @@ export default function SupervisorCalendar() {
   const [unlocking, setUnlocking] = useState(null);
   const [orders, setOrders] = useState(null);
   const [loadError, setLoadError] = useState("");
-  const { maintainers, error: peopleError, reload: reloadPeople } = useMaintainers(speciality);
+  const { maintainers, error: peopleError, reload: reloadPeople } = useMaintainers(user);
 
   const month = day.slice(0, 7);
   const monthDays = useMemo(() => getMonthDays(month), [month]);
@@ -164,12 +165,6 @@ export default function SupervisorCalendar() {
     setNotice(message);
   };
 
-  if (!speciality) {
-    return (
-      <Empty title="Tu cuenta no tiene especialidad">Pídele al administrador que te asigne una para ver tus pautas.</Empty>
-    );
-  }
-
   const loading = plan.loading || !orders;
   const summary = [
     `${free.length} por asignar`,
@@ -195,7 +190,7 @@ export default function SupervisorCalendar() {
             people={people}
             getMark={(code) => (String(code) === person ? "Elegido" : "")}
             onPick={({ code }) => setPerson(String(code) === person ? "" : String(code))}
-            empty="No hay mantenedores activos en tu especialidad."
+            empty={`No hay mantenedores activos en tu ${getUserMachine(user) ? "máquina" : "especialidad"}.`}
           />
         </div>
       </div>

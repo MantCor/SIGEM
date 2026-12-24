@@ -26,6 +26,7 @@ export default function OrderDetail() {
       // La orden que llega de la pantalla anterior se muestra enseguida, pero
       // puede estar atrasada (volver atrás o recargar), así que se consulta igual.
       changed.current = false;
+      setError(null);
       try {
         setLoading(!stateOrder);
         const fetched = await getOrderByCode(code);

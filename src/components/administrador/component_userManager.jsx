@@ -11,6 +11,7 @@ import { addUser, listRoles, listUsers, loadSpecialities, updateUser } from "@/u
 import { useAuth } from "@/Context/AuthContext";
 import { VIEWS } from "@/utils/views";
 import { getSpeciality, getSpecialityName, useSpecialities } from "@/utils/specialities";
+import { getMachineLabel, getUserMachine, listMachineKeys, needsMachine } from "@/utils/maintenancePlan";
 import RolesManager from "@/components/administrador/RolesManager";
 import RoleForm from "@/components/administrador/RoleForm";
 import SpecialitiesManager from "@/components/administrador/SpecialitiesManager";
@@ -27,6 +28,7 @@ function createEmptyUserForm() {
     name: "",
     role: "",
     speciality: "",
+    machine: "",
     password: "",
     signature: EMPTY_SIGNATURE,
   };
@@ -61,6 +63,8 @@ export default function UserManager() {
     user: null,
   });
   const [users, setUsers] = useState([]);
+  // Sin la actualización del servidor, los usuarios llegan sin este dato.
+  const canSetMachine = users.some((u) => u.machine !== undefined);
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [usersError, setUsersError] = useState(null);
   // A quién se va a activar o desactivar
@@ -256,6 +260,7 @@ export default function UserManager() {
           user={modalState.user}
           customRoles={customRoles}
           canAddSpecialities={canAddSpecialities}
+          canSetMachine={canSetMachine}
           isSelf={Number(modalState.user?.code) === Number(currentUser?.code)}
           onClose={handleCloseModal}
         />
@@ -434,6 +439,13 @@ export default function UserManager() {
                 const isActive = user.active !== false;
                 const isSelf = Number(user.code) === Number(currentUser?.code);
                 const speciality = getSpeciality(user?.speciality);
+                const machine = getUserMachine(user);
+                const machineNote =
+                  machine === undefined ? null : machine ? (
+                    <span className="text-ink-2"> · {getMachineLabel(machine)}</span>
+                  ) : (
+                    <span className="font-medium text-warn-ink"> · Falta su máquina</span>
+                  );
                 return (
                   <tr
                     key={user.code}
@@ -449,11 +461,19 @@ export default function UserManager() {
                     </td>
                     <td className="py-2.5 pr-3 max-md:p-0">
                       {roleLabels[getRoleKey(user)] || user.role || "Sin rol"}
-                      {speciality ? <span className="text-ink-2 md:hidden"> · {speciality.name}</span> : null}
+                      {speciality ? (
+                        <span className="md:hidden">
+                          <span className="text-ink-2"> · {speciality.name}</span>
+                          {machineNote}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="py-2.5 pr-3 max-md:hidden">
                       {speciality ? (
-                        <span className={`tag border ${speciality.badge}`}>{speciality.name}</span>
+                        <>
+                          <span className={`tag border ${speciality.badge}`}>{speciality.name}</span>
+                          {machineNote}
+                        </>
                       ) : (
                         <span className="text-ink-2">—</span>
                       )}
@@ -535,7 +555,7 @@ function Filter({ label, className = "", children }) {
 /**
  * Modal para Crear / Editar Usuario
  */
-function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSelf, onClose }) {
+function UserModal({ visible, mode, user, customRoles, canAddSpecialities, canSetMachine, isSelf, onClose }) {
   const specialities = useSpecialities();
   const [addingSpeciality, setAddingSpeciality] = useState(false);
   const [addingRole, setAddingRole] = useState(false);
@@ -560,6 +580,7 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
         name: user?.name ?? "",
         role: getRoleKey(user),
         speciality: hasSpeciality ? String(specialityRaw) : "",
+        machine: user?.machine ?? "",
         password: "",
         signature: user?.signature ?? EMPTY_SIGNATURE,
       };
@@ -591,6 +612,7 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
     roles.find((r) => r.id === roleKey)?.view ?? roleKey;
   const view = getView(form.role);
   const isSpecialityRequired = Boolean(VIEWS[view]?.needsSpeciality);
+  const isMachineShown = isSpecialityRequired && needsMachine(form.speciality);
 
   const handleFieldChange = (field) => (event) => {
     const value = event.target.value;
@@ -653,6 +675,10 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
       }
       specialityValue = parsedSpeciality;
     }
+    if (isMachineShown && canSetMachine && !form.machine) {
+      setError("Elige la máquina de esta persona: en Autónomo solo verá las pautas de ella.");
+      return;
+    }
 
     const passwordValue = form.password.trim();
     if (passwordValue && passwordValue.length < 6) {
@@ -668,6 +694,7 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
     const roleId = customRoles.available
       ? { roleId: view === form.role ? null : form.role }
       : {};
+    const machine = canSetMachine ? { machine: isMachineShown ? form.machine : null } : {};
 
     try {
       setBusy(true);
@@ -677,6 +704,7 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
           role: view,
           ...roleId,
           speciality: isSpecialityRequired ? specialityValue : null,
+          ...machine,
           updatedAt: new Date().toISOString(),
         };
         if (passwordValue) {
@@ -693,6 +721,7 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
           role: view,
           ...roleId,
           speciality: specialityValue,
+          ...machine,
           active: true,
           password: passwordValue,
           signature: form.signature ?? EMPTY_SIGNATURE,
@@ -885,6 +914,36 @@ function UserModal({ visible, mode, user, customRoles, canAddSpecialities, isSel
               ) : null}
             </div>
           </div>
+
+          {isMachineShown ? (
+            <div>
+              <label htmlFor="user-machine" className="mb-1 block text-sm font-semibold text-slate-700">
+                Máquina {canSetMachine ? <span className="text-rose-500">*</span> : null}
+              </label>
+              <select
+                id="user-machine"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100 disabled:text-slate-400 transition"
+                value={form.machine}
+                onChange={handleFieldChange("machine")}
+                disabled={busy || !canSetMachine}
+                required={canSetMachine}
+              >
+                <option value="">Seleccionar máquina</option>
+                {listMachineKeys([]).map((key) => (
+                  <option key={key} value={key}>
+                    {getMachineLabel(key)}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-xs text-slate-600">
+                {!canSetMachine
+                  ? "Falta la actualización del servidor para guardar la máquina."
+                  : isEdit && user.machine && form.machine !== user.machine
+                    ? `Dejará de ver las pautas de ${getMachineLabel(user.machine)}, también las que tenga asignadas.`
+                    : "Solo verá las pautas de esta máquina."}
+              </span>
+            </div>
+          ) : null}
 
           {addingRole ? (
             <RoleForm

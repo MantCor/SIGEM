@@ -1,17 +1,15 @@
 /**
- * ADMIN. Planificación: qué máquinas tienen mantención cada día y sus pautas. Lo
- * que se marca aquí es lo que cada supervisor ve en su calendario.
+ * ADMIN. Qué máquinas tienen mantención cada día. Las pautas de esas máquinas
+ * las asigna a su equipo el supervisor de cada especialidad.
  */
 import { useMemo, useState } from "react";
 import ChangeMachineDialog from "./ChangeMachineDialog";
 import MachineBoard from "./MachineBoard";
 import NoMaintenanceDialog from "./NoMaintenanceDialog";
-import PautasPlanner from "./PautasPlanner";
 import RangeCalendar, { DateRangeField } from "./RangeCalendar";
 import UnlockDialog from "./UnlockDialog";
 import { useRequests } from "@/Context/RequestsContext";
 import { cellKey, countPlanned, splitCellKey } from "@/utils/maintenancePlan";
-import { formatChileISODate } from "@/utils/timezone";
 
 export default function PlanningView({
   range,
@@ -19,7 +17,6 @@ export default function PlanningView({
   days,
   machines,
   orders,
-  maintainers,
   plan,
   machineMarks,
   storageKey,
@@ -51,7 +48,7 @@ export default function PlanningView({
     }
     return counts;
   }, [planned]);
-  /** Cómo está una máquina un día. Lo usan la tabla y la lista de pautas. */
+  /** Cómo está una máquina un día. */
   const getCell = (day, machine) => {
     const key = cellKey(day, machine);
     const count = planned.get(key) || 0;
@@ -63,15 +60,6 @@ export default function PlanningView({
     return { key, count, locked, requested: locked && plan.requests.pending.has(key), on };
   };
 
-  // Días de hoy en adelante en que cada máquina tiene mantención: ahí van sus
-  // pautas. Sin la tabla de máquinas no hay marcas, así que valen todos.
-  const today = formatChileISODate();
-  const openDays = days.filter((day) => day >= today);
-  const machineDays = new Map(
-    machines
-      .map((machine) => [machine, openDays.filter((day) => !plan.available || getCell(day, machine).on)])
-      .filter(([, list]) => list.length),
-  );
   // Si un supervisor ya pidió quitar esa anulación, se le responde.
   const request =
     unlocking &&
@@ -81,7 +69,7 @@ export default function PlanningView({
 
   return (
     <div className="min-w-0">
-      <h1 className="sr-only">Planificar pautas</h1>
+      <h1 className="sr-only">Definir mantenciones</h1>
       <MachineBoard
         calendar={
           <>
@@ -105,18 +93,6 @@ export default function PlanningView({
         onUnlock={setUnlocking}
         onChange={setChanging}
       />
-      <div className="mt-12 border-t border-line-strong pt-8">
-        <PautasPlanner
-          openDays={openDays}
-          machineDays={machineDays}
-          orders={orders}
-          maintainers={maintainers}
-          plan={plan}
-          storageKey={storageKey}
-          user={user}
-          onDone={onDone}
-        />
-      </div>
       {confirmingBlock ? (
         <NoMaintenanceDialog
           cells={blocking}
@@ -153,7 +129,6 @@ export default function PlanningView({
           days={days}
           machines={machines}
           orders={orders}
-          maintainers={maintainers}
           plan={plan}
           user={user}
           onClose={() => setChanging(null)}

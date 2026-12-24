@@ -12,7 +12,9 @@ import {
   getMachineRequests,
   getMachineStates,
   getPlannedISO,
+  getUserMachine,
   isBlocked,
+  isInTeam,
   splitCellKey,
 } from "@/utils/maintenancePlan";
 import { isOrderChecklistEmpty } from "@/utils/orderFilters";
@@ -1353,6 +1355,7 @@ export async function addUser({
   role,
   roleId,
   speciality = null,
+  machine,
   active = true,
   password,
   signature = null,
@@ -1419,6 +1422,7 @@ export async function addUser({
     updated_at: timestamp,
   };
   if (roleId !== undefined) profile.role_id = roleId;
+  if (machine !== undefined) profile.machine = machine;
 
   try {
     throwIfError(
@@ -1457,6 +1461,7 @@ export async function updateUser(code, patch = {}) {
   if (patch.name !== undefined) updates.name = String(patch.name).trim();
   if (patch.role !== undefined) updates.role = String(patch.role).trim();
   if (patch.roleId !== undefined) updates.role_id = patch.roleId;
+  if (patch.machine !== undefined) updates.machine = patch.machine;
   if (patch.active !== undefined) updates.state = !!patch.active;
   if (patch.signature !== undefined) updates.signature = patch.signature;
   if (patch.speciality !== undefined)
@@ -1498,8 +1503,17 @@ export async function updateUser(code, patch = {}) {
 
 // --- SISTEMA DE ÓRDENES Y TAREAS (Híbrido) ---
 
+// Máquina de quien inició sesión, si es de Autónomo. Se aplica aquí, al leer,
+// para que ninguna pantalla muestre pautas de otra máquina.
+let ownMachine;
+export const limitToMachineOf = (user) => {
+  ownMachine = getUserMachine(user);
+};
+const isOwnMachine = (machine) => ownMachine === undefined || machine === ownMachine;
+const isVisible = (order) => isOwnMachine(getMachineKey(order));
+
 const readCachedOrders = async (matches = () => true) =>
-  ((await getCacheItem(CACHE_ORDERS_KEY)) || []).filter(matches);
+  ((await getCacheItem(CACHE_ORDERS_KEY)) || []).filter((order) => isVisible(order) && matches(order));
 
 const hasSpeciality = (sid) => (order) =>
   toInt(
@@ -1527,7 +1541,7 @@ async function queryOrders(buildQuery, { matches, replaceCache = false }) {
       );
       if (replaceCache) await updateOrdersCache(() => rows);
       else await mergeOrdersIntoCache(rows);
-      return rows;
+      return rows.filter(isVisible);
     } catch (err) {
       if (!isTransientError(err)) throw toRejection(err);
       console.warn("[APIdb] Sin conexión: se usan las órdenes guardadas.", err);
@@ -1589,10 +1603,8 @@ export async function listOrdersReview() {
 
 export async function getOrderByCode(orderCode) {
   const code = toInt(orderCode);
-  if (!navigator.onLine) {
-    const local = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-    return local.find((o) => toInt(o.code) === code) || null;
-  }
+  const readCached = async () => (await readCachedOrders((o) => toInt(o.code) === code))[0] ?? null;
+  if (!navigator.onLine) return readCached();
 
   try {
     const { data, error } = await supabase
@@ -1601,10 +1613,9 @@ export async function getOrderByCode(orderCode) {
       .eq("code", code)
       .maybeSingle();
     if (error) throw error;
-    return data ? withPendingChanges([data])[0] : null;
+    return data && isVisible(data) ? withPendingChanges([data])[0] : null;
   } catch {
-    const local = (await getCacheItem(CACHE_ORDERS_KEY)) || [];
-    return local.find((o) => toInt(o.code) === code) || null;
+    return readCached();
   }
 }
 
@@ -1845,6 +1856,25 @@ export const getOrderRequest = (order) => {
 const requireAdmin = (by, action) => {
   if (by?.role !== "admin") {
     throw new Error(`Solo el administrador puede ${action}. Pídeselo con una solicitud.`);
+  }
+};
+
+// Repartir las pautas es del supervisor, dentro de su especialidad. En Autónomo,
+// además, dentro de su máquina.
+const assertCanAssign = (order, maintainer, by) => {
+  if (by?.role !== "supervisor") {
+    throw new Error("Las pautas las asigna el supervisor de su especialidad.");
+  }
+  const speciality = toInt(order.info?.Especialidad_id);
+  if (!speciality || speciality !== toInt(by.speciality)) {
+    throw new Error(`la ${order.code} no es de tu especialidad.`);
+  }
+  const machine = getUserMachine(by);
+  if (machine !== undefined && machine !== getMachineKey(order)) {
+    throw new Error(`la ${order.code} no es de tu máquina.`);
+  }
+  if (!isInTeam(maintainer, by)) {
+    throw new Error(`${maintainer.name} no es de tu equipo.`);
   }
 };
 
@@ -2551,6 +2581,12 @@ export async function importDatabaseBackup(fileText) {
   const rolesToRestore = backupObj?.data?.roles || [];
   const { available: hasRoles } = await listRoles();
 
+  // Sin la actualización del servidor, los usuarios no tienen máquina.
+  const hasMachines =
+    navigator.onLine &&
+    usersToRestore.some((u) => u.machine !== undefined) &&
+    !(await supabase.from("usuarios").select("machine").limit(1)).error;
+
   const specialitiesToRestore = backupObj?.data?.specialities || [];
   const { available: hasSpecialities } = await loadSpecialities();
 
@@ -2580,6 +2616,7 @@ export async function importDatabaseBackup(fileText) {
           created_at: u.created_at || nowISO(),
           updated_at: nowISO(),
           ...(hasRoles ? { role_id: u.role_id ?? null } : {}),
+          ...(hasMachines ? { machine: u.machine ?? null } : {}),
         })),
         { onConflict: "code" },
       );
@@ -2759,8 +2796,8 @@ const listBlockedMachines = async (day) => {
  * misma fecha.
  *
  * @param {Array<number|string>} orderCodes
- * Con `extra` queda marcada como trabajo extra. El día de una pauta ya
- * planificada solo lo cambia el administrador.
+ * Con `extra` queda marcada como trabajo extra. Asignar es del supervisor y
+ * cambiar el día de una pauta ya asignada, del administrador.
  *
  * @param {{ maintainer?: {code, name}, date?: Date|string, reason?: string, by?: object, extra?: boolean }} plan
  * @returns {Promise<{ successful: Array<object>, failed: Array<{code, error}> }>}
@@ -2778,6 +2815,7 @@ export async function planOrders(orderCodes, { maintainer, date, reason, by, ext
     (order) => {
       assertOpen(order);
       assertRequest(order, requestAt);
+      if (maintainer) assertCanAssign(order, maintainer, by);
       if (onlyFree && toInt(order.info?.asignado_a_code)) {
         throw new Error(`la ${order.code} ya la tiene ${order.info.asignado_a_name || "otra persona"}.`);
       }
@@ -2867,7 +2905,7 @@ export async function listMachinePlan({ from, to }) {
         .order("id", { ascending: true })
         .range(start, end),
     );
-    return { available: true, changes };
+    return { available: true, changes: changes.filter(({ maquina }) => isOwnMachine(maquina)) };
   } catch (err) {
     if (isMissingInDatabase(err)) return { available: false, changes: [] };
     throw toRejection(err);

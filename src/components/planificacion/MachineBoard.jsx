@@ -134,7 +134,7 @@ export default function MachineBoard({
           <p className="muted">
             {isBlocking
               ? "Estás anulando: nada cambia hasta que confirmes."
-              : "Lo que marques aquí es lo que ven los supervisores en su calendario. Se guarda solo."}
+              : "Cada supervisor verá estos días en Asignar y repartirá las pautas a su equipo. Se guarda solo."}
           </p>
         </div>
         <button
@@ -169,7 +169,7 @@ export default function MachineBoard({
           {!plan.available ? (
             <p className="mx-4 mb-4 rounded-lg bg-warn-soft p-3 text-sm text-warn-ink">
               Para guardar las máquinas falta aplicar en el servidor la actualización de base de datos
-              «plan_de_maquinas». Planificar y anular pautas funciona igual.
+              «plan_de_maquinas». Mientras tanto, los supervisores ven todas sus pautas pendientes.
             </p>
           ) : null}
           {plan.offline ? (
@@ -393,7 +393,7 @@ export default function MachineBoard({
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-3 text-xs text-ink-2">
               <span className="flex items-center gap-1.5">
                 <span aria-hidden="true" className="size-3 rounded-sm bg-accent" /> Con mantención. El número son sus
-                pautas: toca para cambiar la máquina o el día
+                pautas asignadas: toca para cambiar la máquina o el día
               </span>
               <span className="flex items-center gap-1.5 text-bad-ink">
                 <Icon name="lock" className="size-3.5" /> Bloqueada: toca para quitar la anulación

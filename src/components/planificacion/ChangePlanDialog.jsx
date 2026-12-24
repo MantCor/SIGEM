@@ -1,8 +1,8 @@
 /**
- * Cambia una orden que ya está planificada: otra fecha, otra persona, o
- * sacarla de la planificación.
+ * ADMIN. Cambia el día de una pauta ya asignada, o la saca de la planificación.
+ * A quién se le asigna lo decide el supervisor.
  */
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Modal, { ModalError, ModalFooter } from "@/components/Modal";
 import { getOrderExpirationDetails, planOrders, releaseOrders } from "@/utils/APIdb";
 import { formatChileDate, formatChileISODate, parseChileDateString } from "@/utils/timezone";
@@ -16,7 +16,7 @@ import {
 const getPlannedDate = (order) =>
   parseChileDateString(order.info?.Fecha_Asignada || order.info?.fecha_asignacion);
 
-export default function ChangePlanDialog({ order, maintainers, user, onClose, onDone }) {
+export default function ChangePlanDialog({ order, user, onClose, onDone }) {
   const info = order.info || {};
   const today = formatChileISODate();
   const plannedDate = getPlannedDate(order);
@@ -25,27 +25,14 @@ export default function ChangePlanDialog({ order, maintainers, user, onClose, on
   const hasStarted = (order.tasks?.data || []).some((t) => Number(t?.status) > 0);
 
   const [date, setDate] = useState(plannedISO > today ? plannedISO : today);
-  const [maintainerCode, setMaintainerCode] = useState(String(info.asignado_a_code ?? ""));
   const [reason, setReason] = useState("");
   const [confirmingRelease, setConfirmingRelease] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  // Solo personas de la especialidad de la orden.
-  const options = useMemo(() => {
-    const speciality = String(info.Especialidad_id ?? "");
-    return maintainers
-      .filter((m) => !speciality || String(m.speciality ?? "") === speciality)
-      .sort((a, b) => String(a.name).localeCompare(String(b.name), "es"));
-  }, [maintainers, info.Especialidad_id]);
-
-  const selected = options.find((m) => String(m.code) === maintainerCode);
   const dueDate = getOrderExpirationDetails(order)?.dueDate;
   const isAfterDue = dueDate && parseChileDateString(date) > dueDate;
-  const hasChanges =
-    isOverdue ||
-    date !== plannedISO ||
-    maintainerCode !== String(info.asignado_a_code ?? "");
+  const hasChanges = isOverdue || date !== plannedISO;
 
   const run = async (action, message) => {
     setBusy(true);
@@ -60,22 +47,11 @@ export default function ChangePlanDialog({ order, maintainers, user, onClose, on
     }
   };
 
-  const handleSave = () => {
-    if (!selected) {
-      setError("Elige quién la va a hacer.");
-      return;
-    }
-    return run(
-      () =>
-        planOrders([order.code], {
-          maintainer: selected,
-          date,
-          reason: reason.trim(),
-          by: user,
-        }),
-      `Orden ${order.code} planificada para el ${formatChileDate(date)} con ${selected.name}.`,
+  const handleSave = () =>
+    run(
+      () => planOrders([order.code], { date, reason: reason.trim(), by: user }),
+      `La orden ${order.code} quedó para el ${formatChileDate(date)}.`,
     );
-  };
 
   const handleRelease = () =>
     run(
@@ -86,7 +62,7 @@ export default function ChangePlanDialog({ order, maintainers, user, onClose, on
   return (
     <Modal
       size="md"
-      title={`Cambiar planificación de la orden ${order.code}`}
+      title={`Cambiar el día de la orden ${order.code}`}
       description={info.Descripcion}
       busy={busy}
       onClose={onClose}
@@ -99,8 +75,8 @@ export default function ChangePlanDialog({ order, maintainers, user, onClose, on
           {dueDate ? ` Vence el ${formatChileDate(dueDate)}.` : ""}
         </p>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Nueva fecha">
+        <div className="mt-4">
+          <Field label="Nuevo día">
             <input
               type="date"
               className={inputClass}
@@ -110,22 +86,6 @@ export default function ChangePlanDialog({ order, maintainers, user, onClose, on
               disabled={busy}
               required
             />
-          </Field>
-          <Field label="Quién la hace">
-            <select
-              className={inputClass}
-              value={selected ? maintainerCode : ""}
-              onChange={(event) => setMaintainerCode(event.target.value)}
-              disabled={busy}
-              required
-            >
-              <option value="">Elegir persona</option>
-              {options.map((m) => (
-                <option key={m.code} value={m.code}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
           </Field>
         </div>
         <div className="mt-3">
@@ -157,8 +117,8 @@ export default function ChangePlanDialog({ order, maintainers, user, onClose, on
         {confirmingRelease ? (
           <div className="mt-3 rounded-lg border border-bad p-3">
             <p className="text-sm">
-              La orden quedará sin fecha ni responsable y volverá a la lista de
-              Planificar.
+              La orden quedará sin fecha ni responsable, y el supervisor la podrá
+              asignar otra vez.
             </p>
             <div className="mt-3 flex flex-wrap justify-end gap-2">
               <button

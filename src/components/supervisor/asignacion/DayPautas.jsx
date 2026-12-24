@@ -50,6 +50,7 @@ export default function DayPautas({ mode, day, orders, people, person, onPersonC
   const { selected } = list;
   const [asking, setAsking] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [extra, setExtra] = useState(false);
   const running = useRef(false); // Dos pulsaciones seguidas guardan una sola vez
   const [error, setError] = useState("");
 
@@ -82,7 +83,7 @@ export default function DayPautas({ mode, day, orders, people, person, onPersonC
       if (free) await checkDay(moving);
       const { successful, failed } = await planOrders(
         moving.map((order) => order.code),
-        { maintainer: target.maintainer, by: user, ...(free ? { date: day, onlyFree: true } : {}) },
+        { maintainer: target.maintainer, by: user, ...(free ? { date: day, onlyFree: true, extra } : {}) },
       );
       if (successful.length) {
         onDone(`${countText(successful.length)} para ${target.name}, el ${formatDayNumeric(day)}.`, successful);
@@ -131,9 +132,16 @@ export default function DayPautas({ mode, day, orders, people, person, onPersonC
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold">
-              {countText(list.filtered.length)} {free ? "por asignar" : list.filtered.length === 1 ? "asignada" : "asignadas"}
-            </h2>
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold">
+                {countText(list.filtered.length)} {free ? "por asignar" : list.filtered.length === 1 ? "asignada" : "asignadas"}
+              </h2>
+              <p className="muted">
+                {free
+                  ? "Marca las pautas y elige a quién de tu equipo se las asignas."
+                  : "Marca las que quieras pasar a otra persona de tu equipo."}
+              </p>
+            </div>
             {list.allCodes.length ? <SelectionButtons list={list} /> : null}
           </div>
           <ul className="space-y-2">
@@ -165,7 +173,7 @@ export default function DayPautas({ mode, day, orders, people, person, onPersonC
           </p>
           <div className="grid grid-cols-2 items-end gap-2 sm:flex">
             <label className="col-span-2 block min-w-0 flex-1 text-sm">
-              <span className="mb-1 block font-medium">{free ? "Quién las hace" : "Pasar a"}</span>
+              <span className="mb-1 block font-medium">{free ? "Asignar a" : "Pasar a"}</span>
               <select
                 className="input min-h-10 w-full"
                 value={target ? person : ""}
@@ -187,6 +195,18 @@ export default function DayPautas({ mode, day, orders, people, person, onPersonC
               {busy ? "Guardando…" : free ? "Asignar" : "Pasar"}
             </button>
           </div>
+          {free ? (
+            <label className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-5"
+                checked={extra}
+                disabled={busy}
+                onChange={(event) => setExtra(event.target.checked)}
+              />
+              Es trabajo extra
+            </label>
+          ) : null}
           {problem ? <p className="text-sm text-warn-ink">{problem}</p> : null}
         </div>
       ) : null}

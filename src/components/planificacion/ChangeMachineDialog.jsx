@@ -1,29 +1,23 @@
 /**
  * Cambia la mantención de una máquina en un día: por otra máquina, a otro día,
  * o la quita. Las pautas son de cada máquina, así que al cambiar de máquina las
- * de la primera salen del día y se eligen las de la nueva.
+ * de la primera salen del día. Las de la nueva las asignan los supervisores.
  */
 import { useState } from "react";
 import Modal, { ModalError, ModalFooter } from "@/components/Modal";
 import { Field, inputClass } from "@/components/metricas/controls";
-import { getOrderExpirationDetails, planOrders, releaseOrders, saveMachinePlan } from "@/utils/APIdb";
+import { planOrders, releaseOrders, saveMachinePlan } from "@/utils/APIdb";
 import { formatDayNumeric, formatISO } from "@/utils/dateRange";
 import {
   cellKey,
-  getEstimatedHours,
-  getFrequency,
   getMachineKey,
   getMachineLabel,
   getPlannedISO,
-  getSpecialityId,
   getStatus,
-  getTitle,
   hasStarted,
-  isAssignedOrder,
   isBlocked,
   sumHours,
 } from "@/utils/maintenancePlan";
-import { getSpeciality } from "@/utils/specialities";
 import { formatChileISODate } from "@/utils/timezone";
 
 const MODES = [
@@ -34,7 +28,7 @@ const MODES = [
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const formatOption = (day) => formatISO(day, { weekday: "long", day: "numeric", month: "short" });
 
-export default function ChangeMachineDialog({ cell, days, machines, orders, maintainers, plan, user, onClose, onDone }) {
+export default function ChangeMachineDialog({ cell, days, machines, orders, plan, user, onClose, onDone }) {
   const { day, machine } = cell;
   const label = getMachineLabel(machine);
   const today = formatChileISODate();
@@ -42,9 +36,7 @@ export default function ChangeMachineDialog({ cell, days, machines, orders, main
   const [mode, setMode] = useState("machine");
   const [target, setTarget] = useState("");
   const [newDay, setNewDay] = useState("");
-  const [oldDay, setOldDay] = useState(""); // "" = vuelven a la lista
-  const [selected, setSelected] = useState(() => new Set());
-  const [people, setPeople] = useState({});
+  const [oldDay, setOldDay] = useState(""); // "" = quedan por asignar
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -60,40 +52,13 @@ export default function ChangeMachineDialog({ cell, days, machines, orders, main
   // Si el día ya pasó, la otra máquina entra en el primero disponible.
   const targetDay = openDays.includes(newDay) ? newDay : openDays.includes(day) ? day : openDays[0] ?? "";
 
-  const candidates = orders
-    .filter((order) => getMachineKey(order) === target && getStatus(order) === 0 && !isAssignedOrder(order))
-    .map((order) => ({ order, due: getOrderExpirationDetails(order)?.dueDate ?? null }))
-    .sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity) || a.order.code - b.order.code);
-  const chosen = candidates.filter(({ order }) => selected.has(order.code)).map(({ order }) => order);
-
-  // Por defecto las hace quien iba a trabajar en la primera máquina.
-  const specialities = [...new Set(chosen.map(getSpecialityId))];
-  const getPeople = (speciality) => maintainers.filter((m) => Number(m.speciality) === speciality);
-  const getPerson = (speciality) => {
-    const code =
-      people[speciality] ??
-      movable.find((order) => getSpecialityId(order) === speciality)?.info.asignado_a_code;
-    return getPeople(speciality).find((m) => String(m.code) === String(code));
-  };
-
   const targetBlocked = target && targetDay && isBlocked(plan, targetDay, target);
   const ready =
     mode === "machine"
-      ? Boolean(target && targetDay && !targetBlocked && specialities.every(getPerson))
+      ? Boolean(target && targetDay && !targetBlocked)
       : mode === "day"
         ? Boolean(movable.length && otherDays.includes(newDay))
         : movable.length > 0;
-
-  const chooseTarget = (key) => {
-    setTarget(key);
-    setSelected(new Set());
-  };
-  const toggle = (code) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(code)) next.add(code);
-      return next;
-    });
 
   const check = ({ failed }) => {
     if (failed.length) {
@@ -119,16 +84,6 @@ export default function ChangeMachineDialog({ cell, days, machines, orders, main
       if (mode === "machine") {
         const out = withReason(`Cambiada por ${targetLabel}`);
         const into = withReason(`En lugar de ${label}`);
-        for (const speciality of specialities) {
-          check(
-            await planOrders(codes(chosen.filter((order) => getSpecialityId(order) === speciality)), {
-              maintainer: getPerson(speciality),
-              date: targetDay,
-              reason: into,
-              by: user,
-            }),
-          );
-        }
         if (oldCodes.length) {
           check(
             oldDay
@@ -144,9 +99,7 @@ export default function ChangeMachineDialog({ cell, days, machines, orders, main
           ],
           { by: user },
         );
-        onDone(
-          `${targetLabel} reemplaza a ${label}. Quedó para el ${formatDayNumeric(targetDay)} con ${plural(chosen.length, "pauta", "pautas")}.`,
-        );
+        onDone(`${targetLabel} reemplaza a ${label}. Quedó para el ${formatDayNumeric(targetDay)}.`);
         return;
       }
       if (mode === "day") {
@@ -163,7 +116,7 @@ export default function ChangeMachineDialog({ cell, days, machines, orders, main
       check(await releaseOrders(oldCodes, { reason: text, by: user }));
       await saveMachinePlan(leaves.map((row) => ({ ...row, motivo: text })), { by: user });
       onDone(
-        `${label} salió del ${formatDayNumeric(day)}. ${plural(oldCodes.length, "pauta volvió", "pautas volvieron")} a la lista por planificar.`,
+        `${label} salió del ${formatDayNumeric(day)}. ${plural(oldCodes.length, "pauta quedó", "pautas quedaron")} por asignar.`,
       );
     } catch (err) {
       setError(err?.message || "No se pudo guardar el cambio.");
@@ -181,7 +134,7 @@ export default function ChangeMachineDialog({ cell, days, machines, orders, main
     >
       <p className="text-sm">
         {movable.length
-          ? `Tiene ${plural(movable.length, "pauta planificada", "pautas planificadas")} (${sumHours(movable)} h).`
+          ? `Tiene ${plural(movable.length, "pauta asignada", "pautas asignadas")} (${sumHours(movable)} h).`
           : "No tiene pautas que se puedan mover."}
         {fixed
           ? ` ${plural(fixed, "orden ya empezada o terminada se queda en este día.", "órdenes ya empezadas o terminadas se quedan en este día.")}`
@@ -210,7 +163,7 @@ export default function ChangeMachineDialog({ cell, days, machines, orders, main
         <>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Máquina nueva">
-              <select className={inputClass} value={target} onChange={(e) => chooseTarget(e.target.value)} disabled={busy}>
+              <select className={inputClass} value={target} onChange={(e) => setTarget(e.target.value)} disabled={busy}>
                 <option value="">Elegir máquina</option>
                 {machines
                   .filter((key) => key !== machine)
@@ -245,7 +198,7 @@ export default function ChangeMachineDialog({ cell, days, machines, orders, main
           {movable.length ? (
             <Field label={`Las pautas de ${label}`}>
               <select className={inputClass} value={oldDay} onChange={(e) => setOldDay(e.target.value)} disabled={busy}>
-                <option value="">Vuelven a la lista por planificar</option>
+                <option value="">Quedan por asignar</option>
                 {otherDays.map((d) => (
                   <option key={d} value={d}>
                     Se hacen el {formatOption(d)}
@@ -256,80 +209,9 @@ export default function ChangeMachineDialog({ cell, days, machines, orders, main
           ) : null}
 
           {target ? (
-            candidates.length ? (
-              <fieldset disabled={busy}>
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <legend className="contents text-sm font-semibold">
-                    Pautas de {getMachineLabel(target)} para ese día
-                  </legend>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-ghost"
-                    onClick={() =>
-                      setSelected(
-                        new Set(chosen.length === candidates.length ? [] : candidates.map(({ order }) => order.code)),
-                      )
-                    }
-                  >
-                    {chosen.length === candidates.length ? "Ninguna" : `Elegir las ${candidates.length}`}
-                  </button>
-                </div>
-                <ul className="mt-1 max-h-64 divide-y divide-line overflow-y-auto rounded-lg border border-line">
-                  {candidates.map(({ order, due }) => {
-                    const speciality = getSpeciality(getSpecialityId(order));
-                    return (
-                      <li key={order.code}>
-                        <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5 text-sm hover:bg-hover">
-                          <input
-                            type="checkbox"
-                            className="mt-0.5 size-5 shrink-0"
-                            checked={selected.has(order.code)}
-                            onChange={() => toggle(order.code)}
-                          />
-                          <span className="min-w-0">
-                            <span className="font-semibold tabular-nums">{order.code}</span> {getTitle(order)}
-                            <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2">
-                              {speciality ? <span className={`tag border ${speciality.badge}`}>{speciality.name}</span> : null}
-                              {getFrequency(order) ? <span>Cada {getFrequency(order)} días</span> : null}
-                              <span>{getEstimatedHours(order)} h</span>
-                              {due ? <span>Vence el {formatDayNumeric(formatChileISODate(due))}</span> : null}
-                            </span>
-                          </span>
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </fieldset>
-            ) : (
-              <p className="rounded-lg bg-sunken p-3 text-sm text-ink-2">
-                {getMachineLabel(target)} no tiene pautas pendientes. Quedará marcada para ese día.
-              </p>
-            )
-          ) : null}
-          {specialities.length ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {specialities.map((speciality) => (
-                <Field
-                  key={speciality}
-                  label={`Quién las hace${specialities.length > 1 ? ` (${getSpeciality(speciality)?.name ?? "otra"})` : ""}`}
-                >
-                  <select
-                    className={inputClass}
-                    value={getPerson(speciality)?.code ?? ""}
-                    onChange={(e) => setPeople((prev) => ({ ...prev, [speciality]: e.target.value }))}
-                    disabled={busy}
-                  >
-                    <option value="">Elegir persona</option>
-                    {getPeople(speciality).map((m) => (
-                      <option key={m.code} value={m.code}>
-                        {m.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              ))}
-            </div>
+            <p className="muted">
+              Los supervisores asignarán las pautas de {getMachineLabel(target)} a su equipo.
+            </p>
           ) : null}
         </>
       ) : null}
@@ -359,7 +241,7 @@ export default function ChangeMachineDialog({ cell, days, machines, orders, main
       ) : null}
       {mode === "remove" && movable.length ? (
         <p className="text-sm">
-          Las pautas quedan sin fecha ni responsable y vuelven a la lista por planificar.
+          Las pautas quedan sin fecha ni responsable, y el supervisor las vuelve a asignar.
         </p>
       ) : null}
 

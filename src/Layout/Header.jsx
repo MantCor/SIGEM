@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "@/Context/AuthContext";
 import { useChecklistWork } from "@/Context/ChecklistContext";
 import { useRequests } from "@/Context/RequestsContext";
+import { getMachineLabel, getUserMachine } from "@/utils/maintenancePlan";
 import { VIEWS, getHome } from "@/utils/views";
 import ThemeMenu from "@/Layout/ThemeMenu";
 
@@ -118,8 +119,8 @@ const ROLE_TABS = {
   supervisor: [
     {
       id: "assign",
-      label: "Calendario",
-      title: "Calendario de mantenciones y reparto de pautas",
+      label: "Asignar",
+      title: "Asignar las pautas de cada día al equipo",
       icon: (
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -397,6 +398,7 @@ export default function Header() {
                 </div>
                 <div className="truncate text-ink-2">
                   {user.roleName || VIEWS[user.role]?.label || user.role}
+                  {getUserMachine(user) ? ` · ${getMachineLabel(getUserMachine(user))}` : null}
                 </div>
               </div>
             ) : null}

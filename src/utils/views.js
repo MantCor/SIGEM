@@ -7,13 +7,13 @@ export const VIEWS = {
     label: "Administrador",
     home: "/inicio",
     description:
-      "Ve todo: usuarios, órdenes, planificación, herramientas, métricas y PDF.",
+      "Administra usuarios, órdenes y qué máquinas tienen mantención cada día. Aprueba solicitudes; no asigna pautas.",
   },
   supervisor: {
     label: "Supervisor",
     home: "/supervisor",
     description:
-      "Reparte entre su equipo las pautas que definió el administrador y revisa lo realizado. Los demás cambios los pide.",
+      "Asigna a su equipo las pautas de su especialidad y revisa lo realizado. Los demás cambios los pide.",
     needsSpeciality: true,
   },
   mantenedor: {

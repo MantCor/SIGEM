@@ -1,5 +1,9 @@
--- SIGEM: máquinas con mantención por día, con el historial de sus cambios, y
--- qué puede cambiar solo el administrador.
+-- SIGEM: máquinas con mantención por día, con el historial de sus cambios, la
+-- máquina de quienes trabajan en Autónomo y quién puede asignar, anular y mover
+-- las órdenes.
+--
+-- OJO: al aplicarlo, los supervisores y mantenedores de Autónomo no verán pautas
+-- hasta que el administrador les ponga su máquina en Usuarios.
 --
 -- Aplicar después de 2026-12-22_roles_claves_y_especialidades.sql, que crea la
 -- función sigem_vista(). Se pega completo en Supabase Studio > SQL Editor
@@ -78,9 +82,85 @@ drop function if exists public.sigem_maquina_bloqueada(date, text);
 revoke all on public.plan_maquinas from anon, authenticated;
 grant select, insert on public.plan_maquinas to authenticated;
 
--- Órdenes: anular, reactivar, cambiar el día de una pauta ya asignada o sacarla
--- del plan es solo del administrador. Los demás dejan una solicitud en
--- info.solicitud. No alcanza a los procesos del servidor, que no tienen usuario.
+-- Quien trabaja en Autónomo (especialidad 3) tiene una sola máquina.
+alter table public.usuarios add column if not exists machine text;
+
+-- Máquina de una orden según su "N Unidad". Es la misma regla de getMachineKey()
+-- en la página: una línea (FL) cuenta como la máquina que nombra.
+create or replace function public.sigem_maquina_orden(p_info jsonb)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  with unidad as (
+    select coalesce(nullif(p_info ->> 'N Unidad', ''), p_info ->> 'Unidad', '') as texto
+  ),
+  partes as (
+    select u.texto, r.m[1] as codigo, coalesce(r.m[2], '') as detalle
+    from unidad u
+    cross join lateral (
+      select regexp_match(u.texto, '^\w+\s([\w-]+)(?:\s-\s(.+))?$') as m
+    ) r
+  ),
+  maquinas (orden, clave, nombre) as (
+    values (1, 'KBA', 'KBA'), (2, 'COR', 'CORRUGADORA'), (3, 'ISW', 'ISOWA'), (4, 'ET', 'ETERNA'),
+      (5, 'LAM', 'LAMINADORA'), (6, 'NT', 'MARTIN'), (7, 'W1', 'WARD')
+  )
+  select case
+    when p.codigo is null then coalesce((
+      select q.clave from maquinas q
+      where strpos(upper(p.texto), q.nombre) > 0 or strpos(upper(p.texto), q.clave) = 1
+      order by q.orden limit 1
+    ), 'OTRAS')
+    when p.codigo = 'FL' then coalesce((
+      select q.clave from maquinas q
+      where strpos(p.detalle, q.nombre) > 0 or p.detalle ~ ('\m' || q.clave || '\M')
+      order by q.orden limit 1
+    ), 'FL')
+    else p.codigo
+  end
+  from partes p
+$$;
+
+-- Máquina a la que se limita quien consulta: '' si es de Autónomo y le falta, y
+-- nulo si no tiene límite.
+create or replace function public.sigem_maquina_propia()
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when u.speciality::text = '3' and u.role::text in ('supervisor', 'mantenedor')
+      then coalesce(u.machine, '')
+  end
+  from public.usuarios u
+  where u.id::text = auth.uid()::text
+  limit 1
+$$;
+
+revoke all on function public.sigem_maquina_orden(jsonb) from public, anon;
+revoke all on function public.sigem_maquina_propia() from public, anon;
+grant execute on function public.sigem_maquina_orden(jsonb) to authenticated;
+grant execute on function public.sigem_maquina_propia() to authenticated;
+
+-- Es restrictiva: se suma a los permisos que ya tenga la tabla, no da ninguno.
+-- Solo actúa si la tabla orders tiene activada la seguridad por filas (RLS).
+drop policy if exists sigem_autonomo_su_maquina on public.orders;
+create policy sigem_autonomo_su_maquina on public.orders
+  as restrictive for all to authenticated
+  using (
+    (select public.sigem_maquina_propia()) is null
+    or public.sigem_maquina_orden(info::jsonb) = (select public.sigem_maquina_propia())
+  );
+
+-- Órdenes. Asignar una pauta es solo del supervisor de su especialidad, y a
+-- alguien de esa especialidad; en Autónomo, además, de su misma máquina. Anular,
+-- reactivar, cambiar el día de una pauta ya asignada o sacarla del plan es solo
+-- del administrador: los demás dejan una solicitud en info.solicitud. No alcanza
+-- a los procesos del servidor, que no tienen usuario.
 create or replace function public.sigem_orden_proteger()
 returns trigger
 language plpgsql
@@ -90,18 +170,39 @@ as $$
 declare
   v_dia_antes text := coalesce(old.info ->> 'Fecha_Asignada', '');
   v_dia_ahora text := coalesce(new.info ->> 'Fecha_Asignada', '');
-  v_asignada boolean := coalesce(old.info ->> 'asignado_a_code', '') <> '';
+  v_persona_antes text := coalesce(old.info ->> 'asignado_a_code', '');
+  v_persona_ahora text := coalesce(new.info ->> 'asignado_a_code', '');
 begin
-  if auth.uid() is null or public.sigem_es_admin() then
+  if auth.uid() is null then
+    return new;
+  end if;
+  if v_persona_ahora <> '' and v_persona_ahora <> v_persona_antes and (
+    coalesce(public.sigem_vista(), '') <> 'supervisor'
+    or not exists (
+      select 1
+      from public.usuarios s
+      join public.usuarios m on m.speciality::text = s.speciality::text
+      where s.id::text = auth.uid()::text
+        and m.code::text = v_persona_ahora
+        and s.speciality::text = new.info ->> 'Especialidad_id'
+        and (
+          public.sigem_maquina_propia() is null
+          or (m.machine = s.machine and s.machine = public.sigem_maquina_orden(new.info::jsonb))
+        )
+    )
+  ) then
+    raise exception 'Las pautas las asigna el supervisor de su especialidad, a su equipo.' using errcode = '42501';
+  end if;
+  if public.sigem_es_admin() then
     return new;
   end if;
   if (coalesce(old.info ->> 'status', '') = '3') <> (coalesce(new.info ->> 'status', '') = '3') then
     raise exception 'Solo el administrador puede anular o reactivar una orden.' using errcode = '42501';
   end if;
-  if v_asignada and v_dia_antes <> '' and v_dia_ahora <> v_dia_antes then
+  if v_persona_antes <> '' and v_dia_antes <> '' and v_dia_ahora <> v_dia_antes then
     raise exception 'Solo el administrador puede cambiar el día de una pauta.' using errcode = '42501';
   end if;
-  if v_asignada and coalesce(new.info ->> 'asignado_a_code', '') = '' then
+  if v_persona_antes <> '' and v_persona_ahora = '' then
     raise exception 'Solo el administrador puede sacar una pauta de la planificación.' using errcode = '42501';
   end if;
   return new;

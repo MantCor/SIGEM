@@ -201,7 +201,7 @@ export default function NoMaintenanceDialog({
           {toRelease.length ? (
             <p className="mt-2 rounded-lg bg-warn-soft p-3 text-sm text-warn-ink">
               {plural(toRelease.length, "pauta sin marcar saldrá", "pautas sin marcar saldrán")} de ese
-              día y {toRelease.length === 1 ? "volverá" : "volverán"} a la lista por planificar.
+              día y {toRelease.length === 1 ? "volverá" : "volverán"} a la lista por asignar.
             </p>
           ) : null}
           {affected.started ? (

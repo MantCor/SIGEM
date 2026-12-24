@@ -18,7 +18,7 @@ const leerCuerpo = async (req) => {
   return texto;
 };
 
-export async function iniciarServidor({ supabase, dist, puertoApi, puertoWeb, mbps, latenciaMs }) {
+export async function iniciarServidor({ supabase, dist, puertoApi, puertoWeb, mbps, latenciaMs, urlCompilada }) {
   let registro = [];
   let enlaceLibre = 0;
 
@@ -26,7 +26,7 @@ export async function iniciarServidor({ supabase, dist, puertoApi, puertoWeb, mb
   const esperarEnlace = (bytes) => {
     const inicio = Math.max(performance.now(), enlaceLibre);
     enlaceLibre = inicio + (bytes * 8) / (mbps * 1000);
-    return new Promise((r) => setTimeout(r, enlaceLibre - performance.now() + latenciaMs));
+    return new Promise((r) => setTimeout(r, Math.max(0, enlaceLibre - performance.now() + latenciaMs)));
   };
 
   const api = http.createServer(async (req, res) => {
@@ -53,6 +53,11 @@ export async function iniciarServidor({ supabase, dist, puertoApi, puertoWeb, mb
     let archivo = path.join(raiz, decodeURIComponent(req.url.split("?")[0]).replace(/^\/SIGEM/, ""));
     if (!archivo.startsWith(raiz) || !fs.existsSync(archivo) || fs.statSync(archivo).isDirectory()) archivo = path.join(raiz, "index.html");
     res.writeHead(200, { "Content-Type": TIPOS[path.extname(archivo)] || "application/octet-stream" });
+    // Una compilación trae fija la dirección del servidor: se cambia por la de esta prueba.
+    if (urlCompilada && archivo.endsWith(".js")) {
+      res.end(fs.readFileSync(archivo, "utf8").replaceAll(urlCompilada, `http://127.0.0.1:${puertoApi}`));
+      return;
+    }
     fs.createReadStream(archivo).pipe(res);
   });
 

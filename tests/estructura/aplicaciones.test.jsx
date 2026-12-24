@@ -3,7 +3,10 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { VIEWS } from "@/core/people";
-import apps from "@/apps";
+import todas from "@/apps";
+
+// Las cuatro que ya existían. Lo que se compara con antes no cambia al sumar otras.
+const apps = todas.filter(({ id }) => ["administracion", "metricas", "supervision", "mantencion"].includes(id));
 
 const sesion = vi.hoisted(() => ({ user: null }));
 vi.mock("@/core/session", async (original) => ({
@@ -47,12 +50,12 @@ beforeAll(async () => {
 
 describe("fichas", () => {
   it("no se repiten nombres ni direcciones", () => {
-    expect(repetidos(ids(apps))).toEqual([]);
-    expect(repetidos(apps.map(({ path }) => path))).toEqual([]);
-    apps.forEach((app) => expect([app.id, repetidos(ids(app.tabs))]).toEqual([app.id, []]));
+    expect(repetidos(ids(todas))).toEqual([]);
+    expect(repetidos(todas.map(({ path }) => path))).toEqual([]);
+    todas.forEach((app) => expect([app.id, repetidos(ids(app.tabs))]).toEqual([app.id, []]));
   });
 
-  it.each(apps.map((app) => [app.id, app]))("%s está completa", (_, app) => {
+  it.each(todas.map((app) => [app.id, app]))("%s está completa", (_, app) => {
     expect(app.path).toMatch(/^\/[a-z-]+$/);
     expect(["/inicio", "/login"]).not.toContain(app.path);
     expect(app.title).toBeTruthy();
@@ -70,11 +73,11 @@ describe("fichas", () => {
   });
 
   it("los enlaces antiguos llevan a pestañas que existen", () => {
-    const destinos = apps.flatMap(({ movedTabs = {} }) => Object.values(movedTabs));
+    const destinos = todas.flatMap(({ movedTabs = {} }) => Object.values(movedTabs));
     expect(destinos).toHaveLength(4);
     destinos.forEach((destino) => {
       const { pathname, searchParams } = new URL(destino, "http://sigem");
-      const app = marco.findApp(apps, pathname);
+      const app = marco.findApp(todas, pathname);
       const tab = searchParams.get("tab");
       if (tab) expect(ids(app.tabs)).toContain(tab);
     });
@@ -153,26 +156,26 @@ describe("casos borde de las direcciones", () => {
 });
 
 describe("agregar y quitar aplicaciones", () => {
-  const turnos = {
-    id: "turnos",
-    path: "/turnos",
-    title: "Turnos",
+  const nueva = {
+    id: "prueba",
+    path: "/prueba",
+    title: "Prueba",
     roles: ["admin", "supervisor"],
     card: { description: "Quién trabaja cada día.", items: [{ text: "Calendario" }], accent: "", icon: "M0 0" },
-    tabs: [{ id: "mes", label: "Mes", title: "Turnos del mes", Screen: () => <p>Calendario de turnos</p> }],
+    tabs: [{ id: "mes", label: "Mes", title: "Todo el mes", Screen: () => <p>Pantalla nueva</p> }],
   };
 
   it("una nueva aparece sola en la entrada, el encabezado y las direcciones", () => {
-    const lista = [...apps, turnos];
-    expect(abrir(lista, "admin", "/inicio").tarjetas).toEqual(["Administrar", "Métricas", "Turnos"]);
-    expect(abrir(lista, "admin", "/turnos").cambiar).toBe("Volver a elegir entre Administrar, Métricas y Turnos");
-    expect(abrir(lista, "supervisor", "/turnos").html).toContain("Calendario de turnos");
+    const lista = [...apps, nueva];
+    expect(abrir(lista, "admin", "/inicio").tarjetas).toEqual(["Administrar", "Métricas", "Prueba"]);
+    expect(abrir(lista, "admin", "/prueba").cambiar).toBe("Volver a elegir entre Administrar, Métricas y Prueba");
+    expect(abrir(lista, "supervisor", "/prueba").html).toContain("Pantalla nueva");
     // El supervisor ahora tiene dos: entra a elegir.
     expect(marco.getHome(lista, "supervisor")).toBe("/inicio");
-    expect(abrir(lista, "supervisor", "/inicio").tarjetas).toEqual(["Supervisión", "Turnos"]);
+    expect(abrir(lista, "supervisor", "/inicio").tarjetas).toEqual(["Supervisión", "Prueba"]);
     // A quien no le corresponde, nada le cambia.
     expect(marco.getHome(lista, "mantenedor")).toBe("/mantenedor");
-    expect(abrir(lista, "mantenedor", "/turnos").html).not.toContain("Calendario de turnos");
+    expect(abrir(lista, "mantenedor", "/prueba").html).not.toContain("Pantalla nueva");
   });
 
   it.each(apps.map(({ id }) => [id]))("sin %s, el resto sigue igual", (quitada) => {

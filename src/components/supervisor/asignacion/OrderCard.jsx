@@ -1,4 +1,7 @@
-/** Una orden que se puede marcar, con sus tareas, anexos e historial. */
+/**
+ * Una pauta que se puede marcar, con sus tareas, anexos e historial. Con `locked`
+ * no se puede marcar: `note` dice por qué.
+ */
 import { useId, useState } from "react";
 import { getOrderAnnexes, getOrderAssignments } from "@/utils/orderFilters";
 
@@ -75,7 +78,7 @@ function History({ entries }) {
   );
 }
 
-export default function OrderCard({ order, hours, assignedFor, selected, onToggle, children }) {
+export default function OrderCard({ order, hours, person, selected, locked, note, onToggle }) {
   const [open, setOpen] = useState("");
   const id = useId();
   const info = order.info ?? {};
@@ -89,7 +92,6 @@ export default function OrderCard({ order, hours, assignedFor, selected, onToggl
     hours > 0 ? `${hours.toLocaleString("es-CL")} h` : null,
     info["F inicial"] ? `Inicio ${info["F inicial"]}` : null,
     info["Proximo Venc."] ? `Vencimiento ${info["Proximo Venc."]}` : null,
-    assignedFor ? `Planificada para el ${assignedFor}` : null,
   ].filter(Boolean);
   const sections = [
     ["tasks", `Tareas (${taskCount})`],
@@ -101,11 +103,12 @@ export default function OrderCard({ order, hours, assignedFor, selected, onToggl
     <li
       className={`rounded-xl border bg-surface ${selected ? "border-accent-ink ring-1 ring-accent-ink" : "border-line"}`}
     >
-      <label className="flex cursor-pointer gap-3 p-3 pb-1 sm:p-4 sm:pb-1">
+      <label className={`flex gap-3 p-3 pb-1 sm:p-4 sm:pb-1 ${locked ? "" : "cursor-pointer"}`}>
         <input
           type="checkbox"
           className="mt-0.5 size-5 shrink-0"
           checked={selected}
+          disabled={locked}
           onChange={onToggle}
           aria-label={`Orden ${order.code}, ${info.Descripcion || "sin descripción"}`}
         />
@@ -123,25 +126,29 @@ export default function OrderCard({ order, hours, assignedFor, selected, onToggl
             <span className="font-medium tabular-nums">{order.code}</span>
             <span className="text-ink-2"> · {info["N Unidad"] || "Sin unidad"}</span>
           </span>
+          {person ? (
+            <span className="mt-0.5 block font-medium">
+              La hace {person}
+              {Number(info.status) === 1 ? <span className="tag ml-2 bg-accent-soft text-accent-ink">Empezada</span> : null}
+            </span>
+          ) : null}
           <span className="mt-0.5 block text-ink-2">{facts.join(" · ")}</span>
         </span>
       </label>
-      <div className="flex flex-wrap items-center justify-between gap-1 px-2 pb-2 sm:px-3">
-        <div className="flex flex-wrap sm:pl-7">
-          {sections.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              className={`btn btn-sm btn-ghost px-2 ${open === key ? "bg-hover text-ink" : ""}`}
-              aria-expanded={open === key}
-              aria-controls={`${id}-detail`}
-              onClick={() => setOpen(open === key ? "" : key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="ml-auto flex gap-1">{children}</div>
+      <div className="px-3 pt-1 text-sm empty:hidden sm:pr-4 sm:pl-12">{note}</div>
+      <div className="flex flex-wrap px-2 pb-2 sm:pl-10">
+        {sections.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className={`btn btn-sm btn-ghost px-2 ${open === key ? "bg-hover text-ink" : ""}`}
+            aria-expanded={open === key}
+            aria-controls={`${id}-detail`}
+            onClick={() => setOpen(open === key ? "" : key)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
       {open ? (
         <div id={`${id}-detail`} className="border-t border-line bg-sunken p-3 text-sm last:rounded-b-xl sm:px-4">

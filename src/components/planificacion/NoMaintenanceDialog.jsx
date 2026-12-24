@@ -1,10 +1,11 @@
 /**
  * Confirma la anulación de las casillas elegidas en la tabla. Propone qué pautas
- * anular y la persona decide cada una.
+ * anular y la persona decide cada una. Con `request` responde la solicitud de un
+ * supervisor.
  */
 import { useMemo, useState } from "react";
 import Modal, { ModalError, ModalFooter } from "@/components/Modal";
-import { cancelOrders, releaseOrders, saveMachinePlan } from "@/utils/APIdb";
+import { assertMachineCells, cancelOrders, releaseOrders, saveMachinePlan } from "@/utils/APIdb";
 import { formatDayNumeric, formatDayShort } from "@/utils/dateRange";
 import {
   NO_MAINTENANCE,
@@ -28,16 +29,16 @@ const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 export default function NoMaintenanceDialog({
   cells,
+  request,
   orders,
   canSavePlan,
-  onlySpeciality,
   user,
   onClose,
   onDone,
 }) {
   // Solo lo que la persona cambió a mano; el resto sigue la propuesta.
   const [choices, setChoices] = useState({});
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(request?.reason ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -59,6 +60,7 @@ export default function NoMaintenanceDialog({
     const detail = reason.trim();
     const codes = (list) => list.map((order) => order.code);
     try {
+      if (request) await assertMachineCells([...cells], { blocked: false, asked: true });
       const results = [
         await cancelOrders(codes(toCancel), { reason: NO_MAINTENANCE, detail, by: user }),
         await releaseOrders(codes(toRelease), {
@@ -95,10 +97,31 @@ export default function NoMaintenanceDialog({
     }
   };
 
+  const reject = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await assertMachineCells([...cells], { blocked: false, asked: true });
+      const note = reason.trim();
+      await saveMachinePlan(
+        chosen.map((cell) => ({ ...cell, estado: "rechazada" })),
+        { reason: note === request.reason ? "" : note, by: user },
+      );
+      onDone("Solicitud rechazada. La máquina sigue con mantención.");
+    } catch (err) {
+      setError(err?.message || "No se pudo rechazar.");
+      setBusy(false);
+    }
+  };
+
   return (
     <Modal
-      title="Anular por no mantención"
-      description="Revisa los días que quedan bloqueados y qué pautas se anulan."
+      title={request ? "Solicitud para anular por no mantención" : "Anular por no mantención"}
+      description={
+        request
+          ? `${request.by || "Alguien sin registrar"} lo pidió: ${request.reason || "sin motivo"}`
+          : "Revisa los días que quedan bloqueados y qué pautas se anulan."
+      }
       busy={busy}
       onClose={onClose}
       onSubmit={save}
@@ -186,18 +209,15 @@ export default function NoMaintenanceDialog({
               {plural(affected.started, "orden ya empezada no se toca.", "órdenes ya empezadas no se tocan.")}
             </p>
           ) : null}
-          {onlySpeciality ? (
-            <p className="muted mt-2">
-              Solo ves las pautas de tu especialidad. Las demás no se anulan con esta acción.
-            </p>
-          ) : null}
         </div>
       ) : (
         <p className="muted">No hay pautas esos días. Solo se bloquean las casillas.</p>
       )}
 
       <label className="block">
-        <span className="mb-1 block text-xs font-medium text-ink-2">Detalle (opcional)</span>
+        <span className="mb-1 block text-xs font-medium text-ink-2">
+          {request ? "Detalle o respuesta (opcional)" : "Detalle (opcional)"}
+        </span>
         <input
           type="text"
           className="input min-h-10 w-full py-1 text-sm"
@@ -210,9 +230,15 @@ export default function NoMaintenanceDialog({
       </label>
       <ModalError>{error}</ModalError>
       <ModalFooter>
-        <button type="button" className="btn" onClick={onClose} disabled={busy}>
-          Volver
-        </button>
+        {request ? (
+          <button type="button" className="btn" onClick={reject} disabled={busy}>
+            Rechazar
+          </button>
+        ) : (
+          <button type="button" className="btn" onClick={onClose} disabled={busy}>
+            Volver
+          </button>
+        )}
         <button
           type="submit"
           className="btn btn-danger"

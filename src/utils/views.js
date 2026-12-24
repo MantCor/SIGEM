@@ -12,13 +12,14 @@ export const VIEWS = {
   supervisor: {
     label: "Supervisor",
     home: "/supervisor",
-    description: "Asigna, reasigna y revisa las órdenes de su especialidad.",
+    description:
+      "Reparte entre su equipo las pautas que definió el administrador y revisa lo realizado. Los demás cambios los pide.",
     needsSpeciality: true,
   },
   mantenedor: {
     label: "Mantenedor",
     home: "/mantenedor",
-    description: "Ve y completa las órdenes que tiene asignadas.",
+    description: "Ve y completa las órdenes que tiene asignadas. Para anular una, la pide.",
     needsSpeciality: true,
   },
   metricas: {

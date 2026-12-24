@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { cancelOrder, startOrderTask } from "@/utils/APIdb";
+import { getOrderRequest, requestOrderChange, startOrderTask } from "@/utils/APIdb";
 import { formatExecutionDate, isOrderChecklistEmpty } from "@/utils/orderFilters";
 import Modal, { ModalError, ModalFooter } from "@/components/Modal";
 
@@ -131,6 +131,8 @@ export default function ViewOrder({ orden, onUpdateOrder, user, savedTask = null
   }, [orden?.code]);
 
   const isOrderCancelled = Number(info?.status) === 3;
+  const request = getOrderRequest(orden);
+  const rejected = info?.solicitud?.estado === "rechazada" ? info.solicitud : null;
   // Lo que ya se hizo no se anula: el trabajo y sus horas quedan registrados.
   const isOrderDone =
     !isOrderCancelled &&
@@ -183,7 +185,7 @@ export default function ViewOrder({ orden, onUpdateOrder, user, savedTask = null
     if (!orden?.code && orden?.code !== 0) return;
     const trimmedDetail = cancelDetail.trim();
     if (!cancelReason) {
-      setCancelError("Selecciona un motivo para anular la orden.");
+      setCancelError("Elige un motivo.");
       return;
     }
     if (trimmedDetail.length === 0) {
@@ -193,17 +195,18 @@ export default function ViewOrder({ orden, onUpdateOrder, user, savedTask = null
     try {
       setIsCancelling(true);
       setCancelError(null);
-      const updatedOrder = await cancelOrder(
-        orden.code,
-        cancelReason,
-        trimmedDetail,
-        user
-      );
-      onUpdateOrder?.(updatedOrder);
+      const { successful, failed } = await requestOrderChange([orden.code], {
+        type: "anular",
+        reason: cancelReason,
+        detail: trimmedDetail,
+        by: user,
+      });
+      if (failed.length) throw failed[0].error;
+      onUpdateOrder?.(successful[0]);
       setShowCancelModal(false);
     } catch (error) {
-      console.error("Failed to cancel order", error);
-      setCancelError(error?.message || "No se pudo anular la orden. Inténtalo nuevamente.");
+      console.error("Failed to request cancellation", error);
+      setCancelError(error?.message || "No se pudo enviar la solicitud. Inténtalo nuevamente.");
     } finally {
       setIsCancelling(false);
     }
@@ -236,6 +239,21 @@ export default function ViewOrder({ orden, onUpdateOrder, user, savedTask = null
           <p className="font-medium">Motivo de la anulación</p>
           <p className="break-words">{cancellationNotes.join(": ")}</p>
         </div>
+      ) : null}
+
+      {request ? (
+        <p role="status" className="rounded-lg bg-warn-soft p-3 text-sm break-words text-warn-ink">
+          {Number(request.por_code) === Number(user?.code) ? "Pediste" : `${request.por_name || "Alguien"} pidió`}{" "}
+          {request.tipo === "mover" ? "cambiar el día de esta orden" : "anular esta orden"}: {request.detalle}. Sigue
+          pendiente hasta que el administrador responda.
+        </p>
+      ) : null}
+      {rejected && !isOrderCancelled && !isOrderDone ? (
+        <p className="rounded-lg bg-bad-soft p-3 text-sm break-words text-bad-ink">
+          {rejected.respondida_por || "El administrador"} rechazó{" "}
+          {rejected.tipo === "mover" ? "cambiarla de día" : "anularla"}
+          {rejected.respuesta ? `: ${rejected.respuesta}` : ". Hay que hacerla."}
+        </p>
       ) : null}
 
       <Facts rows={mainFacts} />
@@ -331,7 +349,7 @@ export default function ViewOrder({ orden, onUpdateOrder, user, savedTask = null
             No se puede anular: esta pauta ya se realizó.
           </p>
         ) : null}
-        {isOrderCancelled ? null : (
+        {isOrderCancelled || request ? null : (
           <button
             type="button"
             className={`btn ml-auto ${isOrderDone ? "sm:ml-0" : "text-bad-ink"}`}
@@ -342,7 +360,7 @@ export default function ViewOrder({ orden, onUpdateOrder, user, savedTask = null
               setCancelError(null);
             }}
           >
-            Anular orden
+            Pedir anulación
           </button>
         )}
       </div>
@@ -373,8 +391,8 @@ export default function ViewOrder({ orden, onUpdateOrder, user, savedTask = null
 
       {showCancelModal && !isOrderDone && (
         <Modal
-          title={`Anular la orden ${orden.code}`}
-          description="Sale de tus órdenes por hacer. El motivo queda guardado."
+          title={`Pedir que se anule la orden ${orden.code}`}
+          description="Lo decide el administrador. Mientras tanto, sigue entre tus órdenes."
           size="md"
           busy={isCancelling}
           onClose={() => setShowCancelModal(false)}
@@ -407,8 +425,8 @@ export default function ViewOrder({ orden, onUpdateOrder, user, savedTask = null
             <button type="button" className="btn" onClick={() => setShowCancelModal(false)} disabled={isCancelling}>
               Volver
             </button>
-            <button type="submit" className="btn btn-danger" disabled={isCancelling}>
-              {isCancelling ? "Anulando…" : "Anular orden"}
+            <button type="submit" className="btn btn-primary" disabled={isCancelling}>
+              {isCancelling ? "Enviando…" : "Enviar solicitud"}
             </button>
           </ModalFooter>
         </Modal>

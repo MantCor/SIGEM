@@ -1,4 +1,7 @@
-/** Planificación: qué máquinas tienen mantención cada día y sus pautas. */
+/**
+ * ADMIN. Planificación: qué máquinas tienen mantención cada día y sus pautas. Lo
+ * que se marca aquí es lo que cada supervisor ve en su calendario.
+ */
 import { useMemo, useState } from "react";
 import ChangeMachineDialog from "./ChangeMachineDialog";
 import MachineBoard from "./MachineBoard";
@@ -6,7 +9,7 @@ import NoMaintenanceDialog from "./NoMaintenanceDialog";
 import PautasPlanner from "./PautasPlanner";
 import RangeCalendar, { DateRangeField } from "./RangeCalendar";
 import UnlockDialog from "./UnlockDialog";
-import { useUnlockRequests } from "@/Context/UnlockRequestsContext";
+import { useRequests } from "@/Context/RequestsContext";
 import { cellKey, countPlanned, splitCellKey } from "@/utils/maintenancePlan";
 import { formatChileISODate } from "@/utils/timezone";
 
@@ -20,14 +23,13 @@ export default function PlanningView({
   plan,
   machineMarks,
   storageKey,
-  fixedSpeciality,
   user,
   onDone,
 }) {
   // Casillas elegidas para anular; null cuando no se está anulando.
   const [blocking, setBlocking] = useState(null);
   const [confirmingBlock, setConfirmingBlock] = useState(false);
-  const { requests, plan: requestsPlan } = useUnlockRequests();
+  const { requests, plan: requestsPlan } = useRequests();
   const [unlocking, setUnlocking] = useState(null);
   const [changing, setChanging] = useState(null);
 
@@ -71,7 +73,9 @@ export default function PlanningView({
       .filter(([, list]) => list.length),
   );
   // Si un supervisor ya pidió quitar esa anulación, se le responde.
-  const request = unlocking && requests.find(({ keys }) => keys.includes(cellKey(unlocking.day, unlocking.machine)));
+  const request =
+    unlocking &&
+    requests.find(({ kind, keys }) => kind === "unlock" && keys.includes(cellKey(unlocking.day, unlocking.machine)));
 
   const calendarProps = { value: range, onChange: onRangeChange, counts: dayCounts };
 
@@ -95,7 +99,6 @@ export default function PlanningView({
         plan={plan}
         machineMarks={machineMarks}
         storageKey={storageKey}
-        isAdmin={user?.role === "admin"}
         blocking={blocking}
         onBlockingChange={setBlocking}
         onBlock={() => setConfirmingBlock(true)}
@@ -109,7 +112,6 @@ export default function PlanningView({
           orders={orders}
           maintainers={maintainers}
           plan={plan}
-          fixedSpeciality={fixedSpeciality}
           storageKey={storageKey}
           user={user}
           onDone={onDone}
@@ -120,7 +122,6 @@ export default function PlanningView({
           cells={blocking}
           orders={orders}
           canSavePlan={plan.available && !plan.offline}
-          onlySpeciality={Boolean(fixedSpeciality)}
           user={user}
           onClose={() => setConfirmingBlock(false)}
           onDone={(message) => {

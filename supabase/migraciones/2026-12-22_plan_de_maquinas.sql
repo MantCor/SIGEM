@@ -1,4 +1,5 @@
--- SIGEM: máquinas con mantención por día, con el historial de sus cambios.
+-- SIGEM: máquinas con mantención por día, con el historial de sus cambios, y
+-- qué puede cambiar solo el administrador.
 --
 -- Aplicar después de 2026-12-22_roles_claves_y_especialidades.sql, que crea la
 -- función sigem_vista(). Se pega completo en Supabase Studio > SQL Editor
@@ -20,7 +21,8 @@ create table if not exists public.plan_maquinas (
 );
 
 -- 'sin' bloquea la máquina ese día. 'solicitada' y 'rechazada' son el pedido de
--- un supervisor para quitar ese bloqueo y su respuesta: no cambian la máquina.
+-- un supervisor (bloquearla, o quitar el bloqueo si ya lo está) y su respuesta:
+-- no cambian la máquina.
 alter table public.plan_maquinas drop constraint if exists plan_maquinas_estado_check;
 alter table public.plan_maquinas add constraint plan_maquinas_estado_check
   check (estado in ('con', 'sin', 'quitada', 'solicitada', 'rechazada'));
@@ -51,27 +53,6 @@ create trigger sigem_plan_maquinas_autor
 
 revoke all on function public.sigem_plan_maquinas_autor() from public, anon, authenticated;
 
-create or replace function public.sigem_maquina_bloqueada(p_fecha date, p_maquina text)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select coalesce((
-    select p.estado = 'sin'
-    from public.plan_maquinas p
-    where p.fecha = p_fecha
-      and p.maquina = p_maquina
-      and p.estado in ('con', 'sin', 'quitada')
-    order by p.id desc
-    limit 1
-  ), false)
-$$;
-
-revoke all on function public.sigem_maquina_bloqueada(date, text) from public, anon;
-grant execute on function public.sigem_maquina_bloqueada(date, text) to authenticated;
-
 alter table public.plan_maquinas enable row level security;
 
 drop policy if exists plan_maquinas_leer on public.plan_maquinas;
@@ -79,25 +60,60 @@ create policy plan_maquinas_leer on public.plan_maquinas
   for select to authenticated using (true);
 
 drop policy if exists plan_maquinas_agregar on public.plan_maquinas;
--- Un supervisor puede bloquear una máquina, pero quitar el bloqueo solo lo puede
--- pedir: responde el administrador.
+-- El plan lo define el administrador. Un supervisor solo puede pedir cambios.
 create policy plan_maquinas_agregar on public.plan_maquinas
   for insert to authenticated
   with check (
     public.sigem_es_admin()
     or (
       public.sigem_vista() = 'supervisor'
-      and case estado
-        when 'sin' then true
-        when 'solicitada' then public.sigem_maquina_bloqueada(fecha, maquina)
-        when 'rechazada' then false
-        else not public.sigem_maquina_bloqueada(fecha, maquina)
-      end
+      and estado = 'solicitada'
+      and fecha >= (now() at time zone 'America/Santiago')::date
     )
   );
 
+-- Una versión anterior de este archivo creaba esta función; ya no se usa.
+drop function if exists public.sigem_maquina_bloqueada(date, text);
+
 revoke all on public.plan_maquinas from anon, authenticated;
 grant select, insert on public.plan_maquinas to authenticated;
+
+-- Órdenes: anular, reactivar, cambiar el día de una pauta ya asignada o sacarla
+-- del plan es solo del administrador. Los demás dejan una solicitud en
+-- info.solicitud. No alcanza a los procesos del servidor, que no tienen usuario.
+create or replace function public.sigem_orden_proteger()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_dia_antes text := coalesce(old.info ->> 'Fecha_Asignada', '');
+  v_dia_ahora text := coalesce(new.info ->> 'Fecha_Asignada', '');
+  v_asignada boolean := coalesce(old.info ->> 'asignado_a_code', '') <> '';
+begin
+  if auth.uid() is null or public.sigem_es_admin() then
+    return new;
+  end if;
+  if (coalesce(old.info ->> 'status', '') = '3') <> (coalesce(new.info ->> 'status', '') = '3') then
+    raise exception 'Solo el administrador puede anular o reactivar una orden.' using errcode = '42501';
+  end if;
+  if v_asignada and v_dia_antes <> '' and v_dia_ahora <> v_dia_antes then
+    raise exception 'Solo el administrador puede cambiar el día de una pauta.' using errcode = '42501';
+  end if;
+  if v_asignada and coalesce(new.info ->> 'asignado_a_code', '') = '' then
+    raise exception 'Solo el administrador puede sacar una pauta de la planificación.' using errcode = '42501';
+  end if;
+  return new;
+end
+$$;
+
+drop trigger if exists sigem_orden_proteger on public.orders;
+create trigger sigem_orden_proteger
+  before update of info on public.orders
+  for each row execute function public.sigem_orden_proteger();
+
+revoke all on function public.sigem_orden_proteger() from public, anon, authenticated;
 
 commit;
 

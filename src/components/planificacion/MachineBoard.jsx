@@ -66,7 +66,6 @@ export default function MachineBoard({
   plan,
   machineMarks,
   storageKey,
-  isAdmin,
   blocking,
   onBlockingChange,
   onBlock,
@@ -121,7 +120,6 @@ export default function MachineBoard({
     return () => document.removeEventListener("keydown", handleKey);
   }, [isBlocking, onBlockingChange]);
 
-  const unlockText = isAdmin ? "Quitar la anulación" : "Pedir que se quite la anulación";
   const hasRequests = rows.some((machine) => days.some((day) => getCell(day, machine).requested));
   const hasWeekend = days.some(isWeekend);
   const chosenText = `${blocking?.size} ${blocking?.size === 1 ? "casilla" : "casillas"}`;
@@ -136,7 +134,7 @@ export default function MachineBoard({
           <p className="muted">
             {isBlocking
               ? "Estás anulando: nada cambia hasta que confirmes."
-              : "Los días que elijas en el calendario son las columnas de la tabla. Se guarda solo."}
+              : "Lo que marques aquí es lo que ven los supervisores en su calendario. Se guarda solo."}
           </p>
         </div>
         <button
@@ -269,7 +267,7 @@ export default function MachineBoard({
                           const chosen = isBlocking && !locked && blocking.has(key);
                           const opens = locked || (!isBlocking && on && count > 0);
                           const state = locked
-                            ? `bloqueada por no mantención. ${requested ? "Ya se pidió quitar la anulación" : unlockText}`
+                            ? `bloqueada por no mantención. ${requested ? "Un supervisor pidió quitar la anulación" : "Quitar la anulación"}`
                             : isBlocking
                               ? `${chosen ? "elegida para anular" : "elegir para anular"}${count ? `, ${count} planificadas` : ""}`
                               : `${on ? "con mantención" : "sin marcar"}, ${count} planificadas${opens ? ". Cambiar" : ""}`;
@@ -293,7 +291,7 @@ export default function MachineBoard({
                                 aria-label={`${name}: ${state}`}
                                 title={
                                   locked
-                                    ? `Bloqueada por no mantención. ${requested ? "Falta que responda el administrador" : unlockText}`
+                                    ? `Bloqueada por no mantención. ${requested ? "Un supervisor pidió quitar la anulación" : "Quitar la anulación"}`
                                     : opens
                                       ? "Cambiar la máquina o el día"
                                       : undefined
@@ -398,12 +396,11 @@ export default function MachineBoard({
                 pautas: toca para cambiar la máquina o el día
               </span>
               <span className="flex items-center gap-1.5 text-bad-ink">
-                <Icon name="lock" className="size-3.5" /> Bloqueada: toca para {isAdmin ? "quitar" : "pedir que se quite"} la
-                anulación
+                <Icon name="lock" className="size-3.5" /> Bloqueada: toca para quitar la anulación
               </span>
               {hasRequests ? (
                 <span className="flex items-center gap-1.5 text-warn-ink">
-                  <Icon name="clock" className="size-3.5" /> Solicitada: falta que responda el administrador
+                  <Icon name="clock" className="size-3.5" /> Solicitada: un supervisor pidió quitar la anulación
                 </span>
               ) : null}
               {hasWeekend ? (

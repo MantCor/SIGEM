@@ -3,11 +3,9 @@ import { useMemo, useState } from "react";
 import { restoreOrder } from "@/utils/APIdb";
 import { formatDayNumeric } from "@/utils/dateRange";
 import {
-  getMachineKey,
+  cellKey,
   getMachineLabel,
-  getPlanISO,
   getTitle,
-  isBlocked,
   listOrderChanges,
 } from "@/utils/maintenancePlan";
 import { formatChileDate } from "@/utils/timezone";
@@ -17,8 +15,11 @@ const MACHINE_ACTIONS = {
   con: "Con mantención",
   sin: "Sin mantención",
   quitada: "Mantención desmarcada",
-  solicitada: "Pidió quitar la anulación",
-  rechazada: "Solicitud rechazada, sigue anulada",
+};
+// Lo que se pidió depende de cómo estaba la máquina en ese momento.
+const REQUEST_ACTIONS = {
+  solicitada: { sin: "Pidió quitar la anulación", con: "Pidió anular por no mantención" },
+  rechazada: { sin: "Solicitud rechazada, sigue anulada", con: "Solicitud rechazada, sigue con mantención" },
 };
 const FILTERS = { all: "Todo", orders: "Órdenes", machines: "Máquinas" };
 
@@ -44,10 +45,16 @@ export default function PlanHistory({ orders, plan, user, onDone }) {
   const changes = useMemo(() => {
     // Los cambios guardados juntos se muestran en una sola línea.
     const groups = new Map();
+    const states = new Map();
     for (const row of plan.changes) {
+      const cell = cellKey(row.fecha, row.maquina);
+      if (MACHINE_ACTIONS[row.estado]) states.set(cell, row.estado);
+      const label =
+        MACHINE_ACTIONS[row.estado] ??
+        REQUEST_ACTIONS[row.estado]?.[states.get(cell) === "sin" ? "sin" : "con"];
       const at = row.created_at || "";
-      const key = [at, row.estado, row.motivo, row.por_code, row.maquina].join("|");
-      const group = groups.get(key) ?? { ...row, id: `m-${row.id}`, at, days: [], isMachine: true };
+      const key = [at, label, row.motivo, row.por_code, row.maquina].join("|");
+      const group = groups.get(key) ?? { ...row, id: `m-${row.id}`, label, at, days: [], isMachine: true };
       group.days.push(row.fecha);
       groups.set(key, group);
     }
@@ -59,10 +66,6 @@ export default function PlanHistory({ orders, plan, user, onDone }) {
   const visible = changes.filter(
     (change) => filter === "all" || (filter === "machines") === Boolean(change.isMachine),
   );
-
-  // Reactivar una pauta de una máquina bloqueada se saltaría al administrador.
-  const needsAdmin = (order) =>
-    user?.role !== "admin" && isBlocked(plan, getPlanISO(order), getMachineKey(order));
 
   const restore = async (order) => {
     setBusyCode(order.code);
@@ -116,7 +119,7 @@ export default function PlanHistory({ orders, plan, user, onDone }) {
               <div className="min-w-0">
                 {change.isMachine ? (
                   <p>
-                    <strong>{MACHINE_ACTIONS[change.estado]}</strong>: {getMachineLabel(change.maquina)},{" "}
+                    <strong>{change.label}</strong>: {getMachineLabel(change.maquina)},{" "}
                     {change.days.sort().map(formatDayNumeric).join(", ")}
                   </p>
                 ) : (
@@ -140,11 +143,7 @@ export default function PlanHistory({ orders, plan, user, onDone }) {
                   </p>
                 ) : null}
               </div>
-              {change.isLastCancel && needsAdmin(change.order) ? (
-                <p className="max-w-44 text-xs text-ink-2">
-                  Máquina bloqueada: pide quitar la anulación en Planificar pautas.
-                </p>
-              ) : change.isLastCancel ? (
+              {change.isLastCancel && user?.role === "admin" ? (
                 <button
                   type="button"
                   className="btn btn-sm self-start text-sm"

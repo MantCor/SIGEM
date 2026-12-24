@@ -29,7 +29,7 @@ import { getMachineKey, isAssignedOrder, isExtra, listMachineKeys } from "@/util
 import ChangePlanDialog from "@/components/planificacion/ChangePlanDialog";
 import PlanHistory from "@/components/planificacion/PlanHistory";
 import PlanningView from "@/components/planificacion/PlanningView";
-import UnlockRequests from "@/components/planificacion/UnlockRequests";
+import RequestsPanel from "@/components/planificacion/RequestsPanel";
 import RangeCalendar, { DateRangeField } from "@/components/planificacion/RangeCalendar";
 import { useMachineMarks } from "@/components/planificacion/useMachineMarks";
 import { useMachinePlan } from "@/components/planificacion/useMachinePlan";
@@ -951,10 +951,12 @@ export default function Planificado() {
         return isInRange(today, range) ? today : range.from;
     });
     const selectedDate = useMemo(() => parseChileDateString(selectedDateISO), [selectedDateISO]);
+    // El plan lo define el administrador: los demás solo lo siguen.
+    const sections = isAdmin ? SECTIONS : SECTIONS.filter(({ id }) => id !== "planning");
     const [section, setSection] = useSessionState(
         `${storageKey}_seccion`,
         "tracking",
-        (value) => SECTIONS.some(({ id }) => id === value),
+        (value) => sections.some(({ id }) => id === value),
     );
     const machinePlan = useMachinePlan(range);
     const machineMarks = useMachineMarks(machinePlan, activeUser);
@@ -1940,12 +1942,12 @@ export default function Planificado() {
 
     return (
         <div className="space-y-5 p-2 sm:p-4">
-            {isAdmin ? <UnlockRequests orders={allOrders} user={activeUser} onDone={setPlanNotice} /> : null}
+            {isAdmin ? <RequestsPanel orders={allOrders} user={activeUser} onDone={setPlanNotice} /> : null}
 
             {/* Sección y acciones del día */}
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="segmented w-full *:flex-1 sm:w-auto" role="group" aria-label="Sección">
-                    {SECTIONS.map(({ id, label }) => (
+                    {sections.map(({ id, label }) => (
                         <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>
                             {label}
                         </button>
@@ -1996,7 +1998,6 @@ export default function Planificado() {
                     plan={machinePlan}
                     machineMarks={machineMarks}
                     storageKey={storageKey}
-                    fixedSpeciality={isAdmin ? undefined : supervisorSpecId}
                     user={activeUser}
                     onDone={setPlanNotice}
                 />
@@ -2284,7 +2285,7 @@ export default function Planificado() {
                                                                                     </span>
                                                                                 </div>
                                                                                 <span className={`tag ${state.tag}`}>{state.label}</span>
-                                                                                {[0, 1, 4].includes(Number(o?.info?.status ?? 0)) && (
+                                                                                {isAdmin && [0, 1, 4].includes(Number(o?.info?.status ?? 0)) && (
                                                                                     <button
                                                                                         type="button"
                                                                                         onClick={() => setChangingOrder(o)}
@@ -2500,7 +2501,7 @@ export default function Planificado() {
                                                             : `Ver ${item.tasks.length} ${item.tasks.length === 1 ? "tarea" : "tareas"}`}
                                                     </button>
                                                 )}
-                                                {item.status !== 2 && item.status !== 3 && (
+                                                {isAdmin && item.status !== 2 && item.status !== 3 && (
                                                     <button type="button" onClick={() => setChangingOrder(item.order)} className="btn btn-sm text-sm">
                                                         Cambiar fecha o persona
                                                     </button>

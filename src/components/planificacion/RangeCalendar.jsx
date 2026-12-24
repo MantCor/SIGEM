@@ -25,7 +25,19 @@ const WEEKDAYS = [
 ];
 const ARROWS = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
-function MonthButton({ label, onClick, next }) {
+export function WeekdayNames() {
+  return (
+    <div className="mt-1 grid grid-cols-7 text-center text-xs text-ink-2">
+      {WEEKDAYS.map(([letter, name], index) => (
+        <abbr key={name} title={name} className={`py-1 no-underline ${index > 4 ? "font-bold text-weekend-ink" : ""}`}>
+          {letter}
+        </abbr>
+      ))}
+    </div>
+  );
+}
+
+export function MonthButton({ label, onClick, next }) {
   return (
     <button
       type="button"
@@ -118,13 +130,7 @@ export default function RangeCalendar({ value, onChange, onComplete, counts }) {
         <MonthButton label="Mes siguiente" next onClick={() => setMonth(addMonthsISO(month, 1))} />
       </div>
 
-      <div className="mt-1 grid grid-cols-7 text-center text-xs text-ink-2">
-        {WEEKDAYS.map(([letter, name], index) => (
-          <abbr key={name} title={name} className={`py-1 no-underline ${index > 4 ? "font-bold text-weekend-ink" : ""}`}>
-            {letter}
-          </abbr>
-        ))}
-      </div>
+      <WeekdayNames />
       <div
         ref={grid}
         role="group"

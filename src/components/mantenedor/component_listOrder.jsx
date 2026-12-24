@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { unstable_Activity, Activity as ActivityStable } from "react";
-import { startOrderTask } from "@/utils/APIdb";
+import { getOrderRequest, startOrderTask } from "@/utils/APIdb";
 import { getOrderAnnexes } from "@/utils/orderFilters";
 
 let Activity = ActivityStable ?? unstable_Activity;
@@ -163,6 +163,9 @@ export default function ListOrder({ orders: initialOrders }) {
                   Orden {order.code}
                   {info.trabajo_extra ? (
                     <span className="tag bg-accent-soft text-accent-ink">Extra</span>
+                  ) : null}
+                  {getOrderRequest(order) ? (
+                    <span className="tag bg-warn-soft text-warn-ink">Solicitud enviada</span>
                   ) : null}
                 </span>
                 <span

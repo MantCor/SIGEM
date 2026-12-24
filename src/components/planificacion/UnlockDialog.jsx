@@ -4,15 +4,13 @@
  */
 import { useState } from "react";
 import Modal, { ModalError, ModalFooter } from "@/components/Modal";
-import { listMachinePlan, restoreOrder, saveMachinePlan } from "@/utils/APIdb";
+import { assertMachineCells, restoreOrder, saveMachinePlan } from "@/utils/APIdb";
 import { formatDayNumeric, formatDayShort, formatISO } from "@/utils/dateRange";
 import {
   cellKey,
   findCancelled,
   getMachineKey,
   getMachineLabel,
-  getMachineRequests,
-  getMachineStates,
   getPlanISO,
   getPlannedISO,
   getTitle,
@@ -79,21 +77,8 @@ export default function UnlockDialog({ cell, request, days = [], machines = [], 
     }
   };
 
-  // Otra persona pudo responder, pedir o desbloquear mientras esto estaba abierto.
-  const checkTargets = async () => {
-    const { changes } = await listMachinePlan({ from: dates[0], to: dates.at(-1) });
-    const states = getMachineStates(changes);
-    const asked = getMachineRequests(changes).pending;
-    const isOpen = (k) => states.get(k) === "sin" && (isAdmin ? !request || asked.has(k) : !asked.has(k));
-    if (!keys.every(isOpen)) {
-      window.dispatchEvent(new Event("machine-plan:changed"));
-      throw new Error(
-        request
-          ? "Otra persona ya respondió esta solicitud. Cierra la ventana para ver cómo quedó."
-          : "Otra persona cambió esta anulación recién. Cierra la ventana para ver cómo quedó.",
-      );
-    }
-  };
+  const checkTargets = () =>
+    assertMachineCells(keys, { blocked: true, asked: isAdmin ? (request ? true : undefined) : false });
   const saveAll = (estado) =>
     saveMachinePlan(
       keys.map((k) => ({ ...splitCellKey(k), estado })),

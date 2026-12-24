@@ -1789,25 +1789,24 @@ export const fetchOrdersBySpecialityReview = (specialityId) =>
     matches: hasStatus(2, 3, 4),
   });
 
-export const fetchOrdersBySpecialityReAssign = (specialityId) =>
-  fetchBySpeciality(specialityId, {
-    narrow: (query) =>
-      query
-        .in("info->>status", ["0", "1"])
-        .not("info->>asignado_a_code", "is", null),
-    matches: (order) => hasStatus(0, 1)(order) && isAssigned(order),
-  });
-
-export const fetchMantOrdersBySpecialityAssign = fetchOrdersBySpecialityReAssign;
-
-export const fetchOrdersBySpecialityAssign = (specialityId) =>
-  fetchBySpeciality(specialityId, {
-    narrow: (query) =>
-      query
-        .filter("info->>status", "eq", "0")
-        .is("info->>asignado_a_code", null),
-    matches: (order) => hasStatus(0)(order) && !isAssigned(order),
-  });
+/**
+ * SUPERVISOR: lo que muestra su calendario. Las abiertas y vencidas vienen
+ * completas; de las terminadas basta saber de qué máquina y día son.
+ */
+export async function listOrdersCalendar(specialityId) {
+  const [open, done] = await Promise.all([
+    fetchBySpeciality(specialityId, {
+      narrow: (query) => query.in("info->>status", ["0", "1", "4"]),
+      matches: hasStatus(0, 1, 4),
+    }),
+    fetchBySpeciality(specialityId, {
+      select: "code,info,updated_at",
+      narrow: (query) => query.filter("info->>status", "eq", "2"),
+      matches: hasStatus(2),
+    }),
+  ]);
+  return [...expireOverdueOrders(open), ...done];
+}
 
 /** MANTENEDOR: sus órdenes pendientes y en progreso. */
 export async function fetchOrdersByAssignedUser(userCode) {
@@ -1835,11 +1834,42 @@ const assertOpen = (order) => {
   if (status === 3) throw new Error(`La orden ${order.code} está anulada.`);
 };
 
-const cancelWith = ({ reason, detail, by }) => {
+/** Solicitud sobre una orden que espera al administrador, o null. */
+export const getOrderRequest = (order) => {
+  const request = order?.info?.solicitud;
+  return request?.estado === "pendiente" && [0, 1, 4].includes(toInt(order.info.status) ?? 0)
+    ? request
+    : null;
+};
+
+const requireAdmin = (by, action) => {
+  if (by?.role !== "admin") {
+    throw new Error(`Solo el administrador puede ${action}. Pídeselo con una solicitud.`);
+  }
+};
+
+// Con `requestAt` se responde una solicitud: tiene que seguir esperando.
+const assertRequest = (order, requestAt) => {
+  if (requestAt && getOrderRequest(order)?.at !== requestAt) {
+    throw new Error(`La solicitud de la orden ${order.code} ya se respondió o se retiró.`);
+  }
+};
+
+// Quita de la orden una solicitud ya respondida. Al cambiarla de día, también la
+// que pedía eso mismo.
+const settleRequest = (info, moved = false) => {
+  const request = info.solicitud;
+  if (!request) return {};
+  return request.estado !== "pendiente" || (moved && request.tipo === "mover") ? { solicitud: null } : {};
+};
+
+const cancelWith = ({ reason, detail, by, requestAt }) => {
+  requireAdmin(by, "anular una orden");
   const timestamp = new Date().toISOString();
   const texts = [reason, detail].map((text) => String(text ?? "").trim());
   return (order) => {
     assertOpen(order);
+    assertRequest(order, requestAt);
     const info = order.info || {};
     const history = addToHistory(info, {
       fecha_asignacion:
@@ -1856,6 +1886,7 @@ const cancelWith = ({ reason, detail, by }) => {
       info: {
         ...info,
         status: 3,
+        ...(info.solicitud ? { solicitud: null } : {}),
         obs_anulada: texts,
         code_orden_anulada: by?.code == null ? null : String(by.code),
         historial_asignaciones: history,
@@ -1865,12 +1896,6 @@ const cancelWith = ({ reason, detail, by }) => {
   };
 };
 
-export async function cancelOrder(orderCode, reason, detail, by) {
-  return changeOrder(orderCode, cancelWith({ reason, detail, by }), {
-    reason: "order-cancelled",
-  });
-}
-
 /** Anula varias órdenes. Queda en su historial y se pueden reactivar. */
 export async function cancelOrders(orderCodes, options) {
   return changeOrders(orderCodes, cancelWith(options), { reason: "order-cancelled" });
@@ -1878,6 +1903,7 @@ export async function cancelOrders(orderCodes, options) {
 
 /** Deshace una anulación: conserva la fecha y la persona que tenía. */
 export async function restoreOrder(orderCode, { reason, by } = {}) {
+  requireAdmin(by, "reactivar una orden");
   const timestamp = new Date().toISOString();
   return changeOrder(
     orderCode,
@@ -1909,6 +1935,69 @@ export async function restoreOrder(orderCode, { reason, by } = {}) {
       };
     },
     { reason: "order-restored" },
+  );
+}
+
+/**
+ * Pide al administrador anular órdenes ("anular") o cambiarles el día ("mover").
+ * La solicitud queda en cada orden, que no cambia hasta que se responda.
+ */
+export async function requestOrderChange(orderCodes, { type, reason, detail, date, by }) {
+  const request = {
+    tipo: type,
+    estado: "pendiente",
+    motivo: reason || null,
+    detalle: String(detail ?? "").trim().slice(0, 300),
+    fecha: date ?? null,
+    por_code: by?.code ?? null,
+    por_name: by?.name ?? null,
+    at: new Date().toISOString(),
+  };
+  return changeOrders(
+    orderCodes,
+    (order) => {
+      assertOpen(order);
+      if (getOrderRequest(order)) {
+        throw new Error(`La orden ${order.code} ya tiene una solicitud sin responder.`);
+      }
+      return { info: { ...order.info, solicitud: request } };
+    },
+    { reason: "order-requested" },
+  );
+}
+
+/** Retira una solicitud que todavía no se respondió. */
+export async function withdrawOrderRequest(orderCode, requestAt) {
+  return changeOrder(
+    orderCode,
+    (order) => {
+      assertRequest(order, requestAt);
+      return { info: { ...order.info, solicitud: null } };
+    },
+    { reason: "order-requested" },
+  );
+}
+
+/** ADMIN: rechaza la solicitud. La orden queda igual y quien la pidió ve la respuesta. */
+export async function rejectOrderRequests(orderCodes, { note, by, requestAt }) {
+  requireAdmin(by, "responder solicitudes");
+  return changeOrders(
+    orderCodes,
+    (order) => {
+      assertRequest(order, requestAt);
+      return {
+        info: {
+          ...order.info,
+          solicitud: {
+            ...order.info.solicitud,
+            estado: "rechazada",
+            respuesta: note || null,
+            respondida_por: by.name ?? null,
+          },
+        },
+      };
+    },
+    { reason: "order-requested" },
   );
 }
 
@@ -2670,12 +2759,13 @@ const listBlockedMachines = async (day) => {
  * misma fecha.
  *
  * @param {Array<number|string>} orderCodes
- * Con `extra` queda marcada como trabajo extra.
+ * Con `extra` queda marcada como trabajo extra. El día de una pauta ya
+ * planificada solo lo cambia el administrador.
  *
  * @param {{ maintainer?: {code, name}, date?: Date|string, reason?: string, by?: object, extra?: boolean }} plan
  * @returns {Promise<{ successful: Array<object>, failed: Array<{code, error}> }>}
  */
-export async function planOrders(orderCodes, { maintainer, date, reason, by, extra } = {}) {
+export async function planOrders(orderCodes, { maintainer, date, reason, by, extra, requestAt, onlyFree } = {}) {
   const requestedDate = date
     ? toPlanDate(typeof date === "string" ? parseChileDateString(date) : date)
     : null;
@@ -2687,8 +2777,15 @@ export async function planOrders(orderCodes, { maintainer, date, reason, by, ext
     orderCodes,
     (order) => {
       assertOpen(order);
+      assertRequest(order, requestAt);
+      if (onlyFree && toInt(order.info?.asignado_a_code)) {
+        throw new Error(`la ${order.code} ya la tiene ${order.info.asignado_a_name || "otra persona"}.`);
+      }
       // Sin fecha nueva la orden se queda en su día, y eso no se impide.
       const plannedISO = getPlannedISO(order);
+      if (requestedDate && plannedISO && plannedISO !== planDay) {
+        requireAdmin(by, "cambiar el día de una pauta");
+      }
       const entersDay = requestedDate ? plannedISO !== planDay : !plannedISO;
       if (entersDay && blocked.has(getMachineKey(order))) {
         throw new Error(
@@ -2697,7 +2794,9 @@ export async function planOrders(orderCodes, { maintainer, date, reason, by, ext
       }
       const info = order.info || {};
       const currentDate = parseChileDateString(info.Fecha_Asignada || info.fecha_asignacion);
-      const plannedDate = requestedDate || toPlanDate(currentDate || new Date());
+      const plannedDate =
+        requestedDate ||
+        (currentDate ? info.Fecha_Asignada || info.fecha_asignacion : toPlanDate());
       const code = maintainer ? Number(maintainer.code) : toInt(info.asignado_a_code);
       if (!code) {
         throw new Error(`La orden ${order.code} no tiene responsable. Elige uno.`);
@@ -2709,7 +2808,7 @@ export async function planOrders(orderCodes, { maintainer, date, reason, by, ext
         wasPlanned &&
         toInt(info.asignado_a_code) === code &&
         currentDate &&
-        toPlanDate(currentDate) === plannedDate &&
+        (!requestedDate || toPlanDate(currentDate) === requestedDate) &&
         toInt(info.status) !== 4
       ) {
         return order;
@@ -2730,6 +2829,7 @@ export async function planOrders(orderCodes, { maintainer, date, reason, by, ext
       return {
         info: {
           ...info,
+          ...settleRequest(info, Boolean(requestedDate) && plannedISO !== planDay),
           ...(extra ? { trabajo_extra: true } : {}),
           asignado_a_code: code,
           asignado_a_name: name,
@@ -2774,13 +2874,8 @@ export async function listMachinePlan({ from, to }) {
   }
 }
 
-/**
- * Solicitudes pendientes para quitar una anulación, de hoy en adelante. Las que
- * se pidieron juntas se responden juntas. Trae también el plan de esos días.
- */
-export async function listUnlockRequests() {
-  const none = { requests: [], changes: [] };
-  if (!navigator.onLine) return none;
+// Solicitudes de máquinas de hoy en adelante, con el plan de esos días.
+async function listMachineRequests() {
   const asked = await fetchAllInChunks((start, end) =>
     supabase
       .from("plan_maquinas")
@@ -2793,17 +2888,80 @@ export async function listUnlockRequests() {
     if (isMissingInDatabase(err)) return [];
     throw err;
   });
-  if (!asked.length) return none;
+  if (!asked.length) return { requests: [], changes: [] };
   const dates = asked.map((row) => row.fecha).sort();
   const { changes } = await listMachinePlan({ from: dates[0], to: dates.at(-1) });
+  const states = getMachineStates(changes);
   const groups = new Map();
   for (const [key, row] of getMachineRequests(changes).pending) {
-    const id = [row.created_at, row.por_code, row.motivo].join("|");
-    const group = groups.get(id) ?? { id, by: row.por_name, at: row.created_at, reason: row.motivo, keys: [] };
+    // Sobre una máquina bloqueada se pide quitar la anulación; sobre otra, anularla.
+    const kind = states.get(key) === "sin" ? "unlock" : "block";
+    const id = [kind, row.created_at, row.por_code, row.motivo].join("|");
+    const group = groups.get(id) ?? { id, kind, by: row.por_name, at: row.created_at, reason: row.motivo, keys: [] };
     group.keys.push(key);
     groups.set(id, group);
   }
   return { requests: [...groups.values()], changes };
+}
+
+async function listOrderRequests() {
+  const rows = await fetchAllInChunks((start, end) =>
+    supabase
+      .from("orders")
+      .select("code,info,tasks,updated_at")
+      .eq("info->solicitud->>estado", "pendiente")
+      .order("code", { ascending: true })
+      .range(start, end),
+  );
+  const groups = new Map();
+  for (const order of rows) {
+    const request = getOrderRequest(order);
+    if (!request) continue;
+    const id = ["order", request.at, request.por_code, request.tipo].join("|");
+    const group = groups.get(id) ?? {
+      id,
+      kind: request.tipo,
+      by: request.por_name,
+      at: request.at,
+      reason: request.motivo,
+      detail: request.detalle,
+      date: request.fecha,
+      orders: [],
+    };
+    group.orders.push(order);
+    groups.set(id, group);
+  }
+  return [...groups.values()];
+}
+
+/**
+ * ADMIN: solicitudes sin responder, la más antigua primero. Las que se pidieron
+ * juntas se responden juntas. `kind` es "unlock" o "block" para las máquinas y
+ * "anular" o "mover" para las órdenes.
+ */
+export async function listRequests() {
+  if (!navigator.onLine) return { requests: [], changes: [] };
+  const [machines, orders] = await Promise.all([listMachineRequests(), listOrderRequests()]);
+  return {
+    requests: [...machines.requests, ...orders].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
+    changes: machines.changes,
+  };
+}
+
+/**
+ * Antes de pedir o responder: otra persona pudo cambiar esas máquinas mientras
+ * tanto. `blocked` y `asked` son cómo tienen que estar todavía.
+ */
+export async function assertMachineCells(keys, { blocked, asked }) {
+  const dates = keys.map((key) => splitCellKey(key).fecha).sort();
+  const { changes } = await listMachinePlan({ from: dates[0], to: dates.at(-1) });
+  const states = getMachineStates(changes);
+  const { pending } = getMachineRequests(changes);
+  const isSame = (key) =>
+    (states.get(key) === "sin") === blocked && (asked === undefined || pending.has(key) === asked);
+  if (keys.every(isSame)) return;
+  window.dispatchEvent(new Event("machine-plan:changed"));
+  throw new Error("Otra persona cambió esto recién. Cierra la ventana para ver cómo quedó.");
 }
 
 /**
@@ -2814,6 +2972,9 @@ export async function listUnlockRequests() {
  */
 export async function saveMachinePlan(changes, { reason, by, unlock = false } = {}) {
   if (!changes.length) return;
+  if (changes.some(({ estado }) => estado !== "solicitada")) {
+    requireAdmin(by, "cambiar las máquinas con mantención");
+  }
   requireConnection("guardar las máquinas de la semana");
   const opening = changes.filter(({ estado }) => ["con", "quitada"].includes(estado));
   if (opening.length && !unlock) {
@@ -2874,6 +3035,7 @@ export function watchMachinePlan(refresh) {
  * quedar pendiente para quien la tome después.
  */
 export async function releaseOrders(orderCodes, { reason, by } = {}) {
+  requireAdmin(by, "sacar una orden de la planificación");
   const timestamp = new Date().toISOString();
   const today = toPlanDate();
 
@@ -2894,6 +3056,7 @@ export async function releaseOrders(orderCodes, { reason, by } = {}) {
       });
       const next = {
         ...info,
+        ...settleRequest(info, true),
         asignado_a_code: null,
         asignado_a_name: null,
         asignado_por_code: null,
@@ -2930,7 +3093,7 @@ export async function releaseAllAssignedOrders(executorUser = null) {
   const assigned = await listAssignedOrdersState01();
   const { successful, failed } = await releaseOrders(
     assigned.map((order) => order.code),
-    { by: { code: executorUser?.code, name: executorUser?.name ?? "Administrador" } },
+    { by: { ...executorUser, name: executorUser?.name ?? "Administrador" } },
   );
   if (failed.length && !successful.length) throw failed[0].error;
   return { count: successful.length, orders: successful, failed: failed.length };

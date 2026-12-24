@@ -4,7 +4,7 @@ import Header from "@/Layout/Header";
 import Footer from "@/Layout/Footer";
 import SyncStatus from "@/Layout/SyncStatus";
 import { ChecklistProvider } from "@/Context/ChecklistContext";
-import { UnlockRequestsProvider } from "@/Context/UnlockRequestsContext";
+import { RequestsProvider } from "@/Context/RequestsContext";
 
 export default function MainLayout() {
   const mainRef = useRef(null);
@@ -21,7 +21,7 @@ export default function MainLayout() {
 
   return (
     <ChecklistProvider>
-      <UnlockRequestsProvider>
+      <RequestsProvider>
         <div className="h-dvh max-h-dvh w-full flex flex-col overflow-hidden bg-canvas">
           <Header />
           <SyncStatus />
@@ -36,7 +36,7 @@ export default function MainLayout() {
           </main>
           <Footer />
         </div>
-      </UnlockRequestsProvider>
+      </RequestsProvider>
     </ChecklistProvider>
   );
 }

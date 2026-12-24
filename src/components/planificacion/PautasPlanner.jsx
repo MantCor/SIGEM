@@ -41,7 +41,6 @@ export default function PautasPlanner({
   orders,
   maintainers,
   plan,
-  fixedSpeciality,
   storageKey,
   user,
   onDone,
@@ -49,7 +48,7 @@ export default function PautasPlanner({
   const specialities = useSpecialities();
 
   const [machine, setMachine] = useState("");
-  const [speciality, setSpeciality] = useState(String(fixedSpeciality ?? ""));
+  const [speciality, setSpeciality] = useState("");
   const [units, setUnits] = useState([]);
   const [frequencies, setFrequencies] = useState([]);
   const [search, setSearch] = useState("");
@@ -221,7 +220,7 @@ export default function PautasPlanner({
       </h2>
       <p className="muted">
         Son las pautas de las máquinas marcadas arriba. Cada una se puede poner en los días en que su máquina
-        tiene mantención.
+        tiene mantención. Las que no planifiques aquí las reparte el supervisor de su especialidad.
       </p>
 
       <div className="card mt-4 p-0">
@@ -251,19 +250,17 @@ export default function PautasPlanner({
             options={frequencyOptions}
             onChange={setFrequencies}
           />
-          {fixedSpeciality ? null : (
-            <Field label="Especialidad">
-              <select className={inputClass} value={speciality} onChange={(e) => setSpeciality(e.target.value)}>
-                <option value="">Todas</option>
-                {specialities.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-          <div className={fixedSpeciality ? "" : "col-span-2 lg:col-span-1"}>
+          <Field label="Especialidad">
+            <select className={inputClass} value={speciality} onChange={(e) => setSpeciality(e.target.value)}>
+              <option value="">Todas</option>
+              {specialities.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <div className="col-span-2 lg:col-span-1">
             <Field label="Buscar">
               <input
                 type="search"

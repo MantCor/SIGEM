@@ -5,9 +5,8 @@
 
 import React, { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router";
-import AssignOrden from "@/components/supervisor/component_assignOrden";
+import SupervisorCalendar from "@/components/supervisor/SupervisorCalendar";
 import ReviewOrder from "@/components/supervisor/component_reviewOrder";
-import ReassignOrder from "@/components/supervisor/component_reassignOrder";
 import OrdersMetrics from "@/components/metricas/OrdersMetrics";
 //import Dashboard from "@/pages/Dashboard";
 import Planificado from "@/components/Planificado";
@@ -30,13 +29,8 @@ export default function Supervisor() {
     () => [
       {
         id: "assign",
-        label: "Asignar",
-        content: <AssignOrden />,
-      },
-      {
-        id: "reassign",
-        label: "Reasignar",
-        content: <ReassignOrder />,
+        label: "Calendario",
+        content: <SupervisorCalendar />,
       },
       {
         id: "review",

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "@/Context/AuthContext";
 import { useChecklistWork } from "@/Context/ChecklistContext";
-import { useUnlockRequests } from "@/Context/UnlockRequestsContext";
+import { useRequests } from "@/Context/RequestsContext";
 import { VIEWS, getHome } from "@/utils/views";
 import ThemeMenu from "@/Layout/ThemeMenu";
 
@@ -118,23 +118,8 @@ const ROLE_TABS = {
   supervisor: [
     {
       id: "assign",
-      label: "Asignar",
-      title: "Asignación de Órdenes",
-      icon: (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          className="size-4 shrink-0"
-        >
-          <path d="M11 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM2.615 16.428a1.224 1.224 0 0 1-.569-1.064 5.002 5.002 0 0 1 6.008-4.9 3.5 3.5 0 0 0-.045.562v1.5a3.5 3.5 0 0 0 1.5 2.875 5.02 5.02 0 0 1-6.9.027ZM14.5 10a.75.75 0 0 1 .75.75v2.5h2.5a.75.75 0 0 1 0 1.5h-2.5v2.5a.75.75 0 0 1-1.5 0v-2.5h-2.5a.75.75 0 0 1 0-1.5h2.5v-2.5a.75.75 0 0 1 .75-.75Z" />
-        </svg>
-      ),
-    },
-    {
-      id: "reassign",
-      label: "Reasignar",
-      title: "Reasignación de Órdenes",
+      label: "Calendario",
+      title: "Calendario de mantenciones y reparto de pautas",
       icon: (
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -144,7 +129,7 @@ const ROLE_TABS = {
         >
           <path
             fillRule="evenodd"
-            d="M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h2.433a.75.75 0 0 0 0-1.5H3.75a.75.75 0 0 0-.75.75v4.482a.75.75 0 0 0 1.5 0v-2.316l.332.332a7 7 0 0 0 11.968-3.413.75.75 0 1 0-1.488-.3l-.001.01Zm1.938-7.306a.75.75 0 0 0-1.5 0v2.316l-.332-.332a7 7 0 0 0-11.968 3.413.75.75 0 1 0 1.488.3 5.5 5.5 0 0 1 9.201-2.466l.312.311H13.5a.75.75 0 0 0 0 1.5h4.482a.75.75 0 0 0 .75-.75V4.118Z"
+            d="M5.75 2a.75.75 0 0 1 .75.75V4h7V2.75a.75.75 0 0 1 1.5 0V4h.25A2.75 2.75 0 0 1 18 6.75v8.5A2.75 2.75 0 0 1 15.25 18H4.75A2.75 2.75 0 0 1 2 15.25v-8.5A2.75 2.75 0 0 1 4.75 4H5V2.75A.75.75 0 0 1 5.75 2Zm-1 5.5c-.69 0-1.25.56-1.25 1.25v6.5c0 .69.56 1.25 1.25 1.25h10.5c.69 0 1.25-.56 1.25-1.25v-6.5c0-.69-.56-1.25-1.25-1.25H4.75Z"
             clipRule="evenodd"
           />
         </svg>
@@ -248,7 +233,7 @@ export default function Header() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, logout } = useAuth();
   const checklist = useChecklistWork();
-  const { requests } = useUnlockRequests();
+  const { requests } = useRequests();
 
   const [showLogoutWarning, setShowLogoutWarning] = useState(false);
 

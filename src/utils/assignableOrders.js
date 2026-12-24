@@ -1,24 +1,14 @@
-/** Órdenes que un supervisor asigna o reasigna: filtros, vencimiento y horas. */
+/** Pautas que reparte un supervisor: filtros, vencimiento y horas. */
 import { getOrderExpirationDetails } from "@/utils/APIdb";
+import { getMachineKey, getMachineLabel } from "@/utils/maintenancePlan";
 import {
-  MACHINES,
-  SERVICES,
-  extractOrderWeekInfo,
   getAvailableUnits,
   getOrderAssignmentInfo,
   getOrderUnidad,
-  matchesMachine,
   matchesSearchTerm,
-  matchesService,
   parseAnyOrderDate,
 } from "@/utils/orderFilters";
 import { parseChileDateString, startOfChileDay } from "@/utils/timezone";
-
-/** Quita las completadas (2), anuladas (3) y vencidas (4). */
-export const onlyOpen = (orders) =>
-  (Array.isArray(orders) ? orders : []).filter(
-    (order) => ![2, 3, 4].includes(Number(order?.info?.status)),
-  );
 
 export const getOrderHours = (order) => {
   const direct =
@@ -48,13 +38,6 @@ const getFrequency = (order) => {
   ).trim();
   const days = parseInt(raw, 10);
   return Number.isNaN(days) ? raw : String(days);
-};
-
-const getWeek = (order) => {
-  const info = extractOrderWeekInfo(order);
-  return info && Number.isFinite(info.week)
-    ? { key: `${info.year}-${info.week}`, week: info.week, year: info.year }
-    : null;
 };
 
 /** Agrega a cada orden cuántos días le quedan y si está vencida o por vencer. */
@@ -155,18 +138,14 @@ const byUrgency = (a, b) => {
 
 export const NO_FILTERS = {
   search: "",
-  week: "all",
   machine: "",
-  service: "",
   // Unidad y frecuencia aceptan varias; vacías son todas.
   unit: [],
   frequency: [],
 };
 
 const TESTS = {
-  week: (order, value) => value === "all" || getWeek(order)?.key === value,
-  machine: matchesMachine,
-  service: matchesService,
+  machine: (order, value) => !value || getMachineKey(order) === value,
   unit: (order, values) => !values.length || values.includes(getOrderUnidad(order)),
   frequency: (order, values) => !values.length || values.includes(getFrequency(order)),
   search: matchesSearchTerm,
@@ -194,16 +173,11 @@ const countBy = (orders, getItem) => {
 
 /** Opciones de cada filtro, con cuántas órdenes quedan según los demás. */
 export const getFilterOptions = (orders, filters) => {
-  const equipment = ["machine", "service", "unit"];
-  const forEquipment = filterBy(orders, filters, equipment);
-  const countNames = (names, matches) =>
-    Object.fromEntries(
-      Object.keys(names).map((key) => [key, forEquipment.filter((order) => matches(order, key)).length]),
-    );
   return {
-    weeks: countBy(filterBy(orders, filters, ["week"]), getWeek).sort(
-      (a, b) => b.year - a.year || b.week - a.week,
-    ),
+    machines: countBy(filterBy(orders, filters, ["machine", "unit"]), (order) => {
+      const key = getMachineKey(order);
+      return { key, value: key, label: getMachineLabel(key) };
+    }).sort((a, b) => a.label.localeCompare(b.label, "es")),
     frequencies: countBy(filterBy(orders, filters, ["frequency"]), (order) => {
       const value = getFrequency(order);
       if (!value) return null;
@@ -214,8 +188,6 @@ export const getFilterOptions = (orders, filters) => {
         label: Number.isNaN(days) ? value : days === 1 ? "1 día" : `${value} días`,
       };
     }).sort((a, b) => Number(a.value) - Number(b.value) || a.label.localeCompare(b.label, "es")),
-    machineCounts: countNames(MACHINES, matchesMachine),
-    serviceCounts: countNames(SERVICES, matchesService),
     units: getAvailableUnits(filterBy(orders, filters, ["unit"]), { sortBy: "total" }).map(
       ({ unit, total }) => ({ unit, count: total }),
     ),
@@ -235,13 +207,10 @@ export const getActiveMaintainers = (users, speciality) =>
     )
     .sort((a, b) => (a.name || "").localeCompare(b.name || "", "es", { sensitivity: "base" }));
 
-/** Órdenes y horas de cada mantenedor; con `machine`, solo las de esa máquina. */
-export const getWorkloads = (maintainers, orders, machine) =>
+/** Órdenes y horas de cada mantenedor. */
+export const getWorkloads = (maintainers, orders) =>
   maintainers.map((maintainer) => {
-    const own = orders.filter(
-      (order) =>
-        getMaintainerCode(order) === Number(maintainer.code) && matchesMachine(order, machine),
-    );
+    const own = orders.filter((order) => getMaintainerCode(order) === Number(maintainer.code));
     return {
       code: Number(maintainer.code),
       name: maintainer.name,

@@ -1,28 +1,5 @@
-/** Partes que comparten Asignar y Reasignar. */
+/** Partes del calendario del supervisor. */
 import { hoursText, ordersText } from "@/utils/assignableOrders";
-import { useSpecialities } from "@/utils/specialities";
-
-/** Para quien supervisa sin tener una especialidad propia. */
-export function SpecialityPicker({ value, onChange, disabled }) {
-  const specialities = useSpecialities();
-  return (
-    <label className="block text-sm">
-      <span className="mb-1 block font-medium">Especialidad</span>
-      <select
-        className="input min-h-10 w-full"
-        value={value}
-        disabled={disabled}
-        onChange={(event) => onChange(Number(event.target.value))}
-      >
-        {specialities.map(({ id, name }) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
 
 export function LoadError({ message, onRetry }) {
   return (
@@ -36,23 +13,14 @@ export function LoadError({ message, onRetry }) {
 }
 
 /** Aviso del resultado: se queda hasta cerrarlo o hacer otra cosa. */
-export function Notice({ error, success, onClose }) {
-  if (!error && !success) return null;
+export function Notice({ success, onClose }) {
+  if (!success) return null;
   return (
-    <div className="space-y-2">
-      {success ? (
-        <div role="status" className="flex items-start justify-between gap-2 rounded-lg bg-ok-soft p-3 text-sm text-ok-ink">
-          <p className="min-w-0 py-1">{success}</p>
-          <button type="button" className="btn btn-sm" onClick={onClose}>
-            Cerrar
-          </button>
-        </div>
-      ) : null}
-      {error ? (
-        <p role="alert" className="rounded-lg bg-bad-soft p-3 text-sm text-bad-ink">
-          {error}
-        </p>
-      ) : null}
+    <div role="status" className="flex items-start justify-between gap-2 rounded-lg bg-ok-soft p-3 text-sm text-ok-ink">
+      <p className="min-w-0 py-1">{success}</p>
+      <button type="button" className="btn btn-sm" onClick={onClose}>
+        Cerrar
+      </button>
     </div>
   );
 }
@@ -127,20 +95,16 @@ const getLoad = (hours) => {
  * Carga de cada mantenedor. Al pulsar a alguien se elige.
  * `people`: { code, name, count, hours, overdue, nearDue }
  */
-export function MaintainerList({ people, scope, getMark, onPick, empty, children }) {
+export function MaintainerList({ title, people, getMark, onPick, empty }) {
   const count = people.reduce((sum, person) => sum + person.count, 0);
   const hours = people.reduce((sum, person) => sum + person.hours, 0);
   return (
     <section className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold">Carga de trabajo</h2>
-          <p className="muted">
-            {ordersText(count)}, {hoursText(hours)}
-            {scope ? ` en ${scope}` : ""}
-          </p>
-        </div>
-        {children}
+      <div>
+        <h2 className="text-base font-semibold">{title}</h2>
+        <p className="muted">
+          {ordersText(count)}, {hoursText(hours)}
+        </p>
       </div>
       {people.length ? (
         <ul className="space-y-1.5">

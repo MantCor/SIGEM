@@ -167,7 +167,7 @@ export const countPlanned = (orders) => {
   return counts;
 };
 
-// Pedir que se quite una anulación, o rechazarlo, no cambia cómo está la máquina.
+// Pedir que una máquina se anule o se desbloquee, o rechazarlo, no la cambia.
 const REQUESTED = "solicitada";
 const REJECTED = "rechazada";
 
@@ -179,7 +179,7 @@ export const getMachineStates = (changes) =>
       .map((row) => [cellKey(row.fecha, row.maquina), row.estado]),
   );
 
-/** Lo último que pasó con las solicitudes de cada casilla que sigue bloqueada. */
+/** Solicitudes de cada casilla: valen mientras nadie la cambie después. */
 export const getMachineRequests = (changes) => {
   const last = new Map(changes.map((row) => [cellKey(row.fecha, row.maquina), row]));
   return {

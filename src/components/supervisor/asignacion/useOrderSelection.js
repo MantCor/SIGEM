@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
+import { getOrderRequest } from "@/utils/APIdb";
 import { NO_FILTERS, filterOrders, getFilterOptions } from "@/utils/assignableOrders";
 
 const PAGE_SIZE = 15;
+// Con una solicitud sin responder, la pauta espera al administrador.
+const canSelect = (order) => !getOrderRequest(order);
 
 /** Filtros, páginas y órdenes marcadas de una lista. */
 export function useOrderSelection(orders) {
@@ -13,7 +16,7 @@ export function useOrderSelection(orders) {
   const options = useMemo(() => getFilterOptions(orders, filters), [orders, filters]);
 
   // Lo que ya no se ve deja de estar marcado: nunca se cambia una orden oculta.
-  const allCodes = useMemo(() => filtered.map((order) => Number(order.code)), [filtered]);
+  const allCodes = useMemo(() => filtered.filter(canSelect).map((order) => Number(order.code)), [filtered]);
   const selected = useMemo(() => {
     const visible = new Set(allCodes);
     return marked.filter((code) => visible.has(code));
@@ -27,9 +30,7 @@ export function useOrderSelection(orders) {
     const next = {
       ...filters,
       [key]: value,
-      // Una unidad es de una máquina o de un servicio, nunca de los dos.
-      ...(key === "machine" ? { service: "", unit: [] } : {}),
-      ...(key === "service" ? { machine: "", unit: [] } : {}),
+      ...(key === "machine" ? { unit: [] } : {}),
     };
     const visible = new Set(filterOrders(orders, next).map((order) => Number(order.code)));
     setFilters(next);
@@ -53,9 +54,10 @@ export function useOrderSelection(orders) {
     filtered,
     visibleOrders,
     allCodes,
-    pageCodes: visibleOrders.map((order) => Number(order.code)),
+    canSelect,
+    pageCodes: visibleOrders.filter(canSelect).map((order) => Number(order.code)),
     urgentCodes: filtered
-      .filter((order) => order.isOverdue || order.isNearDue)
+      .filter((order) => canSelect(order) && (order.isOverdue || order.isNearDue))
       .map((order) => Number(order.code)),
     selected,
     select: setMarked,

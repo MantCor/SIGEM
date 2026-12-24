@@ -3,7 +3,7 @@
  */
 import { Link } from "react-router";
 import { useAuth } from "@/Context/AuthContext";
-import { useUnlockRequests } from "@/Context/UnlockRequestsContext";
+import { useRequests } from "@/Context/RequestsContext";
 
 const MODULES = [
   {
@@ -26,7 +26,7 @@ const MODULES = [
 
 export default function Inicio() {
   const { user } = useAuth();
-  const { requests } = useUnlockRequests();
+  const { requests } = useRequests();
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:py-14">

@@ -3,7 +3,7 @@
  * combinando variantes de cada campo, para comparar las reglas de la app con las
  * del servidor justo donde es más fácil que difieran.
  */
-import { formatChileISODate } from "@/utils/timezone";
+import { formatChileISODate } from "@/shared/timezone";
 
 const HOY = formatChileISODate();
 const respuestas = (...estados) => estados.map((estado, i) => ({ item: i + 1, estado, obs: "" }));

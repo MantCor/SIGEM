@@ -1,14 +1,20 @@
 /** Las reglas que no necesitan servidor, vengan del archivo que vengan. */
-export * from "@/utils/assignableOrders";
-export * from "@/utils/dateRange";
-export * from "@/utils/names";
-export * from "@/utils/orderFilters";
-export * from "@/utils/orderMetrics";
-export * from "@/utils/orderPatch";
-export * from "@/utils/orderReview";
-export * from "@/utils/people";
-export * from "@/utils/specialities";
-export * from "@/utils/timezone";
-export * from "@/utils/views";
-export * as plan from "@/utils/maintenancePlan";
-export * from "@/components/metricas/pdfFormat";
+import apps from "@/apps";
+import { getHome as getHomeAmong } from "@/core/shell/apps";
+
+export * from "@/shared/dateRange";
+export * from "@/shared/names";
+export * from "@/shared/timezone";
+export * from "@/core/people/people";
+export * from "@/core/people/specialities";
+export * from "@/core/people/views";
+export * from "@/modules/ordenes/orderFilters";
+export * from "@/modules/ordenes/orderPatch";
+export * from "@/modules/indicadores/orderMetrics";
+export * from "@/modules/revision/orderReview";
+export * from "@/apps/supervision/assignableOrders";
+export * from "@/apps/metricas/pdfFormat";
+export * as plan from "./plan.mjs";
+export * from "@/core/machines";
+
+export const getHome = (role) => getHomeAmong(apps, role);

@@ -11,7 +11,7 @@
 -- (usuario postgres). Se puede ejecutar más de una vez. Para quitarla:
 -- deshacer/2026-12-22_revisar_ordenes_por_paginas.sql
 --
--- Las reglas son las mismas de src/utils/orderReview.js y orderFilters.js. Si
+-- Las reglas son las mismas de src/modules/revision/orderReview.js y ordenes/orderFilters.js. Si
 -- cambian allá hay que cambiarlas aquí: lo comprueba tests/revision-paridad.test.js.
 
 begin;

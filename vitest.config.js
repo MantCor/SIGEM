@@ -11,7 +11,7 @@ export default defineConfig({
   resolve: { alias: { "@": path.resolve(raiz, "./src") } },
   test: {
     environment: "node",
-    include: ["tests/**/*.test.js"],
+    include: ["tests/**/*.test.{js,jsx}"],
     testTimeout: 30_000,
     hookTimeout: 60_000,
     env: {

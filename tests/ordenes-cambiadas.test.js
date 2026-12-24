@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyChangedOrders } from "@/utils/ordersChanged";
+import { applyChangedOrders } from "@/modules/ordenes/ordersChanged";
 
 const orden = (code, status, extra = {}) => ({ code, info: { status, ...extra } });
 const cerrada = (o) => o.info.status >= 2;

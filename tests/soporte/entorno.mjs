@@ -39,13 +39,13 @@ export async function crearEntorno({ usuario = 100, ...opciones } = {}) {
     return new Response([204, 304].includes(status) ? null : body, { status, headers: { "Content-Type": "application/json" } });
   };
 
-  const { supabase } = await import("@/utils/supabase");
+  const { supabase } = await import("@/core/data");
   const { error } = await supabase.auth.signInWithPassword({
     email: `${usuario}@sistema.local`,
     password: `demo${usuario}`,
   });
   if (error) throw error;
-  const api = await import("@/utils/APIdb");
+  const api = await import("./api.mjs");
 
   /** Cierra la sesión y entra con otra persona, como hace la página. */
   const entrar = async (code) => {

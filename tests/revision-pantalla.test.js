@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { countReviewSections, getReviewSections } from "@/utils/orderReview";
-import { subscribeToOrdersChanged } from "@/utils/ordersChanged";
+import { countReviewSections, getReviewSections } from "@/modules/revision/orderReview";
+import { subscribeToOrdersChanged } from "@/modules/ordenes/ordersChanged";
 import { crearEntorno } from "./soporte/entorno.mjs";
 import { crearOrdenes } from "./soporte/ordenesFicticias.mjs";
 
@@ -14,7 +14,7 @@ let dejarDeEscuchar;
 
 beforeAll(async () => {
   entorno = await crearEntorno({ ordenes: crearOrdenes(2000) });
-  ({ createReviewStore: crear } = await import("@/utils/reviewStore"));
+  ({ createReviewStore: crear } = await import("@/modules/revision/reviewStore"));
 });
 
 beforeEach(async () => {

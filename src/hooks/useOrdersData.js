@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useOrdersChanged } from "@/hooks/useOrdersChanged";
 import { isOrderExpired, listUsers } from "@/utils/APIdb";
 import { buildOrderRow } from "@/utils/orderMetrics";
 
@@ -28,13 +29,11 @@ export function useOrdersData(loadOrders) {
 
   useEffect(() => {
     reload();
-    window.addEventListener("orders:changed", reload);
     window.addEventListener("users:changed", reload);
-    return () => {
-      window.removeEventListener("orders:changed", reload);
-      window.removeEventListener("users:changed", reload);
-    };
+    return () => window.removeEventListener("users:changed", reload);
   }, [reload]);
+
+  useOrdersChanged({ setOrders, reload });
 
   const rows = useMemo(() => {
     const usersByCode = new Map(users.map((u) => [Number(u.code), u]));

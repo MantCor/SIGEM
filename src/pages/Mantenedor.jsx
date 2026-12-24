@@ -3,8 +3,10 @@ import { useSearchParams } from "react-router";
 import ListOrder from "@/components/mantenedor/component_listOrder";
 import { useAuth } from "@/Context/AuthContext";
 import { useChecklistWork } from "@/Context/ChecklistContext";
+import { useOrdersChanged } from "@/hooks/useOrdersChanged";
 import {
   fetchOrdersByAssignedUser,
+  hasStatus,
   markOrdersExpired,
   getOrderExpirationDetails,
   saveChecklistForOrders,
@@ -57,11 +59,107 @@ const filterClass = (value) =>
 const newChecklistId = () =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
+/** Prepara la lista del mantenedor: sin las terminadas ni las vencidas, y por prioridad. */
+const buildOrderList = (assignedOrders) => {
+  const toNumberOrMax = (value) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : Number.POSITIVE_INFINITY;
+  };
+
+  const now = new Date();
+  const nowMs = now.getTime();
+  const todayStart = startOfChileDay(now);
+  const todayStartMs = todayStart ? todayStart.getTime() : nowMs;
+  const millisecondsPerDay = 1000 * 60 * 60 * 24;
+  const expiredOrderCodes = [];
+
+  const ordersData = assignedOrders
+    .filter((order) => {
+      if (!order?.code && order?.code !== 0) return false;
+      const status = Number(order?.info?.status);
+      return status !== 2 && status !== 3;
+    })
+    .map((order) => {
+      const tasks = order?.tasks ?? {};
+      const taskData = Array.isArray(tasks?.data) ? tasks.data : [];
+      const tasksTotal = Number.isFinite(tasks?.Tasks_N)
+        ? tasks.Tasks_N
+        : taskData.length;
+      const protocolos = Array.isArray(order?.protocolos)
+        ? order.protocolos
+        : [];
+      const priorityValue = toNumberOrMax(
+        order?.info?.prioridad ?? order?.info?.Prioridad,
+      );
+
+      const frequencyValue = toNumberOrMax(
+        order?.info?.["Frec. Dias"] ?? order?.info?.FrecDias,
+      );
+
+      const expirationDetails = getOrderExpirationDetails(order);
+      const isExpired = expirationDetails
+        ? todayStartMs > expirationDetails.expirationDate.getTime()
+        : false;
+
+      if (isExpired) {
+        expiredOrderCodes.push(order.code);
+        return null;
+      }
+
+      const frequencyValueRaw = expirationDetails?.frequencyDays ?? null;
+
+      const dueDiffDays = expirationDetails
+        ? (expirationDetails.dueDate.getTime() - todayStartMs) /
+        millisecondsPerDay
+        : Number.POSITIVE_INFINITY;
+
+      const nearDueThreshold =
+        frequencyValueRaw !== null ? frequencyValueRaw * 0.3 : null;
+
+      const isNearDue = Boolean(
+        nearDueThreshold !== null &&
+        Number.isFinite(dueDiffDays) &&
+        dueDiffDays >= 0 &&
+        dueDiffDays <= nearDueThreshold,
+      );
+
+      return {
+        code: order.code,
+        tasks: { data: taskData, Tasks_N: tasksTotal },
+        protocolos,
+        description: order?.info?.Descripcion || "",
+        unidad: order?.info?.["N Unidad"] || "",
+        info: order?.info || {},
+        fullOrder: order,
+        priorityValue,
+        frequencyValue,
+        isNearDue,
+      };
+    })
+    .filter(Boolean)
+    .sort((orderA, orderB) => {
+      if (orderA.isNearDue !== orderB.isNearDue) {
+        return orderA.isNearDue ? -1 : 1;
+      }
+
+      if (orderA.priorityValue !== orderB.priorityValue) {
+        return orderA.priorityValue - orderB.priorityValue;
+      }
+
+      if (orderA.frequencyValue !== orderB.frequencyValue) {
+        return orderA.frequencyValue - orderB.frequencyValue;
+      }
+
+      return String(orderA.code).localeCompare(String(orderB.code));
+    });
+  return { orders: ordersData, expiredOrderCodes };
+};
+
 export default function Mantenedor() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
-  const [orders, setOrders] = useState([]);
+  const [assignedOrders, setAssignedOrders] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectMachine, setSelectMachine] = useState(() => getSavedFilters().machine);
   const [selectService, setSelectService] = useState(() => getSavedFilters().service);
@@ -77,105 +175,10 @@ export default function Mantenedor() {
   const [checklistError, setChecklistError] = useState(null);
   const [checklistSuccessMsg, setChecklistSuccessMsg] = useState(null);
 
-  const onloadOrders = (listOrders) => {
-    if (!Array.isArray(listOrders) || listOrders.length === 0) {
-      setOrders([]);
-      return [];
-    }
-    const toNumberOrMax = (value) => {
-      const parsed = Number(value);
-      return Number.isFinite(parsed) ? parsed : Number.POSITIVE_INFINITY;
-    };
-
-    const now = new Date();
-    const nowMs = now.getTime();
-    const todayStart = startOfChileDay(now);
-    const todayStartMs = todayStart ? todayStart.getTime() : nowMs;
-    const millisecondsPerDay = 1000 * 60 * 60 * 24;
-    const expiredOrderCodes = [];
-
-    const ordersData = listOrders
-      .filter((order) => {
-        if (!order?.code && order?.code !== 0) return false;
-        const status = Number(order?.info?.status);
-        return status !== 2 && status !== 3;
-      })
-      .map((order) => {
-        const tasks = order?.tasks ?? {};
-        const taskData = Array.isArray(tasks?.data) ? tasks.data : [];
-        const tasksTotal = Number.isFinite(tasks?.Tasks_N)
-          ? tasks.Tasks_N
-          : taskData.length;
-        const protocolos = Array.isArray(order?.protocolos)
-          ? order.protocolos
-          : [];
-        const priorityValue = toNumberOrMax(
-          order?.info?.prioridad ?? order?.info?.Prioridad,
-        );
-
-        const frequencyValue = toNumberOrMax(
-          order?.info?.["Frec. Dias"] ?? order?.info?.FrecDias,
-        );
-
-        const expirationDetails = getOrderExpirationDetails(order);
-        const isExpired = expirationDetails
-          ? todayStartMs > expirationDetails.expirationDate.getTime()
-          : false;
-
-        if (isExpired) {
-          expiredOrderCodes.push(order.code);
-          return null;
-        }
-
-        const frequencyValueRaw = expirationDetails?.frequencyDays ?? null;
-
-        const dueDiffDays = expirationDetails
-          ? (expirationDetails.dueDate.getTime() - todayStartMs) /
-          millisecondsPerDay
-          : Number.POSITIVE_INFINITY;
-
-        const nearDueThreshold =
-          frequencyValueRaw !== null ? frequencyValueRaw * 0.3 : null;
-
-        const isNearDue = Boolean(
-          nearDueThreshold !== null &&
-          Number.isFinite(dueDiffDays) &&
-          dueDiffDays >= 0 &&
-          dueDiffDays <= nearDueThreshold,
-        );
-
-        return {
-          code: order.code,
-          tasks: { data: taskData, Tasks_N: tasksTotal },
-          protocolos,
-          description: order?.info?.Descripcion || "",
-          unidad: order?.info?.["N Unidad"] || "",
-          info: order?.info || {},
-          fullOrder: order,
-          priorityValue,
-          frequencyValue,
-          isNearDue,
-        };
-      })
-      .filter(Boolean)
-      .sort((orderA, orderB) => {
-        if (orderA.isNearDue !== orderB.isNearDue) {
-          return orderA.isNearDue ? -1 : 1;
-        }
-
-        if (orderA.priorityValue !== orderB.priorityValue) {
-          return orderA.priorityValue - orderB.priorityValue;
-        }
-
-        if (orderA.frequencyValue !== orderB.frequencyValue) {
-          return orderA.frequencyValue - orderB.frequencyValue;
-        }
-
-        return String(orderA.code).localeCompare(String(orderB.code));
-      });
-    setOrders(ordersData);
-    return expiredOrderCodes;
-  };
+  const { orders } = useMemo(
+    () => buildOrderList(assignedOrders),
+    [assignedOrders],
+  );
 
   const loadAssignedOrders = useCallback(async () => {
     const mantenedorCode = user?.code ? parseInt(user.code, 10) : null;
@@ -185,18 +188,13 @@ export default function Mantenedor() {
 
     try {
       const processLoad = async (shouldMarkExpired) => {
-        const assignedOrders = await fetchOrdersByAssignedUser(mantenedorCode);
-        const expiredCodes = onloadOrders(assignedOrders);
-        if (
-          !shouldMarkExpired ||
-          !Array.isArray(expiredCodes) ||
-          expiredCodes.length === 0
-        ) {
-          return;
-        }
+        const list = await fetchOrdersByAssignedUser(mantenedorCode);
+        setAssignedOrders(list);
+        const { expiredOrderCodes } = buildOrderList(list);
+        if (!shouldMarkExpired || expiredOrderCodes.length === 0) return;
 
         try {
-          const result = await markOrdersExpired(expiredCodes);
+          const result = await markOrdersExpired(expiredOrderCodes);
           if (result?.expiredMarked > 0 || result?.restored > 0) {
             await processLoad(false);
           }
@@ -215,16 +213,13 @@ export default function Mantenedor() {
     loadAssignedOrders();
   }, [loadAssignedOrders]);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    const handleOrdersChanged = () => {
-      loadAssignedOrders();
-    };
-    window.addEventListener("orders:changed", handleOrdersChanged);
-    return () => {
-      window.removeEventListener("orders:changed", handleOrdersChanged);
-    };
-  }, [loadAssignedOrders]);
+  useOrdersChanged({
+    setOrders: setAssignedOrders,
+    reload: loadAssignedOrders,
+    belongs: (order) =>
+      hasStatus(0, 1)(order) &&
+      Number(order?.info?.asignado_a_code) === Number(user?.code),
+  });
 
   const closeChecklist = useCallback(() => {
     setChecklistError(null);

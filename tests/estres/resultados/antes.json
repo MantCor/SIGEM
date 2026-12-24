@@ -1,0 +1,57 @@
+{
+  "nombre": "antes",
+  "condiciones": {
+    "ordenes": 9368,
+    "mbps": 50,
+    "latenciaMs": 40
+  },
+  "abrir": {
+    "segundos": 10.68,
+    "descargaMB": 33.38,
+    "pedidos": 9,
+    "servidorSegundos": 3.05
+  },
+  "aprobar": {
+    "segundos": 9.99,
+    "descargaMB": 33.384,
+    "pedidos": 10,
+    "servidorSegundos": 1.9
+  },
+  "verAprobadas": {
+    "segundos": 6.82,
+    "descargaMB": 0,
+    "pedidos": 0,
+    "servidorSegundos": 0
+  },
+  "pantalla": {
+    "elementos": 158945,
+    "memoriaMB": 110
+  },
+  "errores": [],
+  "simultaneas": [
+    {
+      "personas": 1,
+      "mediaSegundos": 7.31,
+      "peorSegundos": 7.31,
+      "totalMB": 33.38,
+      "pedidos": 9,
+      "duracionSegundos": 7.31
+    },
+    {
+      "personas": 5,
+      "mediaSegundos": 26.24,
+      "peorSegundos": 26.84,
+      "totalMB": 166.899,
+      "pedidos": 45,
+      "duracionSegundos": 26.85
+    },
+    {
+      "personas": 10,
+      "mediaSegundos": 52.05,
+      "peorSegundos": 53.53,
+      "totalMB": 333.799,
+      "pedidos": 90,
+      "duracionSegundos": 53.55
+    }
+  ]
+}

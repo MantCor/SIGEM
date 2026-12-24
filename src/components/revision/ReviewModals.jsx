@@ -31,8 +31,9 @@ function Note({ value, onChange, disabled, placeholder }) {
 /**
  * Firma varias órdenes a la vez.
  * `rows`: { code, detail, notes } con la cantidad de comentarios de cada una.
+ * Con `loading` todavía se están trayendo.
  */
-export function BatchReviewModal({ title, meaning, rows, user, busy, progress, confirmLabel, placeholder, onConfirm, onClose }) {
+export function BatchReviewModal({ title, meaning, rows, loading = false, user, busy, progress, confirmLabel, placeholder, onConfirm, onClose }) {
   const [note, setNote] = useState("");
   const withNotes = rows.filter((row) => row.notes > 0).length;
   return (
@@ -43,7 +44,12 @@ export function BatchReviewModal({ title, meaning, rows, user, busy, progress, c
           firmar.
         </p>
       ) : null}
-      <ul className="max-h-56 divide-y divide-line overflow-y-auto rounded-lg border border-line text-sm" tabIndex={0} aria-label="Órdenes marcadas">
+      {rows.length ? null : (
+        <p role="status" className="text-sm text-ink-2">
+          {loading ? "Cargando las órdenes…" : "Ninguna de las marcadas sigue por revisar."}
+        </p>
+      )}
+      <ul className="max-h-56 divide-y divide-line overflow-y-auto rounded-lg border border-line text-sm empty:hidden" tabIndex={0} aria-label="Órdenes marcadas">
         {rows.map((row) => (
           <li key={row.code} className="flex items-start justify-between gap-3 px-3 py-2">
             <span className="min-w-0 break-words">

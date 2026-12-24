@@ -11,8 +11,11 @@ import React, {
   useState,
 } from "react";
 import { useAuth } from "@/Context/AuthContext";
+import { useOrdersChanged } from "@/hooks/useOrdersChanged";
 import {
   fetchOrdersBySpecialityReview,
+  hasSpeciality,
+  hasStatus,
   markOrdersExpired,
   saveOrderChecklist,
   saveBatchOrderChecklists,
@@ -392,16 +395,12 @@ export default function ReviewOrder() {
     loadOrders();
   }, [loadOrders]);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    const handleOrdersChanged = () => {
-      loadOrders();
-    };
-    window.addEventListener("orders:changed", handleOrdersChanged);
-    return () => {
-      window.removeEventListener("orders:changed", handleOrdersChanged);
-    };
-  }, [loadOrders]);
+  useOrdersChanged({
+    setOrders,
+    reload: loadOrders,
+    belongs: (order) =>
+      hasStatus(2, 3, 4)(order) && hasSpeciality(Number(user?.speciality))(order),
+  });
 
   // 1. Filtrar solo órdenes con estado != 0 && estado != 1
   const relevantOrders = useMemo(() => {
@@ -663,15 +662,10 @@ export default function ReviewOrder() {
     try {
       setSavingChecklist(true);
       setChecklistError(null);
-      const updatedOrder = await saveOrderChecklist(
+      await saveOrderChecklist(
         currentSelectedOrder.code,
         payload,
         { existingOrder: currentSelectedOrder },
-      );
-      setOrders((prev) =>
-        prev.map((o) =>
-          Number(o.code) === Number(updatedOrder.code) ? updatedOrder : o,
-        ),
       );
       setShowChecklistModal(false);
       // Quitar de selección por lote si estaba
@@ -725,21 +719,6 @@ export default function ReviewOrder() {
         },
         6,
       );
-
-      // Actualización optimista inmediata en la UI
-      if (successful.length > 0) {
-        const updatedMap = new Map(
-          successful.map((item) => [Number(item.code), item]),
-        );
-        setOrders((prev) =>
-          prev.map((o) => {
-            const updated = updatedMap.get(Number(o.code));
-            return updated
-              ? { ...o, info: updated.info, updated_at: updated.updated_at }
-              : o;
-          }),
-        );
-      }
 
       const successCount = successful.length;
       const failedCount = failed.length;
@@ -811,20 +790,6 @@ export default function ReviewOrder() {
         undefined,
         6,
       );
-
-      if (successful.length > 0) {
-        const updatedMap = new Map(
-          successful.map((item) => [Number(item.code), item]),
-        );
-        setOrders((prev) =>
-          prev.map((o) => {
-            const updated = updatedMap.get(Number(o.code));
-            return updated
-              ? { ...o, info: updated.info, updated_at: updated.updated_at }
-              : o;
-          }),
-        );
-      }
 
       const successCount = successful.length;
       const failedCount = failed.length;

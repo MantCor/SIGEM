@@ -9,7 +9,8 @@
 import { getSpeciality, useSpecialities } from "@/utils/specialities";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useAuth } from "@/Context/AuthContext";
-import { listOrdersPlanificado, listUsers } from "@/utils/APIdb";
+import { useOrdersChanged } from "@/hooks/useOrdersChanged";
+import { hasSpeciality, listOrdersPlanificado, listUsers } from "@/utils/APIdb";
 import {
     MACHINES,
     SERVICES,
@@ -1137,9 +1138,16 @@ export default function Planificado() {
 
     useEffect(() => {
         loadData();
-        window.addEventListener("orders:changed", loadData);
-        return () => window.removeEventListener("orders:changed", loadData);
     }, [loadData]);
+
+    useOrdersChanged({
+        setOrders: setAllOrders,
+        reload: loadData,
+        belongs: (order) =>
+            activeUser?.role !== "supervisor" ||
+            !supervisorSpecId ||
+            hasSpeciality(Number(supervisorSpecId))(order),
+    });
 
     // Cuando otra persona anula o quita una anulación, también cambian sus pautas.
     const blockedCells = [...machinePlan.states].filter(([, state]) => state === "sin").map(([key]) => key).join();

@@ -1,0 +1,6575 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`100, administrador > asignadas y abiertas 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+    "21 · estado 0 · 203 · 24/12/2026 · 650400fd5788",
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+  ],
+}
+`;
+
+exports[`100, administrador > calendario del supervisor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>Especialidad_id=eq.3&info->>status=in.(0,1,4)&order=code.asc&offset=0&limit=1000",
+    "GET /rest/v1/orders?select=code,info,updated_at&info->>Especialidad_id=eq.3&info->>status=eq.2&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "32 · estado 0 · nadie · sin día · be03ab0cf38f",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "34 · estado 2 · 206 · 23/12/2026 · 1bd147862252",
+  ],
+}
+`;
+
+exports[`100, administrador > checklist de quien no tiene código 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": {
+    "completed": [],
+    "open": [],
+  },
+}
+`;
+
+exports[`100, administrador > checklist del mantenedor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,updated_at&info=cs.{"asignado_a_code":201}&info->>status=eq.2&info->>fecha_fin=gte.2026-12-17&order=code.asc&offset=0&limit=1000",
+    "GET /rest/v1/orders?select=code,info,updated_at&info=cs.{"asignado_a_code":201}&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": {
+    "completed": [
+      "8 · estado 2 · 201 · 23/12/2026 · 89aaa3f48d9d",
+    ],
+    "open": [
+      "3 · estado 0 · 201 · 24/12/2026 · 35e2aee858ed",
+      "4 · estado 1 · 201 · 27/12/2026 · f3c5d4ff0653",
+    ],
+  },
+}
+`;
+
+exports[`100, administrador > códigos que ya existen 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code&code=in.(1,2,999)",
+  ],
+  "responde": [
+    1,
+    2,
+  ],
+}
+`;
+
+exports[`100, administrador > entra con su perfil 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&id=eq.100",
+    "POST /auth/v1/logout?scope=global",
+    "POST /auth/v1/token?grant_type=password",
+  ],
+  "responde": {
+    "active": true,
+    "area": null,
+    "clave_temporal": false,
+    "code": 100,
+    "created_at": "·",
+    "id": "100",
+    "machines": null,
+    "name": "Admin Demo",
+    "role": "admin",
+    "role_id": null,
+    "role_name": null,
+    "speciality": null,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+}
+`;
+
+exports[`100, administrador > las de nadie 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": [],
+}
+`;
+
+exports[`100, administrador > las de un mantenedor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info=cs.{"asignado_a_code":201}&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+  ],
+}
+`;
+
+exports[`100, administrador > las de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,updated_at&info->>Especialidad_id=eq.1&order=code.asc&offset=0&limit=1000",
+    "PATCH /rest/v1/orders?code=eq.6&updated_at=eq.2026-12-15T15:00:00+00:00&select=*",
+  ],
+  "responde": [
+    "1 · estado 0 · nadie · sin día · 20babf6cf328",
+    "2 · estado 0 · nadie · sin día · ff56161af00a",
+    "3 · estado 0 · 201 · 24/12/2026 · 35e2aee858ed",
+    "4 · estado 1 · 201 · 27/12/2026 · f3c5d4ff0653",
+    "5 · estado 1 · 202 · 24/12/2026 · 5c4df238f884",
+    "6 · estado 4 · 201 · 01/12/2026 · cf7a99936b5f",
+    "7 · estado 0 · nadie · sin día · 203c0962c483",
+    "8 · estado 2 · 201 · 23/12/2026 · 89aaa3f48d9d",
+    "9 · estado 2 · 201 · 22/12/2026 · d07e7ac55d54",
+    "10 · estado 2 · 202 · 21/12/2026 · 1fd0eb3571ad",
+    "11 · estado 2 · 202 · 20/12/2026 · b3a0869fb60e",
+    "12 · estado 3 · 201 · 24/12/2026 · b5d096803da4",
+    "13 · estado 4 · 202 · 02/12/2026 · c15ec72d1587",
+    "14 · estado 2 · 201 · 01/12/2026 · bf86bce5900d",
+  ],
+}
+`;
+
+exports[`100, administrador > mantenedores activos 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=code,name,speciality,role,state&role=eq.mantenedor&state=eq.true&order=name.asc",
+  ],
+  "responde": [
+    {
+      "code": 206,
+      "name": "Autónoma ISOWA",
+      "speciality": 3,
+    },
+    {
+      "code": 205,
+      "name": "Autónomo KBA",
+      "speciality": 3,
+    },
+    {
+      "code": 201,
+      "name": "Eléctrica Uno",
+      "speciality": 1,
+    },
+    {
+      "code": 202,
+      "name": "Eléctrico Dos",
+      "speciality": 1,
+    },
+    {
+      "code": 203,
+      "name": "Mecánica Tres",
+      "speciality": 2,
+    },
+  ],
+}
+`;
+
+exports[`100, administrador > personas 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 100,
+      "created_at": "·",
+      "id": "100",
+      "machines": null,
+      "name": "Admin Demo",
+      "role": "admin",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 101,
+      "created_at": "·",
+      "id": "101",
+      "machines": null,
+      "name": "Supervisor Eléctrico",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 102,
+      "created_at": "·",
+      "id": "102",
+      "machines": null,
+      "name": "Supervisora Mecánica",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 103,
+      "created_at": "·",
+      "id": "103",
+      "machines": [
+        "KBA",
+        "ISW",
+      ],
+      "name": "Supervisor Autónomo",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 104,
+      "created_at": "·",
+      "id": "104",
+      "machines": null,
+      "name": "Consulta Métricas",
+      "role": "metricas",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 105,
+      "created_at": "·",
+      "id": "105",
+      "machines": null,
+      "name": "Autónomo Sin Máquinas",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 201,
+      "created_at": "·",
+      "id": "201",
+      "machines": null,
+      "name": "Eléctrica Uno",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 202,
+      "created_at": "·",
+      "id": "202",
+      "machines": null,
+      "name": "Eléctrico Dos",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 203,
+      "created_at": "·",
+      "id": "203",
+      "machines": null,
+      "name": "Mecánica Tres",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 205,
+      "created_at": "·",
+      "id": "205",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Autónomo KBA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 206,
+      "created_at": "·",
+      "id": "206",
+      "machines": [
+        "ISW",
+        "NT",
+      ],
+      "name": "Autónoma ISOWA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": false,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+  ],
+}
+`;
+
+exports[`100, administrador > plan completo 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "1 · estado 0 · nadie · sin día · 4245cdf22181",
+    "2 · estado 0 · nadie · sin día · 471497285cad",
+    "3 · estado 0 · 201 · 24/12/2026 · fcfa8a59f82a",
+    "4 · estado 1 · 201 · 27/12/2026 · b2f58fee39ea",
+    "5 · estado 1 · 202 · 24/12/2026 · 1e634353ef06",
+    "6 · estado 4 · 201 · 01/12/2026 · f6b06b0296be",
+    "7 · estado 0 · nadie · sin día · 038299ab45e1",
+    "8 · estado 2 · 201 · 23/12/2026 · b903ded2359c",
+    "9 · estado 2 · 201 · 22/12/2026 · 4c85a53a20fa",
+    "10 · estado 2 · 202 · 21/12/2026 · 898c079e0325",
+    "11 · estado 2 · 202 · 20/12/2026 · ab3f89fb5565",
+    "12 · estado 3 · 201 · 24/12/2026 · 268291187d47",
+    "13 · estado 4 · 202 · 02/12/2026 · 0a54cf54dfcd",
+    "14 · estado 2 · 201 · 01/12/2026 · 20324c167fd8",
+    "20 · estado 0 · nadie · sin día · 25c39b19fb63",
+    "21 · estado 0 · 203 · 24/12/2026 · f7fb88959d51",
+    "22 · estado 2 · 203 · 20/12/2026 · 91704d2b28f4",
+    "23 · estado 3 · nadie · sin día · 2c4f073f7aaf",
+    "30 · estado 0 · nadie · sin día · b11fe0884167",
+    "31 · estado 0 · nadie · sin día · 44c1475517bc",
+    "32 · estado 0 · nadie · sin día · 0ec595ff0b55",
+    "33 · estado 0 · 205 · 24/12/2026 · 3b90a8e7beb1",
+    "34 · estado 2 · 206 · 23/12/2026 · d2498e3c3ef8",
+    "40 · estado 0 · nadie · sin día · 1ad5bf3a2248",
+  ],
+}
+`;
+
+exports[`100, administrador > plan de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>Especialidad_id=eq.3&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "30 · estado 0 · nadie · sin día · b11fe0884167",
+    "31 · estado 0 · nadie · sin día · 44c1475517bc",
+    "32 · estado 0 · nadie · sin día · 0ec595ff0b55",
+    "33 · estado 0 · 205 · 24/12/2026 · 3b90a8e7beb1",
+    "34 · estado 2 · 206 · 23/12/2026 · d2498e3c3ef8",
+  ],
+}
+`;
+
+exports[`100, administrador > por aprobar 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>status=in.(2,3,4)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "6 · estado 4 · 201 · 01/12/2026 · f6b06b0296be",
+    "8 · estado 2 · 201 · 23/12/2026 · b903ded2359c",
+    "9 · estado 2 · 201 · 22/12/2026 · 4c85a53a20fa",
+    "10 · estado 2 · 202 · 21/12/2026 · 898c079e0325",
+    "11 · estado 2 · 202 · 20/12/2026 · ab3f89fb5565",
+    "12 · estado 3 · 201 · 24/12/2026 · 268291187d47",
+    "13 · estado 4 · 202 · 02/12/2026 · 0a54cf54dfcd",
+    "14 · estado 2 · 201 · 01/12/2026 · 20324c167fd8",
+    "22 · estado 2 · 203 · 20/12/2026 · 91704d2b28f4",
+    "23 · estado 3 · nadie · sin día · 2c4f073f7aaf",
+    "34 · estado 2 · 206 · 23/12/2026 · d2498e3c3ef8",
+  ],
+}
+`;
+
+exports[`100, administrador > por revisar de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>Especialidad_id=eq.1&info->>status=in.(2,3,4)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "14 · estado 2 · 201 · 01/12/2026 · 20324c167fd8",
+    "13 · estado 4 · 202 · 02/12/2026 · 0a54cf54dfcd",
+    "12 · estado 3 · 201 · 24/12/2026 · 268291187d47",
+    "11 · estado 2 · 202 · 20/12/2026 · ab3f89fb5565",
+    "10 · estado 2 · 202 · 21/12/2026 · 898c079e0325",
+    "9 · estado 2 · 201 · 22/12/2026 · 4c85a53a20fa",
+    "8 · estado 2 · 201 · 23/12/2026 · b903ded2359c",
+    "6 · estado 4 · 201 · 01/12/2026 · f6b06b0296be",
+  ],
+}
+`;
+
+exports[`100, administrador > sin asignar 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>status=eq.0&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+    "20 · estado 0 · nadie · sin día · 0f65e0223377",
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "32 · estado 0 · nadie · sin día · be03ab0cf38f",
+    "40 · estado 0 · nadie · sin día · 6aba1d3c50b9",
+  ],
+}
+`;
+
+exports[`100, administrador > sin conexión responde con lo guardado en el equipo 1`] = `
+{
+  "asignadas y abiertas": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+    "21 · estado 0 · 203 · 24/12/2026 · 650400fd5788",
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+  ],
+  "calendario del supervisor": [
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "32 · estado 0 · nadie · sin día · be03ab0cf38f",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+  ],
+  "checklist de quien no tiene código": {
+    "completed": [],
+    "open": [],
+  },
+  "checklist del mantenedor": {
+    "completed": [
+      "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    ],
+    "open": [
+      "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+      "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    ],
+  },
+  "códigos que ya existen": [
+    1,
+    2,
+  ],
+  "las de nadie": [],
+  "las de un mantenedor": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+  ],
+  "las de una especialidad": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+  ],
+  "mantenedores activos": [
+    {
+      "code": 201,
+      "name": "Eléctrica Uno",
+      "speciality": 1,
+    },
+    {
+      "code": 202,
+      "name": "Eléctrico Dos",
+      "speciality": 1,
+    },
+    {
+      "code": 203,
+      "name": "Mecánica Tres",
+      "speciality": 2,
+    },
+    {
+      "code": 205,
+      "name": "Autónomo KBA",
+      "speciality": 3,
+    },
+    {
+      "code": 206,
+      "name": "Autónoma ISOWA",
+      "speciality": 3,
+    },
+  ],
+  "personas": [
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 100,
+      "created_at": "·",
+      "id": "100",
+      "machines": null,
+      "name": "Admin Demo",
+      "role": "admin",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 101,
+      "created_at": "·",
+      "id": "101",
+      "machines": null,
+      "name": "Supervisor Eléctrico",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 102,
+      "created_at": "·",
+      "id": "102",
+      "machines": null,
+      "name": "Supervisora Mecánica",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 103,
+      "created_at": "·",
+      "id": "103",
+      "machines": [
+        "KBA",
+        "ISW",
+      ],
+      "name": "Supervisor Autónomo",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 104,
+      "created_at": "·",
+      "id": "104",
+      "machines": null,
+      "name": "Consulta Métricas",
+      "role": "metricas",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 105,
+      "created_at": "·",
+      "id": "105",
+      "machines": null,
+      "name": "Autónomo Sin Máquinas",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 201,
+      "created_at": "·",
+      "id": "201",
+      "machines": null,
+      "name": "Eléctrica Uno",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 202,
+      "created_at": "·",
+      "id": "202",
+      "machines": null,
+      "name": "Eléctrico Dos",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 203,
+      "created_at": "·",
+      "id": "203",
+      "machines": null,
+      "name": "Mecánica Tres",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 205,
+      "created_at": "·",
+      "id": "205",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Autónomo KBA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 206,
+      "created_at": "·",
+      "id": "206",
+      "machines": [
+        "ISW",
+        "NT",
+      ],
+      "name": "Autónoma ISOWA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": false,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+  ],
+  "plan completo": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+    "20 · estado 0 · nadie · sin día · 0f65e0223377",
+    "21 · estado 0 · 203 · 24/12/2026 · 650400fd5788",
+    "22 · estado 2 · 203 · 20/12/2026 · 30d20f7d8b09",
+    "23 · estado 3 · nadie · sin día · 546fa1fc2eea",
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "32 · estado 0 · nadie · sin día · be03ab0cf38f",
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+    "40 · estado 0 · nadie · sin día · 6aba1d3c50b9",
+  ],
+  "plan de una especialidad": [
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "32 · estado 0 · nadie · sin día · be03ab0cf38f",
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+  ],
+  "por aprobar": [
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+    "22 · estado 2 · 203 · 20/12/2026 · 30d20f7d8b09",
+    "23 · estado 3 · nadie · sin día · 546fa1fc2eea",
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+  ],
+  "por revisar de una especialidad": [
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+  ],
+  "sin asignar": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+    "20 · estado 0 · nadie · sin día · 0f65e0223377",
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "32 · estado 0 · nadie · sin día · be03ab0cf38f",
+    "40 · estado 0 · nadie · sin día · 6aba1d3c50b9",
+  ],
+  "sin especialidad no hay nada": [],
+  "todas las órdenes": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+    "20 · estado 0 · nadie · sin día · 0f65e0223377",
+    "21 · estado 0 · 203 · 24/12/2026 · 650400fd5788",
+    "22 · estado 2 · 203 · 20/12/2026 · 30d20f7d8b09",
+    "23 · estado 3 · nadie · sin día · 546fa1fc2eea",
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "32 · estado 0 · nadie · sin día · be03ab0cf38f",
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+    "40 · estado 0 · nadie · sin día · 6aba1d3c50b9",
+  ],
+  "una persona": {
+    "active": true,
+    "area": "produccion",
+    "clave_temporal": false,
+    "code": 205,
+    "created_at": "·",
+    "id": "205",
+    "machines": [
+      "KBA",
+    ],
+    "name": "Autónomo KBA",
+    "role": "mantenedor",
+    "role_id": null,
+    "signature": null,
+    "speciality": 3,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+  "una persona que no existe": null,
+  "una por código": "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+  "una que no existe": null,
+  "varias por código": [
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+  ],
+}
+`;
+
+exports[`100, administrador > sin especialidad no hay nada 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": [],
+}
+`;
+
+exports[`100, administrador > sin especialidad reconocida 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info&info->>Especialidad_id=is.null&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    {
+      "code": "INS",
+      "count": 1,
+      "text": "INS INSTRUMENTISTA",
+    },
+  ],
+}
+`;
+
+exports[`100, administrador > todas las órdenes 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+    "6 · estado 4 · 201 · 01/12/2026 · e0dafb266dc1",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+    "20 · estado 0 · nadie · sin día · 0f65e0223377",
+    "21 · estado 0 · 203 · 24/12/2026 · 650400fd5788",
+    "22 · estado 2 · 203 · 20/12/2026 · 30d20f7d8b09",
+    "23 · estado 3 · nadie · sin día · 546fa1fc2eea",
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "32 · estado 0 · nadie · sin día · be03ab0cf38f",
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+    "40 · estado 0 · nadie · sin día · 6aba1d3c50b9",
+  ],
+}
+`;
+
+exports[`100, administrador > una persona 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.205",
+  ],
+  "responde": {
+    "active": true,
+    "area": "produccion",
+    "clave_temporal": false,
+    "code": 205,
+    "created_at": "·",
+    "id": "205",
+    "machines": [
+      "KBA",
+    ],
+    "name": "Autónomo KBA",
+    "role": "mantenedor",
+    "role_id": null,
+    "signature": null,
+    "speciality": 3,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+}
+`;
+
+exports[`100, administrador > una persona que no existe 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.999",
+  ],
+  "responde": null,
+}
+`;
+
+exports[`100, administrador > una por código 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.8",
+  ],
+  "responde": "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+}
+`;
+
+exports[`100, administrador > una que no existe 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.999",
+  ],
+  "responde": null,
+}
+`;
+
+exports[`100, administrador > varias por código 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=in.(10,12,999)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+  ],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > asignadas y abiertas 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+  ],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > calendario del supervisor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>Especialidad_id=eq.3&info->>status=in.(0,1,4)&order=code.asc&offset=0&limit=1000",
+    "GET /rest/v1/orders?select=code,info,updated_at&info->>Especialidad_id=eq.3&info->>status=eq.2&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > checklist de quien no tiene código 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": {
+    "completed": [],
+    "open": [],
+  },
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > checklist del mantenedor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,updated_at&info=cs.{"asignado_a_code":201}&info->>status=eq.2&info->>fecha_fin=gte.2026-12-17&order=code.asc&offset=0&limit=1000",
+    "GET /rest/v1/orders?select=code,info,updated_at&info=cs.{"asignado_a_code":201}&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": {
+    "completed": [
+      "8 · estado 2 · 201 · 23/12/2026 · 89aaa3f48d9d",
+    ],
+    "open": [
+      "3 · estado 0 · 201 · 24/12/2026 · 35e2aee858ed",
+      "4 · estado 1 · 201 · 27/12/2026 · f3c5d4ff0653",
+    ],
+  },
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > códigos que ya existen 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code&code=in.(1,2,999)",
+  ],
+  "responde": [
+    1,
+    2,
+  ],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > entra con su perfil 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&id=eq.101",
+    "POST /auth/v1/logout?scope=global",
+    "POST /auth/v1/token?grant_type=password",
+  ],
+  "responde": {
+    "active": true,
+    "area": "mantenimiento",
+    "clave_temporal": false,
+    "code": 101,
+    "created_at": "·",
+    "id": "101",
+    "machines": null,
+    "name": "Supervisor Eléctrico",
+    "role": "supervisor",
+    "role_id": null,
+    "role_name": null,
+    "speciality": 1,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > las de nadie 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": [],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > las de un mantenedor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info=cs.{"asignado_a_code":201}&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+  ],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > las de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,updated_at&info->>Especialidad_id=eq.1&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "1 · estado 0 · nadie · sin día · 20babf6cf328",
+    "2 · estado 0 · nadie · sin día · ff56161af00a",
+    "3 · estado 0 · 201 · 24/12/2026 · 35e2aee858ed",
+    "4 · estado 1 · 201 · 27/12/2026 · f3c5d4ff0653",
+    "5 · estado 1 · 202 · 24/12/2026 · 5c4df238f884",
+    "6 · estado 4 · 201 · 01/12/2026 · cf7a99936b5f",
+    "7 · estado 0 · nadie · sin día · 203c0962c483",
+    "8 · estado 2 · 201 · 23/12/2026 · 89aaa3f48d9d",
+    "9 · estado 2 · 201 · 22/12/2026 · d07e7ac55d54",
+    "10 · estado 2 · 202 · 21/12/2026 · 1fd0eb3571ad",
+    "11 · estado 2 · 202 · 20/12/2026 · b3a0869fb60e",
+    "12 · estado 3 · 201 · 24/12/2026 · b5d096803da4",
+    "13 · estado 4 · 202 · 02/12/2026 · c15ec72d1587",
+    "14 · estado 2 · 201 · 01/12/2026 · bf86bce5900d",
+  ],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > mantenedores activos 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=code,name,speciality,role,state&role=eq.mantenedor&state=eq.true&order=name.asc",
+  ],
+  "responde": [
+    {
+      "code": 206,
+      "name": "Autónoma ISOWA",
+      "speciality": 3,
+    },
+    {
+      "code": 205,
+      "name": "Autónomo KBA",
+      "speciality": 3,
+    },
+    {
+      "code": 201,
+      "name": "Eléctrica Uno",
+      "speciality": 1,
+    },
+    {
+      "code": 202,
+      "name": "Eléctrico Dos",
+      "speciality": 1,
+    },
+    {
+      "code": 203,
+      "name": "Mecánica Tres",
+      "speciality": 2,
+    },
+  ],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > personas 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 100,
+      "created_at": "·",
+      "id": "100",
+      "machines": null,
+      "name": "Admin Demo",
+      "role": "admin",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 101,
+      "created_at": "·",
+      "id": "101",
+      "machines": null,
+      "name": "Supervisor Eléctrico",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 102,
+      "created_at": "·",
+      "id": "102",
+      "machines": null,
+      "name": "Supervisora Mecánica",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 103,
+      "created_at": "·",
+      "id": "103",
+      "machines": [
+        "KBA",
+        "ISW",
+      ],
+      "name": "Supervisor Autónomo",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 104,
+      "created_at": "·",
+      "id": "104",
+      "machines": null,
+      "name": "Consulta Métricas",
+      "role": "metricas",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 105,
+      "created_at": "·",
+      "id": "105",
+      "machines": null,
+      "name": "Autónomo Sin Máquinas",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 201,
+      "created_at": "·",
+      "id": "201",
+      "machines": null,
+      "name": "Eléctrica Uno",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 202,
+      "created_at": "·",
+      "id": "202",
+      "machines": null,
+      "name": "Eléctrico Dos",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 203,
+      "created_at": "·",
+      "id": "203",
+      "machines": null,
+      "name": "Mecánica Tres",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 205,
+      "created_at": "·",
+      "id": "205",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Autónomo KBA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 206,
+      "created_at": "·",
+      "id": "206",
+      "machines": [
+        "ISW",
+        "NT",
+      ],
+      "name": "Autónoma ISOWA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": false,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+  ],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > plan completo 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "1 · estado 0 · nadie · sin día · 4245cdf22181",
+    "2 · estado 0 · nadie · sin día · 471497285cad",
+    "3 · estado 0 · 201 · 24/12/2026 · fcfa8a59f82a",
+    "4 · estado 1 · 201 · 27/12/2026 · b2f58fee39ea",
+    "5 · estado 1 · 202 · 24/12/2026 · 1e634353ef06",
+    "6 · estado 4 · 201 · 01/12/2026 · f6b06b0296be",
+    "7 · estado 0 · nadie · sin día · 038299ab45e1",
+    "8 · estado 2 · 201 · 23/12/2026 · b903ded2359c",
+    "9 · estado 2 · 201 · 22/12/2026 · 4c85a53a20fa",
+    "10 · estado 2 · 202 · 21/12/2026 · 898c079e0325",
+    "11 · estado 2 · 202 · 20/12/2026 · ab3f89fb5565",
+    "12 · estado 3 · 201 · 24/12/2026 · 268291187d47",
+    "13 · estado 4 · 202 · 02/12/2026 · 0a54cf54dfcd",
+    "14 · estado 2 · 201 · 01/12/2026 · 20324c167fd8",
+  ],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > plan de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>Especialidad_id=eq.3&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > por aprobar 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>status=in.(2,3,4)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "6 · estado 4 · 201 · 01/12/2026 · f6b06b0296be",
+    "8 · estado 2 · 201 · 23/12/2026 · b903ded2359c",
+    "9 · estado 2 · 201 · 22/12/2026 · 4c85a53a20fa",
+    "10 · estado 2 · 202 · 21/12/2026 · 898c079e0325",
+    "11 · estado 2 · 202 · 20/12/2026 · ab3f89fb5565",
+    "12 · estado 3 · 201 · 24/12/2026 · 268291187d47",
+    "13 · estado 4 · 202 · 02/12/2026 · 0a54cf54dfcd",
+    "14 · estado 2 · 201 · 01/12/2026 · 20324c167fd8",
+  ],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > por revisar de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>Especialidad_id=eq.1&info->>status=in.(2,3,4)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "14 · estado 2 · 201 · 01/12/2026 · 20324c167fd8",
+    "13 · estado 4 · 202 · 02/12/2026 · 0a54cf54dfcd",
+    "12 · estado 3 · 201 · 24/12/2026 · 268291187d47",
+    "11 · estado 2 · 202 · 20/12/2026 · ab3f89fb5565",
+    "10 · estado 2 · 202 · 21/12/2026 · 898c079e0325",
+    "9 · estado 2 · 201 · 22/12/2026 · 4c85a53a20fa",
+    "8 · estado 2 · 201 · 23/12/2026 · b903ded2359c",
+    "6 · estado 4 · 201 · 01/12/2026 · f6b06b0296be",
+  ],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > sin asignar 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>status=eq.0&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+  ],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > sin conexión responde con lo guardado en el equipo 1`] = `
+{
+  "asignadas y abiertas": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+  ],
+  "calendario del supervisor": [],
+  "checklist de quien no tiene código": {
+    "completed": [],
+    "open": [],
+  },
+  "checklist del mantenedor": {
+    "completed": [
+      "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    ],
+    "open": [
+      "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+      "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    ],
+  },
+  "códigos que ya existen": [
+    1,
+    2,
+  ],
+  "las de nadie": [],
+  "las de un mantenedor": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+  ],
+  "las de una especialidad": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+  ],
+  "mantenedores activos": [
+    {
+      "code": 201,
+      "name": "Eléctrica Uno",
+      "speciality": 1,
+    },
+    {
+      "code": 202,
+      "name": "Eléctrico Dos",
+      "speciality": 1,
+    },
+    {
+      "code": 203,
+      "name": "Mecánica Tres",
+      "speciality": 2,
+    },
+    {
+      "code": 205,
+      "name": "Autónomo KBA",
+      "speciality": 3,
+    },
+    {
+      "code": 206,
+      "name": "Autónoma ISOWA",
+      "speciality": 3,
+    },
+  ],
+  "personas": [
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 100,
+      "created_at": "·",
+      "id": "100",
+      "machines": null,
+      "name": "Admin Demo",
+      "role": "admin",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 101,
+      "created_at": "·",
+      "id": "101",
+      "machines": null,
+      "name": "Supervisor Eléctrico",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 102,
+      "created_at": "·",
+      "id": "102",
+      "machines": null,
+      "name": "Supervisora Mecánica",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 103,
+      "created_at": "·",
+      "id": "103",
+      "machines": [
+        "KBA",
+        "ISW",
+      ],
+      "name": "Supervisor Autónomo",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 104,
+      "created_at": "·",
+      "id": "104",
+      "machines": null,
+      "name": "Consulta Métricas",
+      "role": "metricas",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 105,
+      "created_at": "·",
+      "id": "105",
+      "machines": null,
+      "name": "Autónomo Sin Máquinas",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 201,
+      "created_at": "·",
+      "id": "201",
+      "machines": null,
+      "name": "Eléctrica Uno",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 202,
+      "created_at": "·",
+      "id": "202",
+      "machines": null,
+      "name": "Eléctrico Dos",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 203,
+      "created_at": "·",
+      "id": "203",
+      "machines": null,
+      "name": "Mecánica Tres",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 205,
+      "created_at": "·",
+      "id": "205",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Autónomo KBA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 206,
+      "created_at": "·",
+      "id": "206",
+      "machines": [
+        "ISW",
+        "NT",
+      ],
+      "name": "Autónoma ISOWA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": false,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+  ],
+  "plan completo": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+  ],
+  "plan de una especialidad": [],
+  "por aprobar": [
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+  ],
+  "por revisar de una especialidad": [
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+  ],
+  "sin asignar": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+  ],
+  "sin especialidad no hay nada": [],
+  "todas las órdenes": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+  ],
+  "una persona": {
+    "active": true,
+    "area": "produccion",
+    "clave_temporal": false,
+    "code": 205,
+    "created_at": "·",
+    "id": "205",
+    "machines": [
+      "KBA",
+    ],
+    "name": "Autónomo KBA",
+    "role": "mantenedor",
+    "role_id": null,
+    "signature": null,
+    "speciality": 3,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+  "una persona que no existe": null,
+  "una por código": "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+  "una que no existe": null,
+  "varias por código": [
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+  ],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > sin especialidad no hay nada 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": [],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > sin especialidad reconocida 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info&info->>Especialidad_id=is.null&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > todas las órdenes 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+  ],
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > una persona 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.205",
+  ],
+  "responde": {
+    "active": true,
+    "area": "produccion",
+    "clave_temporal": false,
+    "code": 205,
+    "created_at": "·",
+    "id": "205",
+    "machines": [
+      "KBA",
+    ],
+    "name": "Autónomo KBA",
+    "role": "mantenedor",
+    "role_id": null,
+    "signature": null,
+    "speciality": 3,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > una persona que no existe 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.999",
+  ],
+  "responde": null,
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > una por código 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.8",
+  ],
+  "responde": "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > una que no existe 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.999",
+  ],
+  "responde": null,
+}
+`;
+
+exports[`101, supervisor de Mantenimiento > varias por código 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=in.(10,12,999)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+  ],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > asignadas y abiertas 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+  ],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > calendario del supervisor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>Especialidad_id=eq.3&info->>status=in.(0,1,4)&order=code.asc&offset=0&limit=1000",
+    "GET /rest/v1/orders?select=code,info,updated_at&info->>Especialidad_id=eq.3&info->>status=eq.2&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "34 · estado 2 · 206 · 23/12/2026 · 1bd147862252",
+  ],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > checklist de quien no tiene código 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": {
+    "completed": [],
+    "open": [],
+  },
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > checklist del mantenedor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,updated_at&info=cs.{"asignado_a_code":201}&info->>status=eq.2&info->>fecha_fin=gte.2026-12-17&order=code.asc&offset=0&limit=1000",
+    "GET /rest/v1/orders?select=code,info,updated_at&info=cs.{"asignado_a_code":201}&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": {
+    "completed": [],
+    "open": [],
+  },
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > códigos que ya existen 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code&code=in.(1,2,999)",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > entra con su perfil 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&id=eq.103",
+    "POST /auth/v1/logout?scope=global",
+    "POST /auth/v1/token?grant_type=password",
+  ],
+  "responde": {
+    "active": true,
+    "area": "produccion",
+    "clave_temporal": false,
+    "code": 103,
+    "created_at": "·",
+    "id": "103",
+    "machines": [
+      "KBA",
+      "ISW",
+    ],
+    "name": "Supervisor Autónomo",
+    "role": "supervisor",
+    "role_id": null,
+    "role_name": null,
+    "speciality": 3,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > las de nadie 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": [],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > las de un mantenedor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info=cs.{"asignado_a_code":201}&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > las de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,updated_at&info->>Especialidad_id=eq.1&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > mantenedores activos 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=code,name,speciality,role,state&role=eq.mantenedor&state=eq.true&order=name.asc",
+  ],
+  "responde": [
+    {
+      "code": 206,
+      "name": "Autónoma ISOWA",
+      "speciality": 3,
+    },
+    {
+      "code": 205,
+      "name": "Autónomo KBA",
+      "speciality": 3,
+    },
+    {
+      "code": 201,
+      "name": "Eléctrica Uno",
+      "speciality": 1,
+    },
+    {
+      "code": 202,
+      "name": "Eléctrico Dos",
+      "speciality": 1,
+    },
+    {
+      "code": 203,
+      "name": "Mecánica Tres",
+      "speciality": 2,
+    },
+  ],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > personas 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 100,
+      "created_at": "·",
+      "id": "100",
+      "machines": null,
+      "name": "Admin Demo",
+      "role": "admin",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 101,
+      "created_at": "·",
+      "id": "101",
+      "machines": null,
+      "name": "Supervisor Eléctrico",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 102,
+      "created_at": "·",
+      "id": "102",
+      "machines": null,
+      "name": "Supervisora Mecánica",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 103,
+      "created_at": "·",
+      "id": "103",
+      "machines": [
+        "KBA",
+        "ISW",
+      ],
+      "name": "Supervisor Autónomo",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 104,
+      "created_at": "·",
+      "id": "104",
+      "machines": null,
+      "name": "Consulta Métricas",
+      "role": "metricas",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 105,
+      "created_at": "·",
+      "id": "105",
+      "machines": null,
+      "name": "Autónomo Sin Máquinas",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 201,
+      "created_at": "·",
+      "id": "201",
+      "machines": null,
+      "name": "Eléctrica Uno",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 202,
+      "created_at": "·",
+      "id": "202",
+      "machines": null,
+      "name": "Eléctrico Dos",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 203,
+      "created_at": "·",
+      "id": "203",
+      "machines": null,
+      "name": "Mecánica Tres",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 205,
+      "created_at": "·",
+      "id": "205",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Autónomo KBA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 206,
+      "created_at": "·",
+      "id": "206",
+      "machines": [
+        "ISW",
+        "NT",
+      ],
+      "name": "Autónoma ISOWA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": false,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+  ],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > plan completo 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "30 · estado 0 · nadie · sin día · b11fe0884167",
+    "31 · estado 0 · nadie · sin día · 44c1475517bc",
+    "33 · estado 0 · 205 · 24/12/2026 · 3b90a8e7beb1",
+    "34 · estado 2 · 206 · 23/12/2026 · d2498e3c3ef8",
+  ],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > plan de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>Especialidad_id=eq.3&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "30 · estado 0 · nadie · sin día · b11fe0884167",
+    "31 · estado 0 · nadie · sin día · 44c1475517bc",
+    "33 · estado 0 · 205 · 24/12/2026 · 3b90a8e7beb1",
+    "34 · estado 2 · 206 · 23/12/2026 · d2498e3c3ef8",
+  ],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > por aprobar 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>status=in.(2,3,4)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "34 · estado 2 · 206 · 23/12/2026 · d2498e3c3ef8",
+  ],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > por revisar de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>Especialidad_id=eq.1&info->>status=in.(2,3,4)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > sin asignar 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>status=eq.0&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+  ],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > sin conexión responde con lo guardado en el equipo 1`] = `
+{
+  "asignadas y abiertas": [
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+  ],
+  "calendario del supervisor": [
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+  ],
+  "checklist de quien no tiene código": {
+    "completed": [],
+    "open": [],
+  },
+  "checklist del mantenedor": {
+    "completed": [],
+    "open": [],
+  },
+  "códigos que ya existen": [],
+  "las de nadie": [],
+  "las de un mantenedor": [],
+  "las de una especialidad": [],
+  "mantenedores activos": [
+    {
+      "code": 201,
+      "name": "Eléctrica Uno",
+      "speciality": 1,
+    },
+    {
+      "code": 202,
+      "name": "Eléctrico Dos",
+      "speciality": 1,
+    },
+    {
+      "code": 203,
+      "name": "Mecánica Tres",
+      "speciality": 2,
+    },
+    {
+      "code": 205,
+      "name": "Autónomo KBA",
+      "speciality": 3,
+    },
+    {
+      "code": 206,
+      "name": "Autónoma ISOWA",
+      "speciality": 3,
+    },
+  ],
+  "personas": [
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 100,
+      "created_at": "·",
+      "id": "100",
+      "machines": null,
+      "name": "Admin Demo",
+      "role": "admin",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 101,
+      "created_at": "·",
+      "id": "101",
+      "machines": null,
+      "name": "Supervisor Eléctrico",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 102,
+      "created_at": "·",
+      "id": "102",
+      "machines": null,
+      "name": "Supervisora Mecánica",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 103,
+      "created_at": "·",
+      "id": "103",
+      "machines": [
+        "KBA",
+        "ISW",
+      ],
+      "name": "Supervisor Autónomo",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 104,
+      "created_at": "·",
+      "id": "104",
+      "machines": null,
+      "name": "Consulta Métricas",
+      "role": "metricas",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 105,
+      "created_at": "·",
+      "id": "105",
+      "machines": null,
+      "name": "Autónomo Sin Máquinas",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 201,
+      "created_at": "·",
+      "id": "201",
+      "machines": null,
+      "name": "Eléctrica Uno",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 202,
+      "created_at": "·",
+      "id": "202",
+      "machines": null,
+      "name": "Eléctrico Dos",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 203,
+      "created_at": "·",
+      "id": "203",
+      "machines": null,
+      "name": "Mecánica Tres",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 205,
+      "created_at": "·",
+      "id": "205",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Autónomo KBA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 206,
+      "created_at": "·",
+      "id": "206",
+      "machines": [
+        "ISW",
+        "NT",
+      ],
+      "name": "Autónoma ISOWA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": false,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+  ],
+  "plan completo": [
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+  ],
+  "plan de una especialidad": [
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+  ],
+  "por aprobar": [
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+  ],
+  "por revisar de una especialidad": [],
+  "sin asignar": [
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+  ],
+  "sin especialidad no hay nada": [],
+  "todas las órdenes": [
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+  ],
+  "una persona": {
+    "active": true,
+    "area": "produccion",
+    "clave_temporal": false,
+    "code": 205,
+    "created_at": "·",
+    "id": "205",
+    "machines": [
+      "KBA",
+    ],
+    "name": "Autónomo KBA",
+    "role": "mantenedor",
+    "role_id": null,
+    "signature": null,
+    "speciality": 3,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+  "una persona que no existe": null,
+  "una por código": null,
+  "una que no existe": null,
+  "varias por código": [],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > sin especialidad no hay nada 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": [],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > sin especialidad reconocida 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info&info->>Especialidad_id=is.null&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > todas las órdenes 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+  ],
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > una persona 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.205",
+  ],
+  "responde": {
+    "active": true,
+    "area": "produccion",
+    "clave_temporal": false,
+    "code": 205,
+    "created_at": "·",
+    "id": "205",
+    "machines": [
+      "KBA",
+    ],
+    "name": "Autónomo KBA",
+    "role": "mantenedor",
+    "role_id": null,
+    "signature": null,
+    "speciality": 3,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > una persona que no existe 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.999",
+  ],
+  "responde": null,
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > una por código 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.8",
+  ],
+  "responde": null,
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > una que no existe 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.999",
+  ],
+  "responde": null,
+}
+`;
+
+exports[`103, supervisor de Producción: solo sus máquinas > varias por código 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=in.(10,12,999)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`104, solo métricas > asignadas y abiertas 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+    "21 · estado 0 · 203 · 24/12/2026 · 650400fd5788",
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+  ],
+}
+`;
+
+exports[`104, solo métricas > calendario del supervisor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>Especialidad_id=eq.3&info->>status=in.(0,1,4)&order=code.asc&offset=0&limit=1000",
+    "GET /rest/v1/orders?select=code,info,updated_at&info->>Especialidad_id=eq.3&info->>status=eq.2&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "32 · estado 0 · nadie · sin día · be03ab0cf38f",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "34 · estado 2 · 206 · 23/12/2026 · 1bd147862252",
+  ],
+}
+`;
+
+exports[`104, solo métricas > checklist de quien no tiene código 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": {
+    "completed": [],
+    "open": [],
+  },
+}
+`;
+
+exports[`104, solo métricas > checklist del mantenedor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,updated_at&info=cs.{"asignado_a_code":201}&info->>status=eq.2&info->>fecha_fin=gte.2026-12-17&order=code.asc&offset=0&limit=1000",
+    "GET /rest/v1/orders?select=code,info,updated_at&info=cs.{"asignado_a_code":201}&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": {
+    "completed": [
+      "8 · estado 2 · 201 · 23/12/2026 · 89aaa3f48d9d",
+    ],
+    "open": [
+      "3 · estado 0 · 201 · 24/12/2026 · 35e2aee858ed",
+      "4 · estado 1 · 201 · 27/12/2026 · f3c5d4ff0653",
+    ],
+  },
+}
+`;
+
+exports[`104, solo métricas > códigos que ya existen 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code&code=in.(1,2,999)",
+  ],
+  "responde": [
+    1,
+    2,
+  ],
+}
+`;
+
+exports[`104, solo métricas > entra con su perfil 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&id=eq.104",
+    "POST /auth/v1/logout?scope=global",
+    "POST /auth/v1/token?grant_type=password",
+  ],
+  "responde": {
+    "active": true,
+    "area": null,
+    "clave_temporal": false,
+    "code": 104,
+    "created_at": "·",
+    "id": "104",
+    "machines": null,
+    "name": "Consulta Métricas",
+    "role": "metricas",
+    "role_id": null,
+    "role_name": null,
+    "speciality": null,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+}
+`;
+
+exports[`104, solo métricas > las de nadie 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": [],
+}
+`;
+
+exports[`104, solo métricas > las de un mantenedor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info=cs.{"asignado_a_code":201}&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+  ],
+}
+`;
+
+exports[`104, solo métricas > las de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,updated_at&info->>Especialidad_id=eq.1&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "1 · estado 0 · nadie · sin día · 20babf6cf328",
+    "2 · estado 0 · nadie · sin día · ff56161af00a",
+    "3 · estado 0 · 201 · 24/12/2026 · 35e2aee858ed",
+    "4 · estado 1 · 201 · 27/12/2026 · f3c5d4ff0653",
+    "5 · estado 1 · 202 · 24/12/2026 · 5c4df238f884",
+    "6 · estado 4 · 201 · 01/12/2026 · cf7a99936b5f",
+    "7 · estado 0 · nadie · sin día · 203c0962c483",
+    "8 · estado 2 · 201 · 23/12/2026 · 89aaa3f48d9d",
+    "9 · estado 2 · 201 · 22/12/2026 · d07e7ac55d54",
+    "10 · estado 2 · 202 · 21/12/2026 · 1fd0eb3571ad",
+    "11 · estado 2 · 202 · 20/12/2026 · b3a0869fb60e",
+    "12 · estado 3 · 201 · 24/12/2026 · b5d096803da4",
+    "13 · estado 4 · 202 · 02/12/2026 · c15ec72d1587",
+    "14 · estado 2 · 201 · 01/12/2026 · bf86bce5900d",
+  ],
+}
+`;
+
+exports[`104, solo métricas > mantenedores activos 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=code,name,speciality,role,state&role=eq.mantenedor&state=eq.true&order=name.asc",
+  ],
+  "responde": [
+    {
+      "code": 206,
+      "name": "Autónoma ISOWA",
+      "speciality": 3,
+    },
+    {
+      "code": 205,
+      "name": "Autónomo KBA",
+      "speciality": 3,
+    },
+    {
+      "code": 201,
+      "name": "Eléctrica Uno",
+      "speciality": 1,
+    },
+    {
+      "code": 202,
+      "name": "Eléctrico Dos",
+      "speciality": 1,
+    },
+    {
+      "code": 203,
+      "name": "Mecánica Tres",
+      "speciality": 2,
+    },
+  ],
+}
+`;
+
+exports[`104, solo métricas > personas 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 100,
+      "created_at": "·",
+      "id": "100",
+      "machines": null,
+      "name": "Admin Demo",
+      "role": "admin",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 101,
+      "created_at": "·",
+      "id": "101",
+      "machines": null,
+      "name": "Supervisor Eléctrico",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 102,
+      "created_at": "·",
+      "id": "102",
+      "machines": null,
+      "name": "Supervisora Mecánica",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 103,
+      "created_at": "·",
+      "id": "103",
+      "machines": [
+        "KBA",
+        "ISW",
+      ],
+      "name": "Supervisor Autónomo",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 104,
+      "created_at": "·",
+      "id": "104",
+      "machines": null,
+      "name": "Consulta Métricas",
+      "role": "metricas",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 105,
+      "created_at": "·",
+      "id": "105",
+      "machines": null,
+      "name": "Autónomo Sin Máquinas",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 201,
+      "created_at": "·",
+      "id": "201",
+      "machines": null,
+      "name": "Eléctrica Uno",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 202,
+      "created_at": "·",
+      "id": "202",
+      "machines": null,
+      "name": "Eléctrico Dos",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 203,
+      "created_at": "·",
+      "id": "203",
+      "machines": null,
+      "name": "Mecánica Tres",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 205,
+      "created_at": "·",
+      "id": "205",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Autónomo KBA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 206,
+      "created_at": "·",
+      "id": "206",
+      "machines": [
+        "ISW",
+        "NT",
+      ],
+      "name": "Autónoma ISOWA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": false,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+  ],
+}
+`;
+
+exports[`104, solo métricas > plan completo 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "1 · estado 0 · nadie · sin día · 4245cdf22181",
+    "2 · estado 0 · nadie · sin día · 471497285cad",
+    "3 · estado 0 · 201 · 24/12/2026 · fcfa8a59f82a",
+    "4 · estado 1 · 201 · 27/12/2026 · b2f58fee39ea",
+    "5 · estado 1 · 202 · 24/12/2026 · 1e634353ef06",
+    "6 · estado 4 · 201 · 01/12/2026 · f6b06b0296be",
+    "7 · estado 0 · nadie · sin día · 038299ab45e1",
+    "8 · estado 2 · 201 · 23/12/2026 · b903ded2359c",
+    "9 · estado 2 · 201 · 22/12/2026 · 4c85a53a20fa",
+    "10 · estado 2 · 202 · 21/12/2026 · 898c079e0325",
+    "11 · estado 2 · 202 · 20/12/2026 · ab3f89fb5565",
+    "12 · estado 3 · 201 · 24/12/2026 · 268291187d47",
+    "13 · estado 4 · 202 · 02/12/2026 · 0a54cf54dfcd",
+    "14 · estado 2 · 201 · 01/12/2026 · 20324c167fd8",
+    "20 · estado 0 · nadie · sin día · 25c39b19fb63",
+    "21 · estado 0 · 203 · 24/12/2026 · f7fb88959d51",
+    "22 · estado 2 · 203 · 20/12/2026 · 91704d2b28f4",
+    "23 · estado 3 · nadie · sin día · 2c4f073f7aaf",
+    "30 · estado 0 · nadie · sin día · b11fe0884167",
+    "31 · estado 0 · nadie · sin día · 44c1475517bc",
+    "32 · estado 0 · nadie · sin día · 0ec595ff0b55",
+    "33 · estado 0 · 205 · 24/12/2026 · 3b90a8e7beb1",
+    "34 · estado 2 · 206 · 23/12/2026 · d2498e3c3ef8",
+    "40 · estado 0 · nadie · sin día · 1ad5bf3a2248",
+  ],
+}
+`;
+
+exports[`104, solo métricas > plan de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>Especialidad_id=eq.3&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "30 · estado 0 · nadie · sin día · b11fe0884167",
+    "31 · estado 0 · nadie · sin día · 44c1475517bc",
+    "32 · estado 0 · nadie · sin día · 0ec595ff0b55",
+    "33 · estado 0 · 205 · 24/12/2026 · 3b90a8e7beb1",
+    "34 · estado 2 · 206 · 23/12/2026 · d2498e3c3ef8",
+  ],
+}
+`;
+
+exports[`104, solo métricas > por aprobar 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>status=in.(2,3,4)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "6 · estado 4 · 201 · 01/12/2026 · f6b06b0296be",
+    "8 · estado 2 · 201 · 23/12/2026 · b903ded2359c",
+    "9 · estado 2 · 201 · 22/12/2026 · 4c85a53a20fa",
+    "10 · estado 2 · 202 · 21/12/2026 · 898c079e0325",
+    "11 · estado 2 · 202 · 20/12/2026 · ab3f89fb5565",
+    "12 · estado 3 · 201 · 24/12/2026 · 268291187d47",
+    "13 · estado 4 · 202 · 02/12/2026 · 0a54cf54dfcd",
+    "14 · estado 2 · 201 · 01/12/2026 · 20324c167fd8",
+    "22 · estado 2 · 203 · 20/12/2026 · 91704d2b28f4",
+    "23 · estado 3 · nadie · sin día · 2c4f073f7aaf",
+    "34 · estado 2 · 206 · 23/12/2026 · d2498e3c3ef8",
+  ],
+}
+`;
+
+exports[`104, solo métricas > por revisar de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>Especialidad_id=eq.1&info->>status=in.(2,3,4)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "14 · estado 2 · 201 · 01/12/2026 · 20324c167fd8",
+    "13 · estado 4 · 202 · 02/12/2026 · 0a54cf54dfcd",
+    "12 · estado 3 · 201 · 24/12/2026 · 268291187d47",
+    "11 · estado 2 · 202 · 20/12/2026 · ab3f89fb5565",
+    "10 · estado 2 · 202 · 21/12/2026 · 898c079e0325",
+    "9 · estado 2 · 201 · 22/12/2026 · 4c85a53a20fa",
+    "8 · estado 2 · 201 · 23/12/2026 · b903ded2359c",
+    "6 · estado 4 · 201 · 01/12/2026 · f6b06b0296be",
+  ],
+}
+`;
+
+exports[`104, solo métricas > sin asignar 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>status=eq.0&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+    "20 · estado 0 · nadie · sin día · 0f65e0223377",
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "32 · estado 0 · nadie · sin día · be03ab0cf38f",
+    "40 · estado 0 · nadie · sin día · 6aba1d3c50b9",
+  ],
+}
+`;
+
+exports[`104, solo métricas > sin conexión responde con lo guardado en el equipo 1`] = `
+{
+  "asignadas y abiertas": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+    "21 · estado 0 · 203 · 24/12/2026 · 650400fd5788",
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+  ],
+  "calendario del supervisor": [
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "32 · estado 0 · nadie · sin día · be03ab0cf38f",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+  ],
+  "checklist de quien no tiene código": {
+    "completed": [],
+    "open": [],
+  },
+  "checklist del mantenedor": {
+    "completed": [
+      "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    ],
+    "open": [
+      "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+      "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    ],
+  },
+  "códigos que ya existen": [
+    1,
+    2,
+  ],
+  "las de nadie": [],
+  "las de un mantenedor": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+  ],
+  "las de una especialidad": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+  ],
+  "mantenedores activos": [
+    {
+      "code": 201,
+      "name": "Eléctrica Uno",
+      "speciality": 1,
+    },
+    {
+      "code": 202,
+      "name": "Eléctrico Dos",
+      "speciality": 1,
+    },
+    {
+      "code": 203,
+      "name": "Mecánica Tres",
+      "speciality": 2,
+    },
+    {
+      "code": 205,
+      "name": "Autónomo KBA",
+      "speciality": 3,
+    },
+    {
+      "code": 206,
+      "name": "Autónoma ISOWA",
+      "speciality": 3,
+    },
+  ],
+  "personas": [
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 100,
+      "created_at": "·",
+      "id": "100",
+      "machines": null,
+      "name": "Admin Demo",
+      "role": "admin",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 101,
+      "created_at": "·",
+      "id": "101",
+      "machines": null,
+      "name": "Supervisor Eléctrico",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 102,
+      "created_at": "·",
+      "id": "102",
+      "machines": null,
+      "name": "Supervisora Mecánica",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 103,
+      "created_at": "·",
+      "id": "103",
+      "machines": [
+        "KBA",
+        "ISW",
+      ],
+      "name": "Supervisor Autónomo",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 104,
+      "created_at": "·",
+      "id": "104",
+      "machines": null,
+      "name": "Consulta Métricas",
+      "role": "metricas",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 105,
+      "created_at": "·",
+      "id": "105",
+      "machines": null,
+      "name": "Autónomo Sin Máquinas",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 201,
+      "created_at": "·",
+      "id": "201",
+      "machines": null,
+      "name": "Eléctrica Uno",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 202,
+      "created_at": "·",
+      "id": "202",
+      "machines": null,
+      "name": "Eléctrico Dos",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 203,
+      "created_at": "·",
+      "id": "203",
+      "machines": null,
+      "name": "Mecánica Tres",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 205,
+      "created_at": "·",
+      "id": "205",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Autónomo KBA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 206,
+      "created_at": "·",
+      "id": "206",
+      "machines": [
+        "ISW",
+        "NT",
+      ],
+      "name": "Autónoma ISOWA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": false,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+  ],
+  "plan completo": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+    "20 · estado 0 · nadie · sin día · 0f65e0223377",
+    "21 · estado 0 · 203 · 24/12/2026 · 650400fd5788",
+    "22 · estado 2 · 203 · 20/12/2026 · 30d20f7d8b09",
+    "23 · estado 3 · nadie · sin día · 546fa1fc2eea",
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "32 · estado 0 · nadie · sin día · be03ab0cf38f",
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+    "40 · estado 0 · nadie · sin día · 6aba1d3c50b9",
+  ],
+  "plan de una especialidad": [
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "32 · estado 0 · nadie · sin día · be03ab0cf38f",
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+  ],
+  "por aprobar": [
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+    "22 · estado 2 · 203 · 20/12/2026 · 30d20f7d8b09",
+    "23 · estado 3 · nadie · sin día · 546fa1fc2eea",
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+  ],
+  "por revisar de una especialidad": [
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+  ],
+  "sin asignar": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+    "20 · estado 0 · nadie · sin día · 0f65e0223377",
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "32 · estado 0 · nadie · sin día · be03ab0cf38f",
+    "40 · estado 0 · nadie · sin día · 6aba1d3c50b9",
+  ],
+  "sin especialidad no hay nada": [],
+  "todas las órdenes": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+    "20 · estado 0 · nadie · sin día · 0f65e0223377",
+    "21 · estado 0 · 203 · 24/12/2026 · 650400fd5788",
+    "22 · estado 2 · 203 · 20/12/2026 · 30d20f7d8b09",
+    "23 · estado 3 · nadie · sin día · 546fa1fc2eea",
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "32 · estado 0 · nadie · sin día · be03ab0cf38f",
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+    "40 · estado 0 · nadie · sin día · 6aba1d3c50b9",
+  ],
+  "una persona": {
+    "active": true,
+    "area": "produccion",
+    "clave_temporal": false,
+    "code": 205,
+    "created_at": "·",
+    "id": "205",
+    "machines": [
+      "KBA",
+    ],
+    "name": "Autónomo KBA",
+    "role": "mantenedor",
+    "role_id": null,
+    "signature": null,
+    "speciality": 3,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+  "una persona que no existe": null,
+  "una por código": "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+  "una que no existe": null,
+  "varias por código": [
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+  ],
+}
+`;
+
+exports[`104, solo métricas > sin especialidad no hay nada 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": [],
+}
+`;
+
+exports[`104, solo métricas > sin especialidad reconocida 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info&info->>Especialidad_id=is.null&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    {
+      "code": "INS",
+      "count": 1,
+      "text": "INS INSTRUMENTISTA",
+    },
+  ],
+}
+`;
+
+exports[`104, solo métricas > todas las órdenes 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "1 · estado 0 · nadie · sin día · 50e90526c5e1",
+    "2 · estado 0 · nadie · sin día · 24a4afa9f95e",
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "5 · estado 1 · 202 · 24/12/2026 · e90323ea8145",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "7 · estado 0 · nadie · sin día · bee534c45789",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "11 · estado 2 · 202 · 20/12/2026 · ec28db3c0f24",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "13 · estado 4 · 202 · 02/12/2026 · 6d2c0602d74c",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+    "20 · estado 0 · nadie · sin día · 0f65e0223377",
+    "21 · estado 0 · 203 · 24/12/2026 · 650400fd5788",
+    "22 · estado 2 · 203 · 20/12/2026 · 30d20f7d8b09",
+    "23 · estado 3 · nadie · sin día · 546fa1fc2eea",
+    "30 · estado 0 · nadie · sin día · 8ec4ab739821",
+    "31 · estado 0 · nadie · sin día · 1a6c62a3ec77",
+    "32 · estado 0 · nadie · sin día · be03ab0cf38f",
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+    "34 · estado 2 · 206 · 23/12/2026 · 7ca459ff358e",
+    "40 · estado 0 · nadie · sin día · 6aba1d3c50b9",
+  ],
+}
+`;
+
+exports[`104, solo métricas > una persona 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.205",
+  ],
+  "responde": {
+    "active": true,
+    "area": "produccion",
+    "clave_temporal": false,
+    "code": 205,
+    "created_at": "·",
+    "id": "205",
+    "machines": [
+      "KBA",
+    ],
+    "name": "Autónomo KBA",
+    "role": "mantenedor",
+    "role_id": null,
+    "signature": null,
+    "speciality": 3,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+}
+`;
+
+exports[`104, solo métricas > una persona que no existe 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.999",
+  ],
+  "responde": null,
+}
+`;
+
+exports[`104, solo métricas > una por código 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.8",
+  ],
+  "responde": "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+}
+`;
+
+exports[`104, solo métricas > una que no existe 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.999",
+  ],
+  "responde": null,
+}
+`;
+
+exports[`104, solo métricas > varias por código 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=in.(10,12,999)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "10 · estado 2 · 202 · 21/12/2026 · ec63b3196a0e",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+  ],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > asignadas y abiertas 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > calendario del supervisor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>Especialidad_id=eq.3&info->>status=in.(0,1,4)&order=code.asc&offset=0&limit=1000",
+    "GET /rest/v1/orders?select=code,info,updated_at&info->>Especialidad_id=eq.3&info->>status=eq.2&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > checklist de quien no tiene código 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": {
+    "completed": [],
+    "open": [],
+  },
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > checklist del mantenedor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,updated_at&info=cs.{"asignado_a_code":201}&info->>status=eq.2&info->>fecha_fin=gte.2026-12-17&order=code.asc&offset=0&limit=1000",
+    "GET /rest/v1/orders?select=code,info,updated_at&info=cs.{"asignado_a_code":201}&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": {
+    "completed": [],
+    "open": [],
+  },
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > códigos que ya existen 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code&code=in.(1,2,999)",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > entra con su perfil 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&id=eq.105",
+    "POST /auth/v1/logout?scope=global",
+    "POST /auth/v1/token?grant_type=password",
+  ],
+  "responde": {
+    "active": true,
+    "area": "produccion",
+    "clave_temporal": false,
+    "code": 105,
+    "created_at": "·",
+    "id": "105",
+    "machines": null,
+    "name": "Autónomo Sin Máquinas",
+    "role": "supervisor",
+    "role_id": null,
+    "role_name": null,
+    "speciality": 3,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > las de nadie 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": [],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > las de un mantenedor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info=cs.{"asignado_a_code":201}&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > las de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,updated_at&info->>Especialidad_id=eq.1&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > mantenedores activos 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=code,name,speciality,role,state&role=eq.mantenedor&state=eq.true&order=name.asc",
+  ],
+  "responde": [
+    {
+      "code": 206,
+      "name": "Autónoma ISOWA",
+      "speciality": 3,
+    },
+    {
+      "code": 205,
+      "name": "Autónomo KBA",
+      "speciality": 3,
+    },
+    {
+      "code": 201,
+      "name": "Eléctrica Uno",
+      "speciality": 1,
+    },
+    {
+      "code": 202,
+      "name": "Eléctrico Dos",
+      "speciality": 1,
+    },
+    {
+      "code": 203,
+      "name": "Mecánica Tres",
+      "speciality": 2,
+    },
+  ],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > personas 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 100,
+      "created_at": "·",
+      "id": "100",
+      "machines": null,
+      "name": "Admin Demo",
+      "role": "admin",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 101,
+      "created_at": "·",
+      "id": "101",
+      "machines": null,
+      "name": "Supervisor Eléctrico",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 102,
+      "created_at": "·",
+      "id": "102",
+      "machines": null,
+      "name": "Supervisora Mecánica",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 103,
+      "created_at": "·",
+      "id": "103",
+      "machines": [
+        "KBA",
+        "ISW",
+      ],
+      "name": "Supervisor Autónomo",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 104,
+      "created_at": "·",
+      "id": "104",
+      "machines": null,
+      "name": "Consulta Métricas",
+      "role": "metricas",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 105,
+      "created_at": "·",
+      "id": "105",
+      "machines": null,
+      "name": "Autónomo Sin Máquinas",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 201,
+      "created_at": "·",
+      "id": "201",
+      "machines": null,
+      "name": "Eléctrica Uno",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 202,
+      "created_at": "·",
+      "id": "202",
+      "machines": null,
+      "name": "Eléctrico Dos",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 203,
+      "created_at": "·",
+      "id": "203",
+      "machines": null,
+      "name": "Mecánica Tres",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 205,
+      "created_at": "·",
+      "id": "205",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Autónomo KBA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 206,
+      "created_at": "·",
+      "id": "206",
+      "machines": [
+        "ISW",
+        "NT",
+      ],
+      "name": "Autónoma ISOWA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": false,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+  ],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > plan completo 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > plan de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>Especialidad_id=eq.3&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > por aprobar 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>status=in.(2,3,4)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > por revisar de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>Especialidad_id=eq.1&info->>status=in.(2,3,4)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > sin asignar 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>status=eq.0&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > sin conexión responde con lo guardado en el equipo 1`] = `
+{
+  "asignadas y abiertas": [],
+  "calendario del supervisor": [],
+  "checklist de quien no tiene código": {
+    "completed": [],
+    "open": [],
+  },
+  "checklist del mantenedor": {
+    "completed": [],
+    "open": [],
+  },
+  "códigos que ya existen": [],
+  "las de nadie": [],
+  "las de un mantenedor": [],
+  "las de una especialidad": [],
+  "mantenedores activos": [
+    {
+      "code": 201,
+      "name": "Eléctrica Uno",
+      "speciality": 1,
+    },
+    {
+      "code": 202,
+      "name": "Eléctrico Dos",
+      "speciality": 1,
+    },
+    {
+      "code": 203,
+      "name": "Mecánica Tres",
+      "speciality": 2,
+    },
+    {
+      "code": 205,
+      "name": "Autónomo KBA",
+      "speciality": 3,
+    },
+    {
+      "code": 206,
+      "name": "Autónoma ISOWA",
+      "speciality": 3,
+    },
+  ],
+  "personas": [
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 100,
+      "created_at": "·",
+      "id": "100",
+      "machines": null,
+      "name": "Admin Demo",
+      "role": "admin",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 101,
+      "created_at": "·",
+      "id": "101",
+      "machines": null,
+      "name": "Supervisor Eléctrico",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 102,
+      "created_at": "·",
+      "id": "102",
+      "machines": null,
+      "name": "Supervisora Mecánica",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 103,
+      "created_at": "·",
+      "id": "103",
+      "machines": [
+        "KBA",
+        "ISW",
+      ],
+      "name": "Supervisor Autónomo",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 104,
+      "created_at": "·",
+      "id": "104",
+      "machines": null,
+      "name": "Consulta Métricas",
+      "role": "metricas",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 105,
+      "created_at": "·",
+      "id": "105",
+      "machines": null,
+      "name": "Autónomo Sin Máquinas",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 201,
+      "created_at": "·",
+      "id": "201",
+      "machines": null,
+      "name": "Eléctrica Uno",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 202,
+      "created_at": "·",
+      "id": "202",
+      "machines": null,
+      "name": "Eléctrico Dos",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 203,
+      "created_at": "·",
+      "id": "203",
+      "machines": null,
+      "name": "Mecánica Tres",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 205,
+      "created_at": "·",
+      "id": "205",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Autónomo KBA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 206,
+      "created_at": "·",
+      "id": "206",
+      "machines": [
+        "ISW",
+        "NT",
+      ],
+      "name": "Autónoma ISOWA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": false,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+  ],
+  "plan completo": [],
+  "plan de una especialidad": [],
+  "por aprobar": [],
+  "por revisar de una especialidad": [],
+  "sin asignar": [],
+  "sin especialidad no hay nada": [],
+  "todas las órdenes": [],
+  "una persona": {
+    "active": true,
+    "area": "produccion",
+    "clave_temporal": false,
+    "code": 205,
+    "created_at": "·",
+    "id": "205",
+    "machines": [
+      "KBA",
+    ],
+    "name": "Autónomo KBA",
+    "role": "mantenedor",
+    "role_id": null,
+    "signature": null,
+    "speciality": 3,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+  "una persona que no existe": null,
+  "una por código": null,
+  "una que no existe": null,
+  "varias por código": [],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > sin especialidad no hay nada 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": [],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > sin especialidad reconocida 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info&info->>Especialidad_id=is.null&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > todas las órdenes 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > una persona 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.205",
+  ],
+  "responde": {
+    "active": true,
+    "area": "produccion",
+    "clave_temporal": false,
+    "code": 205,
+    "created_at": "·",
+    "id": "205",
+    "machines": [
+      "KBA",
+    ],
+    "name": "Autónomo KBA",
+    "role": "mantenedor",
+    "role_id": null,
+    "signature": null,
+    "speciality": 3,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > una persona que no existe 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.999",
+  ],
+  "responde": null,
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > una por código 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.8",
+  ],
+  "responde": null,
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > una que no existe 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.999",
+  ],
+  "responde": null,
+}
+`;
+
+exports[`105, supervisor de Producción sin máquinas > varias por código 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=in.(10,12,999)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`201, mantenedor > asignadas y abiertas 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+  ],
+}
+`;
+
+exports[`201, mantenedor > calendario del supervisor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>Especialidad_id=eq.3&info->>status=in.(0,1,4)&order=code.asc&offset=0&limit=1000",
+    "GET /rest/v1/orders?select=code,info,updated_at&info->>Especialidad_id=eq.3&info->>status=eq.2&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`201, mantenedor > checklist de quien no tiene código 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": {
+    "completed": [],
+    "open": [],
+  },
+}
+`;
+
+exports[`201, mantenedor > checklist del mantenedor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,updated_at&info=cs.{"asignado_a_code":201}&info->>status=eq.2&info->>fecha_fin=gte.2026-12-17&order=code.asc&offset=0&limit=1000",
+    "GET /rest/v1/orders?select=code,info,updated_at&info=cs.{"asignado_a_code":201}&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": {
+    "completed": [
+      "8 · estado 2 · 201 · 23/12/2026 · 89aaa3f48d9d",
+    ],
+    "open": [
+      "3 · estado 0 · 201 · 24/12/2026 · 35e2aee858ed",
+      "4 · estado 1 · 201 · 27/12/2026 · f3c5d4ff0653",
+    ],
+  },
+}
+`;
+
+exports[`201, mantenedor > códigos que ya existen 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code&code=in.(1,2,999)",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`201, mantenedor > entra con su perfil 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&id=eq.201",
+    "POST /auth/v1/logout?scope=global",
+    "POST /auth/v1/token?grant_type=password",
+  ],
+  "responde": {
+    "active": true,
+    "area": "mantenimiento",
+    "clave_temporal": false,
+    "code": 201,
+    "created_at": "·",
+    "id": "201",
+    "machines": null,
+    "name": "Eléctrica Uno",
+    "role": "mantenedor",
+    "role_id": null,
+    "role_name": null,
+    "speciality": 1,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+}
+`;
+
+exports[`201, mantenedor > las de nadie 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": [],
+}
+`;
+
+exports[`201, mantenedor > las de un mantenedor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info=cs.{"asignado_a_code":201}&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+  ],
+}
+`;
+
+exports[`201, mantenedor > las de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,updated_at&info->>Especialidad_id=eq.1&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "3 · estado 0 · 201 · 24/12/2026 · 35e2aee858ed",
+    "4 · estado 1 · 201 · 27/12/2026 · f3c5d4ff0653",
+    "6 · estado 4 · 201 · 01/12/2026 · cf7a99936b5f",
+    "8 · estado 2 · 201 · 23/12/2026 · 89aaa3f48d9d",
+    "9 · estado 2 · 201 · 22/12/2026 · d07e7ac55d54",
+    "12 · estado 3 · 201 · 24/12/2026 · b5d096803da4",
+    "14 · estado 2 · 201 · 01/12/2026 · bf86bce5900d",
+  ],
+}
+`;
+
+exports[`201, mantenedor > mantenedores activos 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=code,name,speciality,role,state&role=eq.mantenedor&state=eq.true&order=name.asc",
+  ],
+  "responde": [
+    {
+      "code": 206,
+      "name": "Autónoma ISOWA",
+      "speciality": 3,
+    },
+    {
+      "code": 205,
+      "name": "Autónomo KBA",
+      "speciality": 3,
+    },
+    {
+      "code": 201,
+      "name": "Eléctrica Uno",
+      "speciality": 1,
+    },
+    {
+      "code": 202,
+      "name": "Eléctrico Dos",
+      "speciality": 1,
+    },
+    {
+      "code": 203,
+      "name": "Mecánica Tres",
+      "speciality": 2,
+    },
+  ],
+}
+`;
+
+exports[`201, mantenedor > personas 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 100,
+      "created_at": "·",
+      "id": "100",
+      "machines": null,
+      "name": "Admin Demo",
+      "role": "admin",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 101,
+      "created_at": "·",
+      "id": "101",
+      "machines": null,
+      "name": "Supervisor Eléctrico",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 102,
+      "created_at": "·",
+      "id": "102",
+      "machines": null,
+      "name": "Supervisora Mecánica",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 103,
+      "created_at": "·",
+      "id": "103",
+      "machines": [
+        "KBA",
+        "ISW",
+      ],
+      "name": "Supervisor Autónomo",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 104,
+      "created_at": "·",
+      "id": "104",
+      "machines": null,
+      "name": "Consulta Métricas",
+      "role": "metricas",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 105,
+      "created_at": "·",
+      "id": "105",
+      "machines": null,
+      "name": "Autónomo Sin Máquinas",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 201,
+      "created_at": "·",
+      "id": "201",
+      "machines": null,
+      "name": "Eléctrica Uno",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 202,
+      "created_at": "·",
+      "id": "202",
+      "machines": null,
+      "name": "Eléctrico Dos",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 203,
+      "created_at": "·",
+      "id": "203",
+      "machines": null,
+      "name": "Mecánica Tres",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 205,
+      "created_at": "·",
+      "id": "205",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Autónomo KBA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 206,
+      "created_at": "·",
+      "id": "206",
+      "machines": [
+        "ISW",
+        "NT",
+      ],
+      "name": "Autónoma ISOWA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": false,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+  ],
+}
+`;
+
+exports[`201, mantenedor > plan completo 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "3 · estado 0 · 201 · 24/12/2026 · fcfa8a59f82a",
+    "4 · estado 1 · 201 · 27/12/2026 · b2f58fee39ea",
+    "6 · estado 4 · 201 · 01/12/2026 · f6b06b0296be",
+    "8 · estado 2 · 201 · 23/12/2026 · b903ded2359c",
+    "9 · estado 2 · 201 · 22/12/2026 · 4c85a53a20fa",
+    "12 · estado 3 · 201 · 24/12/2026 · 268291187d47",
+    "14 · estado 2 · 201 · 01/12/2026 · 20324c167fd8",
+  ],
+}
+`;
+
+exports[`201, mantenedor > plan de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>Especialidad_id=eq.3&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`201, mantenedor > por aprobar 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>status=in.(2,3,4)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "6 · estado 4 · 201 · 01/12/2026 · f6b06b0296be",
+    "8 · estado 2 · 201 · 23/12/2026 · b903ded2359c",
+    "9 · estado 2 · 201 · 22/12/2026 · 4c85a53a20fa",
+    "12 · estado 3 · 201 · 24/12/2026 · 268291187d47",
+    "14 · estado 2 · 201 · 01/12/2026 · 20324c167fd8",
+  ],
+}
+`;
+
+exports[`201, mantenedor > por revisar de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>Especialidad_id=eq.1&info->>status=in.(2,3,4)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "14 · estado 2 · 201 · 01/12/2026 · 20324c167fd8",
+    "12 · estado 3 · 201 · 24/12/2026 · 268291187d47",
+    "9 · estado 2 · 201 · 22/12/2026 · 4c85a53a20fa",
+    "8 · estado 2 · 201 · 23/12/2026 · b903ded2359c",
+    "6 · estado 4 · 201 · 01/12/2026 · f6b06b0296be",
+  ],
+}
+`;
+
+exports[`201, mantenedor > sin asignar 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>status=eq.0&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`201, mantenedor > sin conexión responde con lo guardado en el equipo 1`] = `
+{
+  "asignadas y abiertas": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+  ],
+  "calendario del supervisor": [],
+  "checklist de quien no tiene código": {
+    "completed": [],
+    "open": [],
+  },
+  "checklist del mantenedor": {
+    "completed": [
+      "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    ],
+    "open": [
+      "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+      "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    ],
+  },
+  "códigos que ya existen": [],
+  "las de nadie": [],
+  "las de un mantenedor": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+  ],
+  "las de una especialidad": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+  ],
+  "mantenedores activos": [
+    {
+      "code": 201,
+      "name": "Eléctrica Uno",
+      "speciality": 1,
+    },
+    {
+      "code": 202,
+      "name": "Eléctrico Dos",
+      "speciality": 1,
+    },
+    {
+      "code": 203,
+      "name": "Mecánica Tres",
+      "speciality": 2,
+    },
+    {
+      "code": 205,
+      "name": "Autónomo KBA",
+      "speciality": 3,
+    },
+    {
+      "code": 206,
+      "name": "Autónoma ISOWA",
+      "speciality": 3,
+    },
+  ],
+  "personas": [
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 100,
+      "created_at": "·",
+      "id": "100",
+      "machines": null,
+      "name": "Admin Demo",
+      "role": "admin",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 101,
+      "created_at": "·",
+      "id": "101",
+      "machines": null,
+      "name": "Supervisor Eléctrico",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 102,
+      "created_at": "·",
+      "id": "102",
+      "machines": null,
+      "name": "Supervisora Mecánica",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 103,
+      "created_at": "·",
+      "id": "103",
+      "machines": [
+        "KBA",
+        "ISW",
+      ],
+      "name": "Supervisor Autónomo",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 104,
+      "created_at": "·",
+      "id": "104",
+      "machines": null,
+      "name": "Consulta Métricas",
+      "role": "metricas",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 105,
+      "created_at": "·",
+      "id": "105",
+      "machines": null,
+      "name": "Autónomo Sin Máquinas",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 201,
+      "created_at": "·",
+      "id": "201",
+      "machines": null,
+      "name": "Eléctrica Uno",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 202,
+      "created_at": "·",
+      "id": "202",
+      "machines": null,
+      "name": "Eléctrico Dos",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 203,
+      "created_at": "·",
+      "id": "203",
+      "machines": null,
+      "name": "Mecánica Tres",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 205,
+      "created_at": "·",
+      "id": "205",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Autónomo KBA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 206,
+      "created_at": "·",
+      "id": "206",
+      "machines": [
+        "ISW",
+        "NT",
+      ],
+      "name": "Autónoma ISOWA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": false,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+  ],
+  "plan completo": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+  ],
+  "plan de una especialidad": [],
+  "por aprobar": [
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+  ],
+  "por revisar de una especialidad": [
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+  ],
+  "sin asignar": [],
+  "sin especialidad no hay nada": [],
+  "todas las órdenes": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+  ],
+  "una persona": {
+    "active": true,
+    "area": "produccion",
+    "clave_temporal": false,
+    "code": 205,
+    "created_at": "·",
+    "id": "205",
+    "machines": [
+      "KBA",
+    ],
+    "name": "Autónomo KBA",
+    "role": "mantenedor",
+    "role_id": null,
+    "signature": null,
+    "speciality": 3,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+  "una persona que no existe": null,
+  "una por código": "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+  "una que no existe": null,
+  "varias por código": [
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+  ],
+}
+`;
+
+exports[`201, mantenedor > sin especialidad no hay nada 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": [],
+}
+`;
+
+exports[`201, mantenedor > sin especialidad reconocida 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info&info->>Especialidad_id=is.null&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`201, mantenedor > todas las órdenes 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "3 · estado 0 · 201 · 24/12/2026 · b66bce1c97fd",
+    "4 · estado 1 · 201 · 27/12/2026 · ba08a469d7fd",
+    "6 · estado 4 · 201 · 01/12/2026 · 64392267c3b8",
+    "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+    "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+    "14 · estado 2 · 201 · 01/12/2026 · e4672554a222",
+  ],
+}
+`;
+
+exports[`201, mantenedor > una persona 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.205",
+  ],
+  "responde": {
+    "active": true,
+    "area": "produccion",
+    "clave_temporal": false,
+    "code": 205,
+    "created_at": "·",
+    "id": "205",
+    "machines": [
+      "KBA",
+    ],
+    "name": "Autónomo KBA",
+    "role": "mantenedor",
+    "role_id": null,
+    "signature": null,
+    "speciality": 3,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+}
+`;
+
+exports[`201, mantenedor > una persona que no existe 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.999",
+  ],
+  "responde": null,
+}
+`;
+
+exports[`201, mantenedor > una por código 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.8",
+  ],
+  "responde": "8 · estado 2 · 201 · 23/12/2026 · 7fb605a79798",
+}
+`;
+
+exports[`201, mantenedor > una que no existe 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.999",
+  ],
+  "responde": null,
+}
+`;
+
+exports[`201, mantenedor > varias por código 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=in.(10,12,999)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "12 · estado 3 · 201 · 24/12/2026 · fc79bda884a6",
+  ],
+}
+`;
+
+exports[`205, mantenedor de Producción > asignadas y abiertas 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+  ],
+}
+`;
+
+exports[`205, mantenedor de Producción > calendario del supervisor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>Especialidad_id=eq.3&info->>status=in.(0,1,4)&order=code.asc&offset=0&limit=1000",
+    "GET /rest/v1/orders?select=code,info,updated_at&info->>Especialidad_id=eq.3&info->>status=eq.2&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+  ],
+}
+`;
+
+exports[`205, mantenedor de Producción > checklist de quien no tiene código 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": {
+    "completed": [],
+    "open": [],
+  },
+}
+`;
+
+exports[`205, mantenedor de Producción > checklist del mantenedor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,updated_at&info=cs.{"asignado_a_code":201}&info->>status=eq.2&info->>fecha_fin=gte.2026-12-17&order=code.asc&offset=0&limit=1000",
+    "GET /rest/v1/orders?select=code,info,updated_at&info=cs.{"asignado_a_code":201}&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": {
+    "completed": [],
+    "open": [],
+  },
+}
+`;
+
+exports[`205, mantenedor de Producción > códigos que ya existen 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code&code=in.(1,2,999)",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`205, mantenedor de Producción > entra con su perfil 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&id=eq.205",
+    "POST /auth/v1/logout?scope=global",
+    "POST /auth/v1/token?grant_type=password",
+  ],
+  "responde": {
+    "active": true,
+    "area": "produccion",
+    "clave_temporal": false,
+    "code": 205,
+    "created_at": "·",
+    "id": "205",
+    "machines": [
+      "KBA",
+    ],
+    "name": "Autónomo KBA",
+    "role": "mantenedor",
+    "role_id": null,
+    "role_name": null,
+    "speciality": 3,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+}
+`;
+
+exports[`205, mantenedor de Producción > las de nadie 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": [],
+}
+`;
+
+exports[`205, mantenedor de Producción > las de un mantenedor 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info=cs.{"asignado_a_code":201}&info->>status=in.(0,1)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`205, mantenedor de Producción > las de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,updated_at&info->>Especialidad_id=eq.1&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`205, mantenedor de Producción > mantenedores activos 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=code,name,speciality,role,state&role=eq.mantenedor&state=eq.true&order=name.asc",
+  ],
+  "responde": [
+    {
+      "code": 206,
+      "name": "Autónoma ISOWA",
+      "speciality": 3,
+    },
+    {
+      "code": 205,
+      "name": "Autónomo KBA",
+      "speciality": 3,
+    },
+    {
+      "code": 201,
+      "name": "Eléctrica Uno",
+      "speciality": 1,
+    },
+    {
+      "code": 202,
+      "name": "Eléctrico Dos",
+      "speciality": 1,
+    },
+    {
+      "code": 203,
+      "name": "Mecánica Tres",
+      "speciality": 2,
+    },
+  ],
+}
+`;
+
+exports[`205, mantenedor de Producción > personas 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 100,
+      "created_at": "·",
+      "id": "100",
+      "machines": null,
+      "name": "Admin Demo",
+      "role": "admin",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 101,
+      "created_at": "·",
+      "id": "101",
+      "machines": null,
+      "name": "Supervisor Eléctrico",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 102,
+      "created_at": "·",
+      "id": "102",
+      "machines": null,
+      "name": "Supervisora Mecánica",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 103,
+      "created_at": "·",
+      "id": "103",
+      "machines": [
+        "KBA",
+        "ISW",
+      ],
+      "name": "Supervisor Autónomo",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 104,
+      "created_at": "·",
+      "id": "104",
+      "machines": null,
+      "name": "Consulta Métricas",
+      "role": "metricas",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 105,
+      "created_at": "·",
+      "id": "105",
+      "machines": null,
+      "name": "Autónomo Sin Máquinas",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 201,
+      "created_at": "·",
+      "id": "201",
+      "machines": null,
+      "name": "Eléctrica Uno",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 202,
+      "created_at": "·",
+      "id": "202",
+      "machines": null,
+      "name": "Eléctrico Dos",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 203,
+      "created_at": "·",
+      "id": "203",
+      "machines": null,
+      "name": "Mecánica Tres",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 205,
+      "created_at": "·",
+      "id": "205",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Autónomo KBA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 206,
+      "created_at": "·",
+      "id": "206",
+      "machines": [
+        "ISW",
+        "NT",
+      ],
+      "name": "Autónoma ISOWA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": false,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+  ],
+}
+`;
+
+exports[`205, mantenedor de Producción > plan completo 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "33 · estado 0 · 205 · 24/12/2026 · 3b90a8e7beb1",
+  ],
+}
+`;
+
+exports[`205, mantenedor de Producción > plan de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>Especialidad_id=eq.3&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "33 · estado 0 · 205 · 24/12/2026 · 3b90a8e7beb1",
+  ],
+}
+`;
+
+exports[`205, mantenedor de Producción > por aprobar 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>status=in.(2,3,4)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`205, mantenedor de Producción > por revisar de una especialidad 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info,tasks,updated_at&info->>Especialidad_id=eq.1&info->>status=in.(2,3,4)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`205, mantenedor de Producción > sin asignar 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>status=eq.0&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`205, mantenedor de Producción > sin conexión responde con lo guardado en el equipo 1`] = `
+{
+  "asignadas y abiertas": [
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+  ],
+  "calendario del supervisor": [
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+  ],
+  "checklist de quien no tiene código": {
+    "completed": [],
+    "open": [],
+  },
+  "checklist del mantenedor": {
+    "completed": [],
+    "open": [],
+  },
+  "códigos que ya existen": [],
+  "las de nadie": [],
+  "las de un mantenedor": [],
+  "las de una especialidad": [],
+  "mantenedores activos": [
+    {
+      "code": 201,
+      "name": "Eléctrica Uno",
+      "speciality": 1,
+    },
+    {
+      "code": 202,
+      "name": "Eléctrico Dos",
+      "speciality": 1,
+    },
+    {
+      "code": 203,
+      "name": "Mecánica Tres",
+      "speciality": 2,
+    },
+    {
+      "code": 205,
+      "name": "Autónomo KBA",
+      "speciality": 3,
+    },
+    {
+      "code": 206,
+      "name": "Autónoma ISOWA",
+      "speciality": 3,
+    },
+  ],
+  "personas": [
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 100,
+      "created_at": "·",
+      "id": "100",
+      "machines": null,
+      "name": "Admin Demo",
+      "role": "admin",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 101,
+      "created_at": "·",
+      "id": "101",
+      "machines": null,
+      "name": "Supervisor Eléctrico",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 102,
+      "created_at": "·",
+      "id": "102",
+      "machines": null,
+      "name": "Supervisora Mecánica",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 103,
+      "created_at": "·",
+      "id": "103",
+      "machines": [
+        "KBA",
+        "ISW",
+      ],
+      "name": "Supervisor Autónomo",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": null,
+      "clave_temporal": false,
+      "code": 104,
+      "created_at": "·",
+      "id": "104",
+      "machines": null,
+      "name": "Consulta Métricas",
+      "role": "metricas",
+      "role_id": null,
+      "signature": null,
+      "speciality": null,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 105,
+      "created_at": "·",
+      "id": "105",
+      "machines": null,
+      "name": "Autónomo Sin Máquinas",
+      "role": "supervisor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 201,
+      "created_at": "·",
+      "id": "201",
+      "machines": null,
+      "name": "Eléctrica Uno",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 202,
+      "created_at": "·",
+      "id": "202",
+      "machines": null,
+      "name": "Eléctrico Dos",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 203,
+      "created_at": "·",
+      "id": "203",
+      "machines": null,
+      "name": "Mecánica Tres",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 205,
+      "created_at": "·",
+      "id": "205",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Autónomo KBA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": true,
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 206,
+      "created_at": "·",
+      "id": "206",
+      "machines": [
+        "ISW",
+        "NT",
+      ],
+      "name": "Autónoma ISOWA",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "active": false,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+  ],
+  "plan completo": [
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+  ],
+  "plan de una especialidad": [
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+  ],
+  "por aprobar": [],
+  "por revisar de una especialidad": [],
+  "sin asignar": [],
+  "sin especialidad no hay nada": [],
+  "todas las órdenes": [
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+  ],
+  "una persona": {
+    "active": true,
+    "area": "produccion",
+    "clave_temporal": false,
+    "code": 205,
+    "created_at": "·",
+    "id": "205",
+    "machines": [
+      "KBA",
+    ],
+    "name": "Autónomo KBA",
+    "role": "mantenedor",
+    "role_id": null,
+    "signature": null,
+    "speciality": 3,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+  "una persona que no existe": null,
+  "una por código": null,
+  "una que no existe": null,
+  "varias por código": [],
+}
+`;
+
+exports[`205, mantenedor de Producción > sin especialidad no hay nada 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": [],
+}
+`;
+
+exports[`205, mantenedor de Producción > sin especialidad reconocida 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=code,info&info->>Especialidad_id=is.null&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`205, mantenedor de Producción > todas las órdenes 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [
+    "33 · estado 0 · 205 · 24/12/2026 · 1612ca8b7f23",
+  ],
+}
+`;
+
+exports[`205, mantenedor de Producción > una persona 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.205",
+  ],
+  "responde": {
+    "active": true,
+    "area": "produccion",
+    "clave_temporal": false,
+    "code": 205,
+    "created_at": "·",
+    "id": "205",
+    "machines": [
+      "KBA",
+    ],
+    "name": "Autónomo KBA",
+    "role": "mantenedor",
+    "role_id": null,
+    "signature": null,
+    "speciality": 3,
+    "state": true,
+    "updated_at": null,
+    "vinculo": null,
+  },
+}
+`;
+
+exports[`205, mantenedor de Producción > una persona que no existe 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.999",
+  ],
+  "responde": null,
+}
+`;
+
+exports[`205, mantenedor de Producción > una por código 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.8",
+  ],
+  "responde": null,
+}
+`;
+
+exports[`205, mantenedor de Producción > una que no existe 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.999",
+  ],
+  "responde": null,
+}
+`;
+
+exports[`205, mantenedor de Producción > varias por código 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=in.(10,12,999)&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": [],
+}
+`;
+
+exports[`perfil > sin conexión usa el último perfil de esa misma cuenta 1`] = `
+{
+  "conocida": {
+    "avisa": [],
+    "pide": [],
+    "responde": {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 201,
+      "created_at": "·",
+      "id": "201",
+      "machines": null,
+      "name": "Eléctrica Uno",
+      "role": "mantenedor",
+      "role_id": null,
+      "role_name": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+  },
+  "de la lista": {
+    "avisa": [],
+    "pide": [],
+    "responde": {
+      "active": true,
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 202,
+      "created_at": "·",
+      "id": "202",
+      "machines": null,
+      "name": "Eléctrico Dos",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": true,
+      "updated_at": null,
+      "vinculo": null,
+    },
+  },
+  "desconocida": {
+    "avisa": [],
+    "pide": [],
+    "responde": null,
+  },
+  "vacía": {
+    "avisa": [],
+    "pide": [],
+    "responde": null,
+  },
+}
+`;

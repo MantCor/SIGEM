@@ -1,0 +1,1083 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`cada orden > equipo, fechas, asignación y checklist 1`] = `
+{
+  "anexos": "99abb051a1fc",
+  "asignaciones": "899424709fdb",
+  "asignación": "677f0fda3612",
+  "asignación de un día": "677f0fda3612",
+  "búsqueda": "21deae5ef364",
+  "checklist vacía": "c48972a7f367",
+  "ejecutada hoy": "27693c6f4d18",
+  "máquina": "f5ece6504d84",
+  "semana": "39750851dd06",
+  "servicio": "09896d975443",
+  "sin checklist": "e3aac7e21ff1",
+  "término": "29b7a397cd52",
+  "unidad": "e5644b0534a9",
+}
+`;
+
+exports[`cada orden > planificación > contadores 1`] = `
+Map {
+  "2026-12-24|KBA" => 2,
+  "2026-12-27|NT" => 1,
+  "2026-12-24|GRS" => 1,
+  "2026-12-01|ISW" => 1,
+  "2026-12-23|KBA" => 1,
+  "2026-12-22|ISW" => 1,
+  "2026-12-21|KBA" => 1,
+  "2026-12-20|NT" => 1,
+  "2026-12-02|ISW" => 1,
+  "2026-12-01|KBA" => 1,
+  "2026-12-24|ISW" => 1,
+  "2026-12-20|GRS" => 1,
+  "2026-12-23|ISW" => 1,
+}
+`;
+
+exports[`cada orden > planificación > movimientos 1`] = `"a6b1cdc681d7"`;
+
+exports[`cada orden > planificación > máquinas 1`] = `
+[
+  "KBA",
+  "COR",
+  "ISW",
+  "ET",
+  "LAM",
+  "NT",
+  "W1",
+  "05",
+  "central",
+  "GRS",
+  "LAM-2",
+  "Ñandú",
+  "OTRAS",
+]
+`;
+
+exports[`cada orden > planificación 1`] = `
+{
+  "día de inicio": "5265134642ef",
+  "día en el plan": "b363e037bfd4",
+  "día planificado": "7b185713692c",
+  "frecuencia": "59d543d0ba96",
+  "horas": "2469712ef069",
+  "máquina": "9bc7f0c9c072",
+  "se propone anular": "d5e94e39cebe",
+  "título": "95f80ebe2de3",
+  "ya empezó": "324c29b3b73c",
+}
+`;
+
+exports[`cada orden > reparto del supervisor > cargas 1`] = `
+[
+  [
+    {
+      "code": 201,
+      "count": 7,
+      "hours": 31.5,
+      "name": "Eléctrica Uno",
+      "nearDue": 0,
+      "overdue": 3,
+    },
+    "Eléctrica Uno (7 órdenes, 31,5 h)",
+  ],
+  [
+    {
+      "code": 202,
+      "count": 4,
+      "hours": 18,
+      "name": "Eléctrico Dos",
+      "nearDue": 0,
+      "overdue": 2,
+    },
+    "Eléctrico Dos (4 órdenes, 18 h)",
+  ],
+]
+`;
+
+exports[`cada orden > reparto del supervisor > filtros 1`] = `
+[
+  [
+    40,
+    33,
+    32,
+    31,
+    30,
+    21,
+    20,
+    13,
+    7,
+    6,
+    5,
+    4,
+    3,
+    2,
+    1,
+    9,
+    12,
+    10,
+    22,
+    34,
+    8,
+    11,
+    14,
+    23,
+  ],
+  [
+    40,
+    33,
+    30,
+    20,
+    7,
+    3,
+    1,
+    12,
+    10,
+    8,
+    14,
+  ],
+  [
+    21,
+    2,
+  ],
+  [
+    31,
+    21,
+    13,
+    6,
+    2,
+    9,
+    34,
+  ],
+  [
+    33,
+  ],
+]
+`;
+
+exports[`cada orden > reparto del supervisor > opciones 1`] = `
+{
+  "frequencies": [
+    {
+      "count": 1,
+      "key": "1",
+      "label": "1 día",
+      "value": "1",
+    },
+    {
+      "count": 21,
+      "key": "7",
+      "label": "7 días",
+      "value": "7",
+    },
+    {
+      "count": 1,
+      "key": "30",
+      "label": "30 días",
+      "value": "30",
+    },
+    {
+      "count": 1,
+      "key": "90",
+      "label": "90 días",
+      "value": "90",
+    },
+  ],
+  "machines": [
+    {
+      "count": 2,
+      "key": "GRS",
+      "label": "GRUAS",
+      "value": "GRS",
+    },
+    {
+      "count": 7,
+      "key": "ISW",
+      "label": "ISOWA",
+      "value": "ISW",
+    },
+    {
+      "count": 11,
+      "key": "KBA",
+      "label": "KBA",
+      "value": "KBA",
+    },
+    {
+      "count": 4,
+      "key": "NT",
+      "label": "MARTIN",
+      "value": "NT",
+    },
+  ],
+  "units": [
+    {
+      "count": 11,
+      "unit": "01 KBA - ALIMENTADOR",
+    },
+    {
+      "count": 7,
+      "unit": "06 ISW - SECADOR",
+    },
+    {
+      "count": 4,
+      "unit": "09 FL - LINEA MARTIN NT",
+    },
+    {
+      "count": 2,
+      "unit": "10 GRS - GRUA HORQUILLA",
+    },
+  ],
+}
+`;
+
+exports[`cada orden > reparto del supervisor > plazos 1`] = `
+[
+  "1 true true -4 4.5",
+  "2 true true -5 4.5",
+  "3 true true -6 4.5",
+  "4 true true -7 4.5",
+  "5 true true -8 4.5",
+  "6 true true -9 4.5",
+  "7 true true -10 4.5",
+  "8 false false Infinity 4.5",
+  "9 false false Infinity 4.5",
+  "10 false false Infinity 4.5",
+  "11 false false Infinity 4.5",
+  "12 false false Infinity 4.5",
+  "13 true true -16 4.5",
+  "14 false false Infinity 4.5",
+  "20 true true -23 4.5",
+  "21 true true -24 4.5",
+  "22 false false Infinity 4.5",
+  "23 false false Infinity 4.5",
+  "30 true true -33 4.5",
+  "31 true true -34 4.5",
+  "32 true true -35 4.5",
+  "33 true true -36 4.5",
+  "34 false false Infinity 4.5",
+  "40 true true -43 4.5",
+]
+`;
+
+exports[`cada orden > reparto del supervisor > plazos de las raras 1`] = `"422d7aacd441"`;
+
+exports[`cada orden > revisión > contadores 1`] = `
+{
+  "annulled:pending": 50,
+  "annulled:reviewed": 17,
+  "approved": 17,
+  "awaiting_supervisor": 5,
+  "expired:pending": 47,
+  "expired:reviewed": 18,
+  "no_checklist:pending": 44,
+  "no_checklist:reviewed": 14,
+  "pending:has_comments": 6,
+  "pending:no_comments": 3,
+}
+`;
+
+exports[`cada orden > revisión > opciones 1`] = `"26a9dc3837c9"`;
+
+exports[`cada orden > revisión 1`] = `
+{
+  "comentarios": "f99313698e03",
+  "firma del administrador": "9aa14bcd9e18",
+  "firma del supervisor": "14e96f027b73",
+  "secciones": "f94a989bc539",
+}
+`;
+
+exports[`cambios parciales > aplica solo lo que cambió sobre la versión del servidor > cambio 1`] = `
+{
+  "history": {
+    "historial_asignaciones": [
+      {
+        "accion": "anulada",
+      },
+    ],
+  },
+  "hoursDelta": 2,
+  "info": {
+    "set": {
+      "obs_anulada": [
+        "ERROR",
+        "",
+      ],
+      "status": 3,
+    },
+    "unset": [
+      "Tipo",
+    ],
+  },
+  "tasks": {
+    "5": {
+      "set": {
+        "obs_assigned_to": "Nueva",
+      },
+      "unset": [],
+    },
+  },
+}
+`;
+
+exports[`cambios parciales > aplica solo lo que cambió sobre la versión del servidor > estados 1`] = `"3333333222233233233333232322323333332332323233323323322333333233333333333323233322333332223223322333232333322233332223332323322222333333233333223323233332232333323222232233333333222223233333333232223332323333233333223232233223232323222222322232232323223233333333233332222232333332323332332232232323322322233323222222232323332222323232333233232323333332233333332332323333223333322222322323233233333323332222232222332232322222"`;
+
+exports[`métricas y PDF > el PDF imprime lo mismo > fechas 1`] = `
+[
+  "24/12/2026",
+  "2026-12-24T23:30:00.000-3:00.5",
+  "05/04/2026",
+  "",
+  "",
+]
+`;
+
+exports[`métricas y PDF > el PDF imprime lo mismo > formato 1`] = `
+{
+  "documentCode": "R5980027",
+  "fontSize": 7,
+  "hiddenColumns": [
+    "observacion",
+    "termino",
+  ],
+  "hiddenFields": [],
+  "note": "",
+  "orientation": "landscape",
+  "sections": {
+    "anulacion": true,
+    "checklist": false,
+    "fecha": true,
+    "protocolos": true,
+    "tareas": true,
+  },
+  "signatures": "auto",
+  "subtitle": "Rpte. Impresión OT",
+  "title": "GRUPO ARCOR",
+}
+`;
+
+exports[`métricas y PDF > el PDF imprime lo mismo > una orden 1`] = `
+{
+  "approval": null,
+  "fields": {
+    "Calidad": "",
+    "Categorizacion": "",
+    "Clase": "PREVENTIVO",
+    "Descripcion": "REVISION DE CADENA GRUA HORQUILLA",
+    "Elemento": "",
+    "Especialidad": "ELP ELECTRICO DE PLANTA",
+    "Estado": "",
+    "F inicial": "22/12/26",
+    "Fecha Prox Emision": "",
+    "Fecha Venc.": "",
+    "Frec. Comb.": "",
+    "Frec. Dias": "7",
+    "Frec. Horas": "",
+    "Frec. Km": "",
+    "Incidencia": "",
+    "Kit de Tareas": "KIT 104",
+    "Linea": "",
+    "Mantenimiento": "",
+    "Modo": "",
+    "N Serie": "",
+    "N Unidad": "06 ISW - SECADOR",
+    "Operacion": "",
+    "Originador": "",
+    "Parte": "",
+    "Planta": "PLANTA DEMO",
+    "Proximo Venc.": "12/12/26",
+    "Seg. y Medio Ambiente": "",
+    "Tipo": "PM",
+    "Tipo de Servicio": "",
+    "Tipo servici": "",
+    "Ultima Realiz.": "",
+    "asignado": "201 Eléctrica Uno",
+    "ejecucion": "12/12/2026",
+    "sigem": "Completada",
+  },
+  "isEdited": false,
+  "note": "",
+  "protocols": [
+    "T1 SEGURIDAD: BLOQUEAR EL EQUIPO",
+    "T2 SEGURIDAD: USAR EPP DIELECTRICO",
+  ],
+  "tasks": [
+    {
+      "descripcion": "REVISAR CONEXIONES Y APRIETE DE BORNES 1",
+      "desde": "",
+      "esperado": "",
+      "estandar": "",
+      "hasta": "",
+      "horas": "0.5",
+      "medicion": "",
+      "observacion": "",
+      "secuencia": "",
+      "taller": "MEP",
+      "termino": "12/12/2026",
+      "unidad": "",
+    },
+    {
+      "descripcion": "MEDIR CONSUMO DE MOTOR PRINCIPAL 2",
+      "desde": "",
+      "esperado": "",
+      "estandar": "",
+      "hasta": "",
+      "horas": "0.5",
+      "medicion": "",
+      "observacion": "",
+      "secuencia": "",
+      "taller": "MEP",
+      "termino": "12/12/2026",
+      "unidad": "",
+    },
+    {
+      "descripcion": "LIMPIAR Y ROTULAR TABLERO 3",
+      "desde": "",
+      "esperado": "",
+      "estandar": "",
+      "hasta": "",
+      "horas": "0.5",
+      "medicion": "",
+      "observacion": "",
+      "secuencia": "",
+      "taller": "MEP",
+      "termino": "12/12/2026",
+      "unidad": "",
+    },
+    {
+      "descripcion": "REVISAR CONEXIONES Y APRIETE DE BORNES 4",
+      "desde": "",
+      "esperado": "",
+      "estandar": "",
+      "hasta": "",
+      "horas": "0.5",
+      "medicion": "",
+      "observacion": "",
+      "secuencia": "",
+      "taller": "MEP",
+      "termino": "12/12/2026",
+      "unidad": "",
+    },
+    {
+      "descripcion": "MEDIR CONSUMO DE MOTOR PRINCIPAL 5",
+      "desde": "",
+      "esperado": "",
+      "estandar": "",
+      "hasta": "",
+      "horas": "0.5",
+      "medicion": "",
+      "observacion": "",
+      "secuencia": "",
+      "taller": "MEP",
+      "termino": "12/12/2026",
+      "unidad": "",
+    },
+    {
+      "descripcion": "LIMPIAR Y ROTULAR TABLERO 6",
+      "desde": "",
+      "esperado": "",
+      "estandar": "",
+      "hasta": "",
+      "horas": "0.5",
+      "medicion": "",
+      "observacion": "",
+      "secuencia": "",
+      "taller": "MEP",
+      "termino": "12/12/2026",
+      "unidad": "",
+    },
+    {
+      "descripcion": "REVISAR CONEXIONES Y APRIETE DE BORNES 7",
+      "desde": "",
+      "esperado": "",
+      "estandar": "",
+      "hasta": "",
+      "horas": "0.5",
+      "medicion": "",
+      "observacion": "",
+      "secuencia": "",
+      "taller": "MEP",
+      "termino": "12/12/2026",
+      "unidad": "",
+    },
+    {
+      "descripcion": "MEDIR CONSUMO DE MOTOR PRINCIPAL 8",
+      "desde": "",
+      "esperado": "",
+      "estandar": "",
+      "hasta": "",
+      "horas": "0.5",
+      "medicion": "",
+      "observacion": "",
+      "secuencia": "",
+      "taller": "MEP",
+      "termino": "12/12/2026",
+      "unidad": "",
+    },
+    {
+      "descripcion": "LIMPIAR Y ROTULAR TABLERO 9",
+      "desde": "",
+      "esperado": "",
+      "estandar": "",
+      "hasta": "",
+      "horas": "0.5",
+      "medicion": "",
+      "observacion": "",
+      "secuencia": "",
+      "taller": "MEP",
+      "termino": "12/12/2026",
+      "unidad": "",
+    },
+  ],
+}
+`;
+
+exports[`métricas y PDF > el PDF imprime lo mismo 1`] = `
+{
+  "documento": "d9782673018b",
+}
+`;
+
+exports[`métricas y PDF > indicadores por período, equipo y persona > Excel 1`] = `
+"﻿"a";"b"
+"'=1+1";2
+"di""ce";"""
+`;
+
+exports[`métricas y PDF > indicadores por período, equipo y persona > detalle 1`] = `
+[
+  [
+    "all",
+    "Todas las órdenes",
+    424,
+  ],
+  [
+    "closed",
+    "Completadas y vencidas",
+    264,
+  ],
+  [
+    "completed",
+    "Completadas",
+    177,
+  ],
+  [
+    "open",
+    "Abiertas",
+    93,
+  ],
+  [
+    "expired",
+    "Vencidas",
+    87,
+  ],
+  [
+    "cancelled",
+    "Anuladas",
+    67,
+  ],
+  [
+    "dueSoon",
+    "Vencen en 7 días o menos",
+    8,
+  ],
+  [
+    "noChecklist",
+    "Completadas sin checklist",
+    58,
+  ],
+  [
+    "awaitingApproval",
+    "Esperan aprobación del supervisor",
+    72,
+  ],
+]
+`;
+
+exports[`métricas y PDF > indicadores por período, equipo y persona > filtros 1`] = `
+[
+  [
+    "{}",
+    24,
+  ],
+  [
+    "{"period":"month"}",
+    22,
+  ],
+  [
+    "{"period":"year"}",
+    144,
+  ],
+  [
+    "{"period":"7"}",
+    20,
+  ],
+  [
+    "{"period":"todo"}",
+    424,
+  ],
+  [
+    "{"period":"week","week":"2026-W52"}",
+    20,
+  ],
+  [
+    "{"period":"custom","from":"2026-12-01","to":""}",
+    22,
+  ],
+  [
+    "{"period":"todo","equipment":"m:KBA"}",
+    35,
+  ],
+  [
+    "{"period":"todo","equipment":"s:GRS"}",
+    32,
+  ],
+  [
+    "{"period":"todo","speciality":"2"}",
+    134,
+  ],
+]
+`;
+
+exports[`métricas y PDF > indicadores por período, equipo y persona > por persona 1`] = `"aa1e990d4681"`;
+
+exports[`métricas y PDF > indicadores por período, equipo y persona > resumen 1`] = `
+{
+  "awaitingApproval": 72,
+  "byStatus": {
+    "0": 71,
+    "1": 22,
+    "2": 177,
+    "3": 67,
+    "4": 87,
+  },
+  "closed": 264,
+  "compliance": 67,
+  "dueSoon": 8,
+  "measurable": 7,
+  "noChecklist": 58,
+  "onTime": 7,
+  "onTimeRate": 100,
+  "open": 93,
+  "total": 424,
+  "unassigned": 48,
+  "unmarkedExpired": 22,
+}
+`;
+
+exports[`métricas y PDF > indicadores por período, equipo y persona > tendencia 1`] = `
+[
+  "7ef4071ce2b0",
+  "9000da779e8f",
+  "c4cc3a9644e9",
+]
+`;
+
+exports[`personas, nombres y fechas > días de Chile, también en los cambios de hora > rangos 1`] = `
+[
+  7,
+  [
+    "2026-12-28",
+    "2026-12-29",
+    "2026-12-30",
+    "2026-12-31",
+    "2027-01-01",
+    "2027-01-02",
+    "2027-01-03",
+  ],
+  {
+    "from": "2026-12-21",
+    "to": "2026-12-27",
+  },
+  "Del 28 de diciembre de 2026 al 3 de enero de 2027",
+  "jueves, 24 de diciembre de 2026",
+  "Del 21 al 27 de diciembre de 2026",
+  "jue 24",
+  28,
+  "2027-01",
+  true,
+]
+`;
+
+exports[`personas, nombres y fechas > días de Chile, también en los cambios de hora > semanas 1`] = `
+[
+  {
+    "week": 53,
+    "year": 2026,
+  },
+  {
+    "week": 53,
+    "year": 2026,
+  },
+  {
+    "week": 1,
+    "year": 2027,
+  },
+]
+`;
+
+exports[`personas, nombres y fechas > días de Chile, también en los cambios de hora 1`] = `
+[
+  [
+    "2026-12-24",
+    "2026-12-24",
+    2026-12-24T03:00:00.000Z,
+    2026-12-24T03:00:00.000Z,
+    "24/12/2026",
+  ],
+  [
+    "24/12/2026",
+    "2026-12-24",
+    2026-12-24T03:00:00.000Z,
+    2026-12-24T03:00:00.000Z,
+    "24/12/2026",
+  ],
+  [
+    "24-12-26",
+    "2026-12-24",
+    2026-12-24T03:00:00.000Z,
+    2026-12-24T03:00:00.000Z,
+    "24/12/2026",
+  ],
+  [
+    "2026-04-05",
+    "2026-04-05",
+    2026-04-05T04:00:00.000Z,
+    2026-04-05T04:00:00.000Z,
+    "05/04/2026",
+  ],
+  [
+    "2026-09-06",
+    "2026-09-06",
+    2026-09-06T04:00:00.000Z,
+    2026-09-06T04:00:00.000Z,
+    "06/09/2026",
+  ],
+  [
+    "31/02/2026",
+    "2026-02-31",
+    2026-03-03T03:00:00.000Z,
+    2026-03-03T03:00:00.000Z,
+    "03/03/2026",
+  ],
+  [
+    "2026-12-24T02:00:00Z",
+    "2026-12-24",
+    2030-06-18T04:00:00.000Z,
+    2026-12-24T03:00:00.000Z,
+    "24/12/2026",
+  ],
+  [
+    "",
+    null,
+    null,
+    null,
+    "Sin fecha",
+  ],
+  [
+    null,
+    null,
+    null,
+    null,
+    "Sin fecha",
+  ],
+  [
+    "ayer",
+    null,
+    null,
+    null,
+    "ayer",
+  ],
+]
+`;
+
+exports[`personas, nombres y fechas > especialidades > nombres 1`] = `
+[
+  "Eléctrico",
+  "Mecánico",
+  "Autónomo",
+  "Instrumentista",
+  "Especialidad 5",
+  "",
+]
+`;
+
+exports[`personas, nombres y fechas > especialidades 1`] = `
+[
+  [
+    "ELP ELECTRICO",
+    1,
+  ],
+  [
+    "MEP",
+    2,
+  ],
+  [
+    "aut autónomo",
+    3,
+  ],
+  [
+    "INS X",
+    4,
+  ],
+  [
+    "mecánicos",
+    2,
+  ],
+  [
+    "",
+    undefined,
+  ],
+  [
+    null,
+    undefined,
+  ],
+  [
+    "XYZ",
+    undefined,
+  ],
+]
+`;
+
+exports[`personas, nombres y fechas > nombres repetidos 1`] = `
+[
+  [
+    "Mantenedores",
+    "mantenedor",
+    "Ya existe «Mantenedor». Usa otro nombre.",
+  ],
+  [
+    "JEFE deplanta",
+    "jef deplanta",
+    "",
+  ],
+  [
+    "Supervisión",
+    "supervision",
+    "",
+  ],
+  [
+    "a1",
+    "a1",
+    "El nombre debe tener letras.",
+  ],
+  [
+    "",
+    "",
+    "Escribe el nombre del rol.",
+  ],
+  [
+    "",
+    "",
+    "Escribe el nombre del rol.",
+  ],
+  [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "Usa 40 caracteres o menos.",
+  ],
+  [
+    "123",
+    "123",
+    "El nombre debe tener letras.",
+  ],
+]
+`;
+
+exports[`personas, nombres y fechas > área, máquinas, equipo y página de inicio > contraseñas 1`] = `
+[
+  [
+    [
+      "Al menos 8 caracteres",
+      false,
+    ],
+    [
+      "Una letra y un número",
+      true,
+    ],
+  ],
+  [
+    [
+      "Al menos 8 caracteres",
+      true,
+    ],
+    [
+      "Una letra y un número",
+      false,
+    ],
+  ],
+  [
+    [
+      "Al menos 8 caracteres",
+      true,
+    ],
+    [
+      "Una letra y un número",
+      false,
+    ],
+  ],
+  [
+    [
+      "Al menos 8 caracteres",
+      true,
+    ],
+    [
+      "Una letra y un número",
+      true,
+    ],
+  ],
+]
+`;
+
+exports[`personas, nombres y fechas > área, máquinas, equipo y página de inicio > roles 1`] = `
+[
+  "/login",
+  "/login",
+  [
+    "admin",
+    "supervisor",
+    "mantenedor",
+  ],
+]
+`;
+
+exports[`personas, nombres y fechas > área, máquinas, equipo y página de inicio 1`] = `
+[
+  [
+    100,
+    "mantenimiento",
+    undefined,
+    false,
+    true,
+    [],
+    "/inicio",
+  ],
+  [
+    101,
+    "mantenimiento",
+    undefined,
+    false,
+    true,
+    [
+      101,
+    ],
+    "/supervisor",
+  ],
+  [
+    102,
+    "mantenimiento",
+    undefined,
+    false,
+    true,
+    [
+      102,
+    ],
+    "/supervisor",
+  ],
+  [
+    103,
+    "produccion",
+    [
+      "KBA",
+      "ISW",
+    ],
+    false,
+    true,
+    [
+      103,
+    ],
+    "/supervisor",
+  ],
+  [
+    104,
+    "mantenimiento",
+    undefined,
+    false,
+    true,
+    [],
+    "/metricas",
+  ],
+  [
+    105,
+    "produccion",
+    [],
+    true,
+    false,
+    [],
+    "/supervisor",
+  ],
+  [
+    201,
+    "mantenimiento",
+    undefined,
+    false,
+    true,
+    [
+      101,
+    ],
+    "/mantenedor",
+  ],
+  [
+    202,
+    "mantenimiento",
+    undefined,
+    false,
+    true,
+    [
+      101,
+    ],
+    "/mantenedor",
+  ],
+  [
+    203,
+    "mantenimiento",
+    undefined,
+    false,
+    true,
+    [
+      102,
+    ],
+    "/mantenedor",
+  ],
+  [
+    205,
+    "produccion",
+    [
+      "KBA",
+    ],
+    false,
+    true,
+    [
+      103,
+    ],
+    "/mantenedor",
+  ],
+  [
+    206,
+    "produccion",
+    [
+      "ISW",
+      "NT",
+    ],
+    false,
+    false,
+    [
+      103,
+    ],
+    "/mantenedor",
+  ],
+  [
+    207,
+    "mantenimiento",
+    undefined,
+    false,
+    true,
+    [
+      101,
+    ],
+    "/mantenedor",
+  ],
+]
+`;

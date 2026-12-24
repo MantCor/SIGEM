@@ -1,0 +1,1260 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`carga y borrado de órdenes > borra solo las que nadie tiene > borrar 1`] = `
+{
+  "avisa": [
+    "orders:changed orders-deleted",
+  ],
+  "pide": [
+    "DELETE /rest/v1/orders?code=in.(1,2,7,20,30,31,32,40,801,803)&info->>asignado_a_code=is.null",
+    "GET /rest/v1/orders?select=*&info->>status=eq.0&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": {
+    "count": 10,
+    "deletedCodes": [
+      1,
+      2,
+      7,
+      20,
+      30,
+      31,
+      32,
+      40,
+      801,
+      803,
+    ],
+  },
+}
+`;
+
+exports[`carga y borrado de órdenes > borra solo las que nadie tiene > ninguna 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/orders?select=*&info->>status=eq.0&order=code.asc&offset=0&limit=1000",
+  ],
+  "responde": {
+    "count": 0,
+    "deletedCodes": [],
+  },
+}
+`;
+
+exports[`carga y borrado de órdenes > borra solo las que nadie tiene > quedan 1`] = `
+[
+  3,
+  4,
+  5,
+  6,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  21,
+  22,
+  23,
+  33,
+  34,
+  802,
+]
+`;
+
+exports[`carga y borrado de órdenes > carga las que tienen número y calcula su estado > al volver 1`] = `
+[
+  {
+    "code": 803,
+    "info": {
+      "N Unidad": "01 KBA - A",
+      "status": 0,
+    },
+    "tareas": "00",
+  },
+]
+`;
+
+exports[`carga y borrado de órdenes > carga las que tienen número y calcula su estado > cargar 1`] = `
+{
+  "avisa": [
+    "orders:changed bulk-upsert",
+  ],
+  "pide": [
+    "POST /rest/v1/orders?on_conflict=code&columns="code","info","tasks","protocolos","updated_at"",
+  ],
+  "responde": 2,
+}
+`;
+
+exports[`carga y borrado de órdenes > carga las que tienen número y calcula su estado > en la base 1`] = `
+[
+  {
+    "code": 801,
+    "info": {
+      "N Unidad": "01 KBA - A",
+      "status": 0,
+    },
+    "tareas": "00",
+  },
+  {
+    "code": 802,
+    "info": {
+      "Numero orden": "802",
+      "status": 1,
+    },
+    "tareas": "20",
+  },
+]
+`;
+
+exports[`carga y borrado de órdenes > carga las que tienen número y calcula su estado > inválido 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": 0,
+}
+`;
+
+exports[`carga y borrado de órdenes > carga las que tienen número y calcula su estado > nada 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": 0,
+}
+`;
+
+exports[`carga y borrado de órdenes > carga las que tienen número y calcula su estado > sin conexión 1`] = `
+{
+  "avisa": [
+    "sync:changed",
+    "orders:changed bulk-upsert",
+  ],
+  "pide": [],
+  "responde": 1,
+}
+`;
+
+exports[`carga y borrado de órdenes > carga las que tienen número y calcula su estado > ya existen 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": [
+    801,
+    803,
+  ],
+}
+`;
+
+exports[`especialidades > al crearla recoge las órdenes que nadie veía > crear 1`] = `
+{
+  "avisa": [
+    "orders:changed speciality-saved 40",
+  ],
+  "especialidades": [
+    {
+      "code": "INS",
+      "created_at": "·",
+      "id": 4,
+      "name": "Instrumentista",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/especialidades?select=id,name",
+    "GET /rest/v1/especialidades?select=id,name,code",
+    "GET /rest/v1/orders?select=*&code=eq.40",
+    "GET /rest/v1/orders?select=code,info&info->>Especialidad_id=is.null&order=code.asc&offset=0&limit=1000",
+    "PATCH /rest/v1/orders?code=eq.40&updated_at=eq.2026-11-11T15:00:00+00:00&select=*",
+    "POST /rest/v1/especialidades?select=*",
+  ],
+  "responde": {
+    "movedOrders": 1,
+    "speciality": {
+      "code": "INS",
+      "created_at": "·",
+      "id": 4,
+      "name": "Instrumentista",
+    },
+  },
+}
+`;
+
+exports[`especialidades > al crearla recoge las órdenes que nadie veía > código repetido 1`] = `
+{
+  "avisa": [],
+  "especialidades": [
+    {
+      "code": "INS",
+      "created_at": "·",
+      "id": 4,
+      "name": "Instrumentista",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/especialidades?select=id,name",
+    "GET /rest/v1/especialidades?select=id,name,code",
+    "POST /rest/v1/especialidades?select=*",
+  ],
+  "responde": "error: Ya existe una especialidad con ese nombre o ese código.",
+}
+`;
+
+exports[`especialidades > al crearla recoge las órdenes que nadie veía > eliminar 1`] = `
+{
+  "avisa": [],
+  "especialidades": [
+    {
+      "code": "INS",
+      "created_at": "·",
+      "id": 4,
+      "name": "Instrumentista",
+    },
+  ],
+  "pide": [
+    "DELETE /rest/v1/especialidades?id=eq.5&select=*",
+    "GET /rest/v1/especialidades?select=id,name",
+    "GET /rest/v1/especialidades?select=id,name,code",
+  ],
+}
+`;
+
+exports[`especialidades > al crearla recoge las órdenes que nadie veía > en uso 1`] = `
+{
+  "avisa": [],
+  "especialidades": [
+    {
+      "code": "INS",
+      "created_at": "·",
+      "id": 4,
+      "name": "Instrumentista",
+    },
+  ],
+  "pide": [
+    "DELETE /rest/v1/especialidades?id=eq.4&select=*",
+    "GET /rest/v1/especialidades?select=id,name",
+    "GET /rest/v1/especialidades?select=id,name,code",
+  ],
+  "responde": "error: Hay personas u órdenes con esta especialidad, así que no se puede eliminar.",
+}
+`;
+
+exports[`especialidades > al crearla recoge las órdenes que nadie veía > la orden que nadie veía 1`] = `
+[
+  {
+    "code": 40,
+    "info": {
+      "Clase": "PREVENTIVO",
+      "Especialidad": "INS INSTRUMENTISTA",
+      "Especialidad_id": 4,
+      "F inicial": "06/11/26",
+      "Fecha_Asignada": null,
+      "Frec. Dias": 7,
+      "Kit de Tareas": "KIT 100",
+      "N Unidad": "01 KBA - ALIMENTADOR",
+      "Numero orden": "40",
+      "Planta": "PLANTA DEMO",
+      "Proximo Venc.": "11/11/26",
+      "Tipo": "PM",
+      "accion": "asignar",
+      "asignado_a_code": null,
+      "asignado_a_name": null,
+      "asignado_por_code": 101,
+      "asignado_por_name": "Supervisor Demo",
+      "fecha_asignacion": null,
+      "h_estimadas": 4.5,
+      "historial_asignaciones": [],
+      "prioridad": 2,
+      "status": 0,
+    },
+    "tareas": "000000000",
+  },
+]
+`;
+
+exports[`especialidades > al crearla recoge las órdenes que nadie veía > nombre de las de siempre 1`] = `
+{
+  "avisa": [],
+  "especialidades": [
+    {
+      "code": "INS",
+      "created_at": "·",
+      "id": 4,
+      "name": "Instrumentista",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/especialidades?select=id,name",
+    "GET /rest/v1/especialidades?select=id,name,code",
+  ],
+  "responde": "error: Ya existe «Eléctrico». Usa otro nombre.",
+}
+`;
+
+exports[`especialidades > al crearla recoge las órdenes que nadie veía > sin código 1`] = `
+{
+  "avisa": [],
+  "especialidades": [
+    {
+      "code": "INS",
+      "created_at": "·",
+      "id": 4,
+      "name": "Instrumentista",
+    },
+    {
+      "code": null,
+      "created_at": "·",
+      "id": 5,
+      "name": "Soldadores",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/especialidades?select=id,name",
+    "GET /rest/v1/especialidades?select=id,name,code",
+    "POST /rest/v1/especialidades?select=*",
+  ],
+  "responde": {
+    "movedOrders": 0,
+    "speciality": {
+      "code": null,
+      "created_at": "·",
+      "id": 5,
+      "name": "Soldadores",
+    },
+  },
+}
+`;
+
+exports[`personas > cada persona reemplaza su contraseña temporal > cumple 1`] = `
+{
+  "avisa": [],
+  "personas": [
+    {
+      "area": "mantenimiento",
+      "clave_temporal": true,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Activo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": false,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "externo",
+    },
+    {
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 210,
+      "created_at": "·",
+      "id": "210",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Nueva Persona",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "planta",
+    },
+  ],
+  "pide": [
+    "POST /rest/v1/rpc/crear_clave_propia",
+  ],
+}
+`;
+
+exports[`personas > cada persona reemplaza su contraseña temporal > no cumple 1`] = `
+{
+  "avisa": [],
+  "personas": [
+    {
+      "area": "mantenimiento",
+      "clave_temporal": true,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Activo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": false,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "externo",
+    },
+    {
+      "area": "produccion",
+      "clave_temporal": true,
+      "code": 210,
+      "created_at": "·",
+      "id": "210",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Nueva Persona",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "planta",
+    },
+  ],
+  "pide": [
+    "POST /rest/v1/rpc/crear_clave_propia",
+  ],
+  "responde": "error: Usa al menos 8 caracteres, con una letra y un número.",
+}
+`;
+
+exports[`personas > cada persona reemplaza su contraseña temporal > solo una vez 1`] = `
+{
+  "avisa": [],
+  "personas": [
+    {
+      "area": "mantenimiento",
+      "clave_temporal": true,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Activo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": false,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "externo",
+    },
+    {
+      "area": "produccion",
+      "clave_temporal": false,
+      "code": 210,
+      "created_at": "·",
+      "id": "210",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Nueva Persona",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "planta",
+    },
+  ],
+  "pide": [
+    "POST /rest/v1/rpc/crear_clave_propia",
+  ],
+  "responde": "error: Ya creaste tu contraseña. Sal y vuelve a entrar con ella.",
+}
+`;
+
+exports[`personas > se crean con contraseña temporal y no se pisan > crear 1`] = `
+{
+  "avisa": [
+    "users:changed add-user",
+  ],
+  "personas": [
+    {
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "area": "produccion",
+      "clave_temporal": true,
+      "code": 210,
+      "created_at": "·",
+      "id": "210",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Nueva Persona",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "planta",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.210",
+    "POST /auth/v1/signup",
+    "POST /rest/v1/usuarios?on_conflict=code",
+  ],
+}
+`;
+
+exports[`personas > se crean con contraseña temporal y no se pisan > código usado 1`] = `
+{
+  "avisa": [],
+  "personas": [
+    {
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "area": "produccion",
+      "clave_temporal": true,
+      "code": 210,
+      "created_at": "·",
+      "id": "210",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Nueva Persona",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "planta",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.210",
+  ],
+  "responde": "error: Ya existe un usuario con el código 210.",
+}
+`;
+
+exports[`personas > se modifican, y sin conexión queda en cola > al volver 1`] = `
+{
+  "avisa": [
+    "sync:changed",
+    "orders:changed offline-synced",
+  ],
+  "personas": [
+    {
+      "area": "mantenimiento",
+      "clave_temporal": true,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Activo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": false,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "externo",
+    },
+    {
+      "area": "produccion",
+      "clave_temporal": true,
+      "code": 210,
+      "created_at": "·",
+      "id": "210",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Nueva Persona",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "planta",
+    },
+  ],
+  "pide": [
+    "PATCH /rest/v1/usuarios?code=eq.207",
+  ],
+}
+`;
+
+exports[`personas > se modifican, y sin conexión queda en cola > contraseña 1`] = `
+{
+  "avisa": [
+    "users:changed update-user",
+  ],
+  "personas": [
+    {
+      "area": "mantenimiento",
+      "clave_temporal": true,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Activo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "externo",
+    },
+    {
+      "area": "produccion",
+      "clave_temporal": true,
+      "code": 210,
+      "created_at": "·",
+      "id": "210",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Nueva Persona",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "planta",
+    },
+  ],
+  "pide": [
+    "PATCH /rest/v1/usuarios?code=eq.207&select=code",
+    "POST /rest/v1/rpc/cambiar_clave_usuario",
+  ],
+}
+`;
+
+exports[`personas > se modifican, y sin conexión queda en cola > contraseña corta 1`] = `
+{
+  "avisa": [],
+  "personas": [
+    {
+      "area": "mantenimiento",
+      "clave_temporal": true,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Activo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "externo",
+    },
+    {
+      "area": "produccion",
+      "clave_temporal": true,
+      "code": 210,
+      "created_at": "·",
+      "id": "210",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Nueva Persona",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "planta",
+    },
+  ],
+  "pide": [
+    "POST /rest/v1/rpc/cambiar_clave_usuario",
+  ],
+  "responde": "error: No se cambió la contraseña. El servidor rechazó el cambio: La contraseña debe tener al menos 6 caracteres.",
+}
+`;
+
+exports[`personas > se modifican, y sin conexión queda en cola > contraseña sin conexión 1`] = `
+{
+  "avisa": [],
+  "personas": [
+    {
+      "area": "mantenimiento",
+      "clave_temporal": true,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Activo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "externo",
+    },
+    {
+      "area": "produccion",
+      "clave_temporal": true,
+      "code": 210,
+      "created_at": "·",
+      "id": "210",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Nueva Persona",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "planta",
+    },
+  ],
+  "pide": [],
+  "responde": "error: Necesitas conexión para cambiar una contraseña.",
+}
+`;
+
+exports[`personas > se modifican, y sin conexión queda en cola > crear sin conexión 1`] = `
+{
+  "avisa": [],
+  "personas": [
+    {
+      "area": "mantenimiento",
+      "clave_temporal": true,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Activo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "externo",
+    },
+    {
+      "area": "produccion",
+      "clave_temporal": true,
+      "code": 210,
+      "created_at": "·",
+      "id": "210",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Nueva Persona",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "planta",
+    },
+  ],
+  "pide": [],
+  "responde": "error: No hay conexión a internet para crear credenciales de autenticación.",
+}
+`;
+
+exports[`personas > se modifican, y sin conexión queda en cola > datos 1`] = `
+{
+  "avisa": [
+    "users:changed update-user",
+  ],
+  "personas": [
+    {
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Activo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "externo",
+    },
+    {
+      "area": "produccion",
+      "clave_temporal": true,
+      "code": 210,
+      "created_at": "·",
+      "id": "210",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Nueva Persona",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "planta",
+    },
+  ],
+  "pide": [
+    "PATCH /rest/v1/usuarios?code=eq.207&select=code",
+  ],
+}
+`;
+
+exports[`personas > se modifican, y sin conexión queda en cola > no existe 1`] = `
+{
+  "avisa": [],
+  "personas": [
+    {
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Activo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "externo",
+    },
+    {
+      "area": "produccion",
+      "clave_temporal": true,
+      "code": 210,
+      "created_at": "·",
+      "id": "210",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Nueva Persona",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "planta",
+    },
+  ],
+  "pide": [
+    "PATCH /rest/v1/usuarios?code=eq.999&select=code",
+  ],
+  "responde": "error: El servidor no permite que tu usuario haga este cambio.",
+}
+`;
+
+exports[`personas > se modifican, y sin conexión queda en cola > sin conexión 1`] = `
+{
+  "avisa": [
+    "sync:changed",
+    "users:changed update-user",
+  ],
+  "personas": [
+    {
+      "area": "mantenimiento",
+      "clave_temporal": true,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Activo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 2,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "externo",
+    },
+    {
+      "area": "produccion",
+      "clave_temporal": true,
+      "code": 210,
+      "created_at": "·",
+      "id": "210",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Nueva Persona",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "planta",
+    },
+  ],
+  "pide": [],
+}
+`;
+
+exports[`personas > una cuenta que quedó sin perfil se recupera solo con su contraseña > la misma 1`] = `
+{
+  "avisa": [
+    "users:changed add-user",
+  ],
+  "personas": [
+    {
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+    {
+      "area": "produccion",
+      "clave_temporal": true,
+      "code": 210,
+      "created_at": "·",
+      "id": "210",
+      "machines": [
+        "KBA",
+      ],
+      "name": "Nueva Persona",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 3,
+      "state": true,
+      "updated_at": "2026-12-24T15:00:00.000Z",
+      "vinculo": "planta",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.210",
+    "POST /auth/v1/signup",
+    "POST /auth/v1/token?grant_type=password",
+    "POST /rest/v1/usuarios?on_conflict=code",
+  ],
+}
+`;
+
+exports[`personas > una cuenta que quedó sin perfil se recupera solo con su contraseña > otra contraseña 1`] = `
+{
+  "avisa": [],
+  "personas": [
+    {
+      "area": "mantenimiento",
+      "clave_temporal": false,
+      "code": 207,
+      "created_at": "·",
+      "id": "207",
+      "machines": null,
+      "name": "Eléctrico Inactivo",
+      "role": "mantenedor",
+      "role_id": null,
+      "signature": null,
+      "speciality": 1,
+      "state": false,
+      "updated_at": null,
+      "vinculo": null,
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/usuarios?select=*&code=eq.210",
+    "POST /auth/v1/signup",
+    "POST /auth/v1/token?grant_type=password",
+  ],
+  "responde": "error: Error en el registro de credenciales: ese código ya tiene una cuenta antigua con otra contraseña. Usa otro código o la contraseña anterior",
+}
+`;
+
+exports[`respaldo > exporta por partes y sin conexión lo dice > sin conexión 1`] = `
+{
+  "fromCache": true,
+  "orders": 17,
+  "roles": 0,
+  "specialities": 1,
+  "users": 13,
+}
+`;
+
+exports[`respaldo > exporta por partes y sin conexión lo dice 1`] = `
+{
+  "orders": {
+    "fromCache": false,
+    "orders": 17,
+    "roles": 0,
+    "specialities": 1,
+    "users": 0,
+  },
+  "users": {
+    "fromCache": false,
+    "orders": 0,
+    "roles": 0,
+    "specialities": 1,
+    "users": 13,
+  },
+}
+`;
+
+exports[`respaldo > rechaza un archivo dañado 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": "error: El archivo cargado no posee un formato JSON válido.",
+}
+`;
+
+exports[`respaldo > rechaza un archivo de otro sistema 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": "error: El archivo no corresponde a un respaldo legítimo de este sistema.",
+}
+`;
+
+exports[`respaldo > rechaza un archivo vacío 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": "error: El archivo de respaldo está vacío o es inválido.",
+}
+`;
+
+exports[`respaldo > se puede descargar y volver a cargar en una base vacía > cargar 1`] = `
+{
+  "avisa": [
+    "users:changed backup-imported",
+    "orders:changed backup-imported",
+  ],
+  "pide": [
+    "GET /rest/v1/especialidades?select=id,name,code",
+    "GET /rest/v1/especialidades?select=id,name,code",
+    "GET /rest/v1/roles?select=*&order=name.asc",
+    "GET /rest/v1/usuarios?select=machines&limit=1",
+    "POST /rest/v1/especialidades?on_conflict=id&columns="id","name","code"",
+    "POST /rest/v1/orders?on_conflict=code&columns="code","info","tasks","protocolos","updated_at"",
+    "POST /rest/v1/usuarios?on_conflict=code&columns="id","code","name","role","speciality","state","signature","created_at","updated_at","role_id","area","machines","vinculo"",
+  ],
+  "responde": {
+    "restored": {
+      "orders": 17,
+      "users": 13,
+    },
+  },
+}
+`;
+
+exports[`respaldo > se puede descargar y volver a cargar en una base vacía > contenido 1`] = `
+{
+  "orders": 17,
+  "roles": 0,
+  "specialities": 1,
+  "users": 13,
+}
+`;
+
+exports[`respaldo > se puede descargar y volver a cargar en una base vacía > formato 1`] = `
+{
+  "data": [
+    "users",
+    "orders",
+    "roles",
+    "specialities",
+  ],
+  "exportedAt": "2026-12-24T12:00:00.000-03:00",
+  "fromCache": false,
+  "scope": "all",
+  "type": "SIGEMBackup",
+  "version": 2,
+}
+`;
+
+exports[`roles > se crean, se renombran, cambian de vista y se eliminan > crear 1`] = `
+{
+  "avisa": [
+    "users:changed roles-updated",
+  ],
+  "pide": [
+    "GET /rest/v1/roles?select=id,name",
+    "POST /rest/v1/roles?select=*",
+  ],
+  "responde": {
+    "created_at": "·",
+    "id": "uuid",
+    "name": "Jefe de Planta",
+    "view": "admin",
+  },
+  "roles": [
+    {
+      "created_at": "·",
+      "id": "uuid",
+      "name": "Jefe de Planta",
+      "view": "admin",
+    },
+  ],
+}
+`;
+
+exports[`roles > se crean, se renombran, cambian de vista y se eliminan > de los de siempre 1`] = `
+{
+  "avisa": [
+    "users:changed roles-updated",
+  ],
+  "pide": [
+    "GET /rest/v1/roles?select=id,name",
+  ],
+  "responde": "error: Ya existe «Supervisor». Usa otro nombre.",
+  "roles": [
+    {
+      "created_at": "·",
+      "id": "uuid",
+      "name": "Jefe de Planta",
+      "view": "admin",
+    },
+  ],
+}
+`;
+
+exports[`roles > se crean, se renombran, cambian de vista y se eliminan > eliminar 1`] = `
+{
+  "avisa": [
+    "users:changed roles-updated",
+  ],
+  "pide": [
+    "DELETE /rest/v1/roles?id=eq.uuid&select=*",
+    "GET /rest/v1/roles?select=id,name",
+  ],
+  "roles": [],
+}
+`;
+
+exports[`roles > se crean, se renombran, cambian de vista y se eliminan > en uso 1`] = `
+{
+  "avisa": [
+    "users:changed roles-updated",
+  ],
+  "pide": [
+    "DELETE /rest/v1/roles?id=eq.uuid&select=*",
+    "GET /rest/v1/roles?select=id,name",
+  ],
+  "responde": "error: Hay usuarios con este rol. Cámbialos a otro antes de eliminarlo.",
+  "roles": [
+    {
+      "created_at": "·",
+      "id": "uuid",
+      "name": "Analista",
+      "view": "metricas",
+    },
+  ],
+}
+`;
+
+exports[`roles > se crean, se renombran, cambian de vista y se eliminan > lista 1`] = `
+{
+  "avisa": [],
+  "pide": [
+    "GET /rest/v1/roles?select=*&order=name.asc",
+  ],
+  "responde": {
+    "available": true,
+    "roles": [],
+  },
+}
+`;
+
+exports[`roles > se crean, se renombran, cambian de vista y se eliminan > modificar 1`] = `
+{
+  "avisa": [
+    "users:changed roles-updated",
+  ],
+  "pide": [
+    "GET /rest/v1/roles?select=id,name",
+    "PATCH /rest/v1/roles?id=eq.uuid&select=*",
+  ],
+  "responde": {
+    "created_at": "·",
+    "id": "uuid",
+    "name": "Analista",
+    "view": "metricas",
+  },
+  "roles": [
+    {
+      "created_at": "·",
+      "id": "uuid",
+      "name": "Analista",
+      "view": "metricas",
+    },
+  ],
+}
+`;
+
+exports[`roles > se crean, se renombran, cambian de vista y se eliminan > repetido 1`] = `
+{
+  "avisa": [
+    "users:changed roles-updated",
+  ],
+  "pide": [
+    "GET /rest/v1/roles?select=id,name",
+  ],
+  "responde": "error: Ya existe «Jefe de Planta». Usa otro nombre.",
+  "roles": [
+    {
+      "created_at": "·",
+      "id": "uuid",
+      "name": "Jefe de Planta",
+      "view": "admin",
+    },
+  ],
+}
+`;
+
+exports[`roles > se crean, se renombran, cambian de vista y se eliminan > ya no existe 1`] = `
+{
+  "avisa": [
+    "users:changed roles-updated",
+  ],
+  "pide": [
+    "GET /rest/v1/roles?select=id,name",
+  ],
+  "responde": "error: Ya no existe: otra persona lo eliminó.",
+  "roles": [],
+}
+`;

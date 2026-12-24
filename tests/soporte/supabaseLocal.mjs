@@ -21,7 +21,9 @@ const ESQUEMA = `
   create role anon; create role authenticated;
   create schema auth; create schema extensions;
   create table auth.users (id uuid primary key, email text, encrypted_password text, updated_at timestamptz);
-  create table auth.sessions (id int, user_id uuid);
+  create table auth.sessions (id uuid, user_id uuid);
+  create function auth.jwt() returns jsonb language sql stable
+    as $$ select '{"session_id": "prueba"}'::jsonb $$;
   create function auth.uid() returns uuid language sql stable
     as $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
   create table public.usuarios (
@@ -57,7 +59,7 @@ const PERMISOS = `
   );
 `;
 
-export async function crearSupabaseLocal({ ordenes = [], migraciones } = {}) {
+export async function crearSupabaseLocal({ ordenes = [], usuarios = USUARIOS, migraciones } = {}) {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(ESQUEMA);
   const archivos = migraciones ?? fs.readdirSync(MIGRACIONES).filter((f) => f.endsWith(".sql")).sort();
@@ -65,7 +67,9 @@ export async function crearSupabaseLocal({ ordenes = [], migraciones } = {}) {
     await db.exec(fs.readFileSync(path.join(MIGRACIONES, archivo), "utf8"));
   }
   await db.exec(PERMISOS);
-  await insertar("usuarios", USUARIOS);
+  await insertar("usuarios", usuarios);
+  await db.exec(`insert into auth.users (id, email, encrypted_password)
+    select id, code || '@sistema.local', extensions.crypt('demo' || code, extensions.gen_salt('bf', 4)) from public.usuarios`);
   for (let i = 0; i < ordenes.length; i += 1000) await insertar("orders", ordenes.slice(i, i + 1000));
   await db.exec("analyze");
 
@@ -85,12 +89,14 @@ export async function crearSupabaseLocal({ ordenes = [], migraciones } = {}) {
     });
   }
 
-  return { db, como, insertar, responder: crearApi({ db, como }) };
+  return { db, como, insertar, responder: crearApi({ db, como, cuentas: usuarios.map(({ id, code }) => ({ id, code })) }) };
 }
 
 function columna(expresion) {
-  const json = expresion.match(/^(\w+)->>"?([^"]+)"?$/);
-  return json ? `${id(json[1])}->>${lit(json[2])}` : id(expresion);
+  const json = expresion.match(/^(\w+)((?:->\w+)*)->>"?([^"]+)"?$/);
+  if (!json) return id(expresion);
+  const camino = json[2].split("->").filter(Boolean).map((clave) => `->${lit(clave)}`).join("");
+  return `${id(json[1])}${camino}->>${lit(json[3])}`;
 }
 
 function condicion(expresion, filtro) {
@@ -153,9 +159,9 @@ const uidDe = (headers) => {
   }
 };
 
-const ESTADO_HTTP = { 42501: 403, 23505: 409, 23503: 409, 42883: 404 };
+const ESTADO_HTTP = { 42501: 403, 23505: 409, 23503: 409, 42883: 404, 22023: 400 };
 
-function crearApi({ db, como }) {
+function crearApi({ db, como, cuentas }) {
   const json = (status, body) => ({ status, body: body === undefined ? "" : JSON.stringify(body) });
 
   async function funcion(nombre, args, params, uid) {
@@ -220,15 +226,27 @@ function crearApi({ db, como }) {
     try {
       const cuerpo = body ? JSON.parse(body) : null;
       if (pathname === "/auth/v1/token") {
-        const usuario = USUARIOS.find((u) =>
+        const usuario = cuentas.find((u) =>
           searchParams.get("grant_type") === "refresh_token"
             ? cuerpo.refresh_token === `r${u.code}`
-            : cuerpo.email === `${u.code}@sistema.local` && cuerpo.password === `demo${u.code}`,
+            : cuerpo.email === `${u.code}@sistema.local`,
         );
-        return usuario ? json(200, sesion(usuario)) : json(400, { error_code: "invalid_credentials", msg: "Invalid login credentials" });
+        const { rows: [clave] } = cuerpo.password && usuario
+          ? await db.query(`select encrypted_password = extensions.crypt(${lit(cuerpo.password)}, encrypted_password) as vale from auth.users where id = ${lit(usuario.id)}`)
+          : { rows: [{ vale: !cuerpo.password }] };
+        return usuario && clave.vale ? json(200, sesion(usuario)) : json(400, { error_code: "invalid_credentials", msg: "Invalid login credentials" });
+      }
+      if (pathname === "/auth/v1/signup") {
+        const code = Number.parseInt(cuerpo.email, 10);
+        if (cuentas.some((u) => u.code === code)) return json(422, { error_code: "user_already_exists", msg: "User already registered" });
+        const usuario = { id: `00000000-0000-4000-8000-${String(code).padStart(12, "0")}`, code };
+        cuentas.push(usuario);
+        await db.query(`insert into auth.users (id, email, encrypted_password)
+          values (${lit(usuario.id)}, ${lit(cuerpo.email)}, extensions.crypt(${lit(cuerpo.password)}, extensions.gen_salt('bf', 4)))`);
+        return json(200, sesion(usuario));
       }
       if (pathname === "/auth/v1/user") {
-        const usuario = USUARIOS.find((u) => u.id === uidDe(headers));
+        const usuario = cuentas.find((u) => u.id === uidDe(headers));
         return usuario ? json(200, sesion(usuario).user) : json(401, { msg: "sin sesión" });
       }
       if (pathname.startsWith("/auth/v1/")) return json(204);

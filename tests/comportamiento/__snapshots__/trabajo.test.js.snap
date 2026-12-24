@@ -1,0 +1,1837 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`checklist y firmas > el administrador revisa vencidas y anuladas, una y por lote > lote 1`] = `
+{
+  "avisa": [
+    "orders:changed batch-review-updated 13,23",
+  ],
+  "base": [
+    {
+      "code": 13,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "01/12/26",
+        "Fecha_Asignada": "02/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 103",
+        "N Unidad": "06 ISW - SECADOR",
+        "Numero orden": "13",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "08/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 202,
+        "asignado_a_name": "Eléctrico Dos",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "checkListDict": {
+          "admin": {
+            "fecha": "2026-12-24",
+            "firma": "100",
+            "nombre": "Admin Demo",
+            "observaciones": "",
+          },
+        },
+        "fecha_asignacion": "02/12/2026",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 202,
+            "asignado_a_name": "Eléctrico Dos",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "02/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "prioridad": 2,
+        "revision_admin": {
+          "fecha": "2026-12-24",
+          "firma": "100",
+          "nombre": "Admin Demo",
+          "observaciones": "",
+          "tipo": "vencida",
+        },
+        "status": 4,
+      },
+      "tareas": "000000000",
+    },
+    {
+      "code": 23,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "MEP MECANICO DE PLANTA",
+        "Especialidad_id": 2,
+        "F inicial": "22/12/26",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 103",
+        "N Unidad": "09 FL - LINEA MARTIN NT",
+        "Numero orden": "23",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "28/11/26",
+        "Tipo": "PM",
+        "checkListDict": {
+          "admin": {
+            "fecha": "2026-12-24",
+            "firma": "100",
+            "nombre": "Admin Demo",
+            "observaciones": "",
+          },
+        },
+        "h_estimadas": 4.5,
+        "obs_anulada": [
+          "FALTA REPUESTO",
+          "Sin stock (demo)",
+        ],
+        "prioridad": 3,
+        "revision_admin": {
+          "fecha": "2026-12-24",
+          "firma": "100",
+          "nombre": "Admin Demo",
+          "observaciones": "",
+          "tipo": "anulada",
+        },
+        "status": 3,
+      },
+      "tareas": "000000000",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.13",
+    "GET /rest/v1/orders?select=*&code=eq.23",
+    "GET /rest/v1/orders?select=*&code=eq.999",
+    "PATCH /rest/v1/orders?code=eq.13&updated_at=eq.2026-12-08T15:00:00+00:00&select=*",
+    "PATCH /rest/v1/orders?code=eq.23&updated_at=eq.2026-11-28T15:00:00+00:00&select=*",
+  ],
+  "responde": {
+    "failed": [
+      {
+        "code": 999,
+        "error": "error: Orden no encontrada.",
+      },
+    ],
+    "successful": [
+      "13 · estado 4 · 202 · 02/12/2026 · afb329f7494f",
+      "23 · estado 3 · nadie · sin día · 830a3ef1393b",
+    ],
+  },
+}
+`;
+
+exports[`checklist y firmas > el administrador revisa vencidas y anuladas, una y por lote > una 1`] = `
+{
+  "avisa": [
+    "orders:changed order-review-updated 12",
+  ],
+  "base": [
+    {
+      "code": 12,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "24/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 102",
+        "N Unidad": "01 KBA - ALIMENTADOR",
+        "Numero orden": "12",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "09/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 201,
+        "asignado_a_name": "Eléctrica Uno",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "checkListDict": {
+          "admin": {
+            "fecha": "2026-12-24",
+            "firma": "100",
+            "nombre": "Admin Demo",
+            "observaciones": "Vista",
+          },
+        },
+        "fecha_asignacion": "24/12/2026",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 201,
+            "asignado_a_name": "Eléctrica Uno",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "24/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "obs_anulada": [
+          "NO MANTENCION",
+          "",
+        ],
+        "prioridad": 1,
+        "revision_admin": {
+          "fecha": "2026-12-24",
+          "firma": "100",
+          "nombre": "Admin Demo",
+          "observaciones": "Vista",
+          "tipo": "anulada",
+        },
+        "status": 3,
+      },
+      "tareas": "000000000",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.12",
+    "PATCH /rest/v1/orders?code=eq.12&updated_at=eq.2026-12-09T15:00:00+00:00&select=*",
+  ],
+  "responde": "12 · estado 3 · 201 · 24/12/2026 · 48da5817f40e",
+}
+`;
+
+exports[`checklist y firmas > el administrador revisa vencidas y anuladas, una y por lote > vacío 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": {
+    "failed": [],
+    "successful": [],
+  },
+}
+`;
+
+exports[`checklist y firmas > el supervisor completa y firma, y avanza de a una 1`] = `
+{
+  "avisa": [
+    "orders:changed batch-checklist-updated 9,14",
+  ],
+  "base": [
+    {
+      "code": 9,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "22/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 104",
+        "N Unidad": "06 ISW - SECADOR",
+        "Numero orden": "9",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "12/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 201,
+        "asignado_a_name": "Eléctrica Uno",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "checkListDict": {
+          "answers": [
+            {
+              "estado": "SI",
+              "item": 1,
+              "obs": "",
+            },
+          ],
+          "meta": {
+            "fecha": "2026-12-24",
+            "tipo": "GRUPO",
+          },
+          "otrasObservaciones": "",
+          "supervisor": {
+            "fecha": "2026-12-24",
+            "firma": "100",
+            "nombre": "Admin Demo",
+            "observaciones": "",
+          },
+        },
+        "fecha_asignacion": "22/12/2026",
+        "fecha_fin": "2026-12-12T15:00:00.000Z",
+        "fecha_inicio": "2026-12-07T15:00:00.000Z",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 201,
+            "asignado_a_name": "Eléctrica Uno",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "22/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "hs_reales": 5,
+        "prioridad": 1,
+        "status": 2,
+      },
+      "tareas": "222222222",
+    },
+    {
+      "code": 14,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "01/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 104",
+        "N Unidad": "01 KBA - ALIMENTADOR",
+        "Numero orden": "14",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "07/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 201,
+        "asignado_a_name": "Eléctrica Uno",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "checkListDict": {
+          "answers": [
+            {
+              "estado": "SI",
+              "item": 1,
+              "obs": "",
+            },
+          ],
+          "meta": {
+            "fecha": "2026-12-24",
+            "tipo": "GRUPO",
+          },
+          "otrasObservaciones": "",
+          "supervisor": {
+            "fecha": "2026-12-24",
+            "firma": "100",
+            "nombre": "Admin Demo",
+            "observaciones": "",
+          },
+        },
+        "fecha_asignacion": "01/12/2026",
+        "fecha_fin": "2026-12-02T15:00:00.000-03:00",
+        "fecha_inicio": "2026-12-02T15:00:00.000Z",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 201,
+            "asignado_a_name": "Eléctrica Uno",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "01/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "hs_reales": 5,
+        "prioridad": 3,
+        "status": 2,
+      },
+      "tareas": "222222222",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.14",
+    "GET /rest/v1/orders?select=*&code=eq.9",
+    "PATCH /rest/v1/orders?code=eq.14&updated_at=eq.2026-12-07T15:00:00+00:00&select=*",
+    "PATCH /rest/v1/orders?code=eq.9&updated_at=eq.2026-12-12T15:00:00+00:00&select=*",
+  ],
+  "responde": {
+    "failed": [],
+    "successful": [
+      "9 · estado 2 · 201 · 22/12/2026 · 003aeada91b4",
+      "14 · estado 2 · 201 · 01/12/2026 · 413723d302fd",
+    ],
+  },
+}
+`;
+
+exports[`checklist y firmas > la misma checklist en varias pautas, sin pisar la que ya tenga 1`] = `
+{
+  "avisa": [
+    "orders:changed checklist-saved 3,8,9",
+  ],
+  "base": [
+    {
+      "code": 3,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "24/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 103",
+        "N Unidad": "01 KBA - ALIMENTADOR",
+        "Numero orden": "3",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "18/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 201,
+        "asignado_a_name": "Eléctrica Uno",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "fecha_asignacion": "24/12/2026",
+        "fecha_fin": "2026-12-24T12:00:00.000-03:00",
+        "fecha_inicio": "2026-12-24T12:00:00.000-03:00",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 201,
+            "asignado_a_name": "Eléctrica Uno",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "24/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "prioridad": 1,
+        "status": 1,
+      },
+      "tareas": "200020000",
+    },
+    {
+      "code": 8,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "23/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 103",
+        "N Unidad": "01 KBA - ALIMENTADOR",
+        "Numero orden": "8",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "13/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 201,
+        "asignado_a_name": "Eléctrica Uno",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "checkListDict": {
+          "answers": [
+            {
+              "estado": "SI",
+              "item": 1,
+              "obs": "",
+            },
+          ],
+          "meta": {
+            "detalle_mant": "AJUSTE DE SENSORES LINEA MARTIN NT",
+            "fecha": "2026-12-24",
+            "order_id": 8,
+            "tipo": "GRUPO",
+          },
+          "otrasObservaciones": "",
+        },
+        "fecha_asignacion": "23/12/2026",
+        "fecha_fin": "2026-12-23T15:00:00.000-03:00",
+        "fecha_inicio": "2026-12-08T15:00:00.000Z",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 201,
+            "asignado_a_name": "Eléctrica Uno",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "23/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "hs_reales": 4,
+        "prioridad": 3,
+        "status": 2,
+      },
+      "tareas": "222222222",
+    },
+    {
+      "code": 9,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "22/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 104",
+        "N Unidad": "06 ISW - SECADOR",
+        "Numero orden": "9",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "12/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 201,
+        "asignado_a_name": "Eléctrica Uno",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "checkListDict": {
+          "answers": [
+            {
+              "estado": "SI",
+              "item": 1,
+              "obs": "",
+            },
+            {
+              "estado": "SI",
+              "item": 2,
+              "obs": "",
+            },
+            {
+              "estado": "SI",
+              "item": 3,
+              "obs": "",
+            },
+            {
+              "estado": "SI",
+              "item": 4,
+              "obs": "",
+            },
+            {
+              "estado": "SI",
+              "item": 5,
+              "obs": "",
+            },
+            {
+              "estado": "SI",
+              "item": 6,
+              "obs": "",
+            },
+            {
+              "estado": "SI",
+              "item": 7,
+              "obs": "",
+            },
+          ],
+          "meta": {
+            "fecha": "2026-12-12",
+            "order_id": 9,
+            "tipo": "ORDEN",
+          },
+          "otrasObservaciones": "",
+        },
+        "fecha_asignacion": "22/12/2026",
+        "fecha_fin": "2026-12-12T15:00:00.000Z",
+        "fecha_inicio": "2026-12-07T15:00:00.000Z",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 201,
+            "asignado_a_name": "Eléctrica Uno",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "22/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "hs_reales": 5,
+        "prioridad": 1,
+        "status": 2,
+      },
+      "tareas": "222222222",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.3",
+    "GET /rest/v1/orders?select=*&code=eq.8",
+    "GET /rest/v1/orders?select=*&code=eq.9",
+    "PATCH /rest/v1/orders?code=eq.8&updated_at=eq.2026-12-13T15:00:00+00:00&select=*",
+  ],
+  "responde": {
+    "failed": [],
+    "successful": [
+      "3 · estado 1 · 201 · 24/12/2026 · 9c3435319c2d",
+      "8 · estado 2 · 201 · 23/12/2026 · 55421d70fcb6",
+      "9 · estado 2 · 201 · 22/12/2026 · 9f71eff17514",
+    ],
+  },
+}
+`;
+
+exports[`checklist y firmas > marca vencidas solo las que siguen abiertas > nada 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+  "responde": {
+    "expiredMarked": 0,
+    "restored": 0,
+  },
+}
+`;
+
+exports[`checklist y firmas > marca vencidas solo las que siguen abiertas 1`] = `
+{
+  "avisa": [],
+  "base": [
+    {
+      "code": 1,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 101",
+        "N Unidad": "01 KBA - ALIMENTADOR",
+        "Numero orden": "1",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "20/12/26",
+        "Tipo": "PM",
+        "h_estimadas": 4.5,
+        "prioridad": 2,
+        "status": 0,
+      },
+      "tareas": "000000000",
+    },
+    {
+      "code": 10,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "21/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 100",
+        "N Unidad": "01 KBA - ALIMENTADOR",
+        "Numero orden": "10",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "11/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 202,
+        "asignado_a_name": "Eléctrico Dos",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "checkListDict": {
+          "answers": [
+            {
+              "estado": "SI",
+              "item": 1,
+              "obs": "",
+            },
+            {
+              "estado": "SI",
+              "item": 2,
+              "obs": "",
+            },
+            {
+              "estado": "SI",
+              "item": 3,
+              "obs": "Observación de prueba",
+            },
+            {
+              "estado": "SI",
+              "item": 4,
+              "obs": "",
+            },
+            {
+              "estado": "SI",
+              "item": 5,
+              "obs": "",
+            },
+            {
+              "estado": "SI",
+              "item": 6,
+              "obs": "",
+            },
+            {
+              "estado": "SI",
+              "item": 7,
+              "obs": "",
+            },
+          ],
+          "meta": {
+            "fecha": "2026-12-11",
+            "order_id": 10,
+            "tipo": "ORDEN",
+          },
+          "otrasObservaciones": "",
+          "supervisor": {
+            "fecha": "2026-12-11",
+            "firma": "101",
+            "nombre": "Supervisor Demo",
+          },
+        },
+        "fecha_asignacion": "21/12/2026",
+        "fecha_fin": "2026-12-11T15:00:00.000Z",
+        "fecha_inicio": "2026-12-06T15:00:00.000Z",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 202,
+            "asignado_a_name": "Eléctrico Dos",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "21/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "hs_reales": 1,
+        "prioridad": 2,
+        "status": 2,
+      },
+      "tareas": "222222222",
+    },
+  ],
+  "pide": [],
+  "responde": {
+    "expiredMarked": 0,
+    "restored": 0,
+  },
+}
+`;
+
+exports[`sin conexión > entiende las colas que dejaron las versiones anteriores 1`] = `
+{
+  "avisa": [
+    "sync:changed",
+    "orders:changed offline-synced",
+  ],
+  "base": [
+    {
+      "code": 3,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "24/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 103",
+        "N Unidad": "01 KBA - ALIMENTADOR",
+        "Numero orden": "3",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "18/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 201,
+        "asignado_a_name": "Eléctrica Uno",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "fecha_asignacion": "24/12/2026",
+        "fecha_fin": "2026-12-24T12:00:00.000-03:00",
+        "fecha_inicio": "2026-12-24T12:00:00.000-03:00",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 201,
+            "asignado_a_name": "Eléctrica Uno",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "24/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "prioridad": 1,
+        "status": 1,
+      },
+      "tareas": "200020000",
+    },
+    {
+      "code": 20,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "MEP MECANICO DE PLANTA",
+        "Especialidad_id": 2,
+        "F inicial": "22/12/26",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 100",
+        "N Unidad": "01 KBA - ALIMENTADOR",
+        "Numero orden": "20",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "01/12/26",
+        "Tipo": "PM",
+        "h_estimadas": 4.5,
+        "nota": "vieja",
+        "prioridad": 3,
+        "status": 1,
+      },
+      "tareas": "000000000",
+    },
+    {
+      "code": 23,
+      "info": {
+        "status": 3,
+      },
+      "tareas": "000000000",
+    },
+  ],
+  "pide": [
+    "DELETE /rest/v1/orders?code=in.(77,3)&info->>asignado_a_code=is.null",
+    "GET /rest/v1/orders?select=*&code=eq.20",
+    "GET /rest/v1/orders?select=*&code=eq.23",
+    "GET /rest/v1/orders?select=*&code=eq.999",
+    "PATCH /rest/v1/orders?code=eq.20",
+    "PATCH /rest/v1/orders?code=eq.23",
+    "PATCH /rest/v1/usuarios?code=eq.207",
+    "POST /rest/v1/orders?on_conflict=code&columns="code","info","tasks","protocolos"",
+  ],
+}
+`;
+
+exports[`sin conexión > lo hecho se ve, se guarda en cola y se envía en orden al volver > cola 1`] = `
+[
+  {
+    "payload": {
+      "code": 21,
+      "patch": {
+        "info": {
+          "set": {
+            "fecha_inicio": "2026-12-24T12:00:00.000-03:00",
+          },
+          "unset": [],
+        },
+        "tasks": {
+          "0": {
+            "set": {
+              "accepted_at": "2026-12-24T12:00:00.000-03:00",
+              "init_task": "2026-12-24T12:00:00.000-03:00",
+              "status": 1,
+            },
+            "unset": [],
+          },
+        },
+      },
+    },
+    "timestamp": 1798124400000,
+    "type": "patch-order",
+  },
+  {
+    "payload": {
+      "code": 21,
+      "patch": {
+        "hoursDelta": 0,
+        "info": {
+          "set": {
+            "fecha_fin": "2026-12-24T12:00:00.000-03:00",
+          },
+          "unset": [],
+        },
+        "tasks": {
+          "0": {
+            "set": {
+              "accepted_protocol": true,
+              "completed_at": "2026-12-24T12:00:00.000-03:00",
+              "completed_by": 203,
+              "end_task": "2026-12-24T12:00:00.000-03:00",
+              "obs_assigned_to": "Listo",
+              "status": 2,
+            },
+            "unset": [],
+          },
+        },
+      },
+    },
+    "timestamp": 1798124400000,
+    "type": "patch-order",
+  },
+]
+`;
+
+exports[`sin conexión > lo hecho se ve, se guarda en cola y se envía en orden al volver > empezar 1`] = `
+{
+  "avisa": [
+    "sync:changed",
+    "orders:changed task-started 21",
+  ],
+  "base": [
+    {
+      "code": 21,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "MEP MECANICO DE PLANTA",
+        "Especialidad_id": 2,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "24/12/2026",
+        "Frec. Dias": 90,
+        "Kit de Tareas": "KIT 101",
+        "N Unidad": "06 ISW - SECADOR",
+        "Numero orden": "21",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "30/11/26",
+        "Tipo": "PM",
+        "asignado_a_code": 203,
+        "asignado_a_name": "Mecánica Tres",
+        "asignado_por_code": 102,
+        "asignado_por_name": "Supervisora Mecánica",
+        "fecha_asignacion": "24/12/2026",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 203,
+            "asignado_a_name": "Mecánica Tres",
+            "asignado_por_code": 102,
+            "asignado_por_name": "Supervisora Mecánica",
+            "fecha_asignacion": "24/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "prioridad": 1,
+        "status": 0,
+      },
+      "tareas": "000000000",
+    },
+  ],
+  "pide": [],
+  "responde": {
+    "index": 0,
+    "order": "21 · estado 1 · 203 · 24/12/2026 · 47ddbf961e6c",
+    "task": {
+      "Descripcion": "REVISAR CONEXIONES Y APRIETE DE BORNES 1",
+      "Hs Estim": 0.5,
+      "Taller": "MEP",
+      "accepted_at": "2026-12-24T12:00:00.000-03:00",
+      "completed_at": null,
+      "end_task": null,
+      "init_task": "2026-12-24T12:00:00.000-03:00",
+      "obs_assigned_to": "",
+      "status": 1,
+    },
+  },
+}
+`;
+
+exports[`sin conexión > lo hecho se ve, se guarda en cola y se envía en orden al volver > enviar 1`] = `
+{
+  "avisa": [
+    "sync:changed",
+    "orders:changed offline-synced",
+  ],
+  "base": [
+    {
+      "code": 21,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "MEP MECANICO DE PLANTA",
+        "Especialidad_id": 2,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "24/12/2026",
+        "Frec. Dias": 90,
+        "Kit de Tareas": "KIT 101",
+        "N Unidad": "06 ISW - SECADOR",
+        "Numero orden": "21",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "30/11/26",
+        "Tipo": "PM",
+        "asignado_a_code": 203,
+        "asignado_a_name": "Mecánica Tres",
+        "asignado_por_code": 102,
+        "asignado_por_name": "Supervisora Mecánica",
+        "fecha_asignacion": "24/12/2026",
+        "fecha_fin": "2026-12-24T12:00:00.000-03:00",
+        "fecha_inicio": "2026-12-24T12:00:00.000-03:00",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 203,
+            "asignado_a_name": "Mecánica Tres",
+            "asignado_por_code": 102,
+            "asignado_por_name": "Supervisora Mecánica",
+            "fecha_asignacion": "24/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "prioridad": 1,
+        "status": 1,
+      },
+      "tareas": "200000000",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.21",
+    "GET /rest/v1/orders?select=*&code=eq.21",
+    "PATCH /rest/v1/orders?code=eq.21&updated_at=eq.2026-11-30T15:00:00+00:00&select=*",
+    "PATCH /rest/v1/orders?code=eq.21&updated_at=eq.2026-12-24T15:00:00+00:00&select=*",
+  ],
+}
+`;
+
+exports[`sin conexión > lo hecho se ve, se guarda en cola y se envía en orden al volver > sin nada que enviar 1`] = `
+{
+  "avisa": [],
+  "pide": [],
+}
+`;
+
+exports[`sin conexión > lo hecho se ve, se guarda en cola y se envía en orden al volver > terminar 1`] = `
+{
+  "avisa": [
+    "sync:changed",
+    "orders:changed task-completed 21",
+  ],
+  "base": [
+    {
+      "code": 21,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "MEP MECANICO DE PLANTA",
+        "Especialidad_id": 2,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "24/12/2026",
+        "Frec. Dias": 90,
+        "Kit de Tareas": "KIT 101",
+        "N Unidad": "06 ISW - SECADOR",
+        "Numero orden": "21",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "30/11/26",
+        "Tipo": "PM",
+        "asignado_a_code": 203,
+        "asignado_a_name": "Mecánica Tres",
+        "asignado_por_code": 102,
+        "asignado_por_name": "Supervisora Mecánica",
+        "fecha_asignacion": "24/12/2026",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 203,
+            "asignado_a_name": "Mecánica Tres",
+            "asignado_por_code": 102,
+            "asignado_por_name": "Supervisora Mecánica",
+            "fecha_asignacion": "24/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "prioridad": 1,
+        "status": 0,
+      },
+      "tareas": "000000000",
+    },
+  ],
+  "pide": [],
+  "responde": {
+    "index": 0,
+    "order": "21 · estado 1 · 203 · 24/12/2026 · b3c71d37b11e",
+    "task": {
+      "Descripcion": "REVISAR CONEXIONES Y APRIETE DE BORNES 1",
+      "Hs Estim": 0.5,
+      "Taller": "MEP",
+      "accepted_at": "2026-12-24T12:00:00.000-03:00",
+      "accepted_protocol": true,
+      "completed_at": "2026-12-24T12:00:00.000-03:00",
+      "completed_by": 203,
+      "end_task": "2026-12-24T12:00:00.000-03:00",
+      "init_task": "2026-12-24T12:00:00.000-03:00",
+      "obs_assigned_to": "Listo",
+      "status": 2,
+    },
+  },
+}
+`;
+
+exports[`sin conexión > lo que el servidor rechaza queda aparte, se puede reintentar o descartar > descartar 1`] = `
+{
+  "avisa": [
+    "sync:changed",
+  ],
+  "pide": [],
+}
+`;
+
+exports[`sin conexión > lo que el servidor rechaza queda aparte, se puede reintentar o descartar > enviar 1`] = `
+{
+  "avisa": [
+    "sync:changed",
+  ],
+  "base": [
+    {
+      "code": 21,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "MEP MECANICO DE PLANTA",
+        "Especialidad_id": 2,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "24/12/2026",
+        "Frec. Dias": 90,
+        "Kit de Tareas": "KIT 101",
+        "N Unidad": "06 ISW - SECADOR",
+        "Numero orden": "21",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "30/11/26",
+        "Tipo": "PM",
+        "asignado_a_code": 203,
+        "asignado_a_name": "Mecánica Tres",
+        "asignado_por_code": 102,
+        "asignado_por_name": "Supervisora Mecánica",
+        "fecha_asignacion": "24/12/2026",
+        "fecha_fin": "2026-12-24T12:00:00.000-03:00",
+        "fecha_inicio": "2026-12-24T12:00:00.000-03:00",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 203,
+            "asignado_a_name": "Mecánica Tres",
+            "asignado_por_code": 102,
+            "asignado_por_name": "Supervisora Mecánica",
+            "fecha_asignacion": "24/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "prioridad": 1,
+        "status": 1,
+      },
+      "tareas": "200000000",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.21",
+    "GET /rest/v1/orders?select=*&code=eq.999",
+  ],
+}
+`;
+
+exports[`sin conexión > lo que el servidor rechaza queda aparte, se puede reintentar o descartar > rechazadas 1`] = `
+{
+  "pending": 0,
+  "rejected": [
+    {
+      "payload": {
+        "code": 999,
+        "patch": {
+          "info": {
+            "prioridad": 1,
+          },
+          "tasks": {},
+        },
+      },
+      "reason": "El servidor rechazó el cambio: La orden 999 ya no existe.",
+      "timestamp": 1,
+      "type": "patch-order",
+    },
+    {
+      "payload": {
+        "code": 21,
+        "patch": {
+          "info": {
+            "prioridad": 7,
+          },
+          "tasks": {},
+        },
+      },
+      "reason": "El servidor rechazó el cambio: Cannot read properties of undefined (reading 'forEach')",
+      "timestamp": 2,
+      "type": "patch-order",
+    },
+  ],
+}
+`;
+
+exports[`sin conexión > lo que el servidor rechaza queda aparte, se puede reintentar o descartar > reintentar 1`] = `
+{
+  "avisa": [
+    "sync:changed",
+    "sync:changed",
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.21",
+    "GET /rest/v1/orders?select=*&code=eq.999",
+  ],
+}
+`;
+
+exports[`tareas > corregir no suma horas 1`] = `
+{
+  "avisa": [
+    "orders:changed task-completed 3",
+  ],
+  "base": [
+    {
+      "code": 3,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "24/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 103",
+        "N Unidad": "01 KBA - ALIMENTADOR",
+        "Numero orden": "3",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "18/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 201,
+        "asignado_a_name": "Eléctrica Uno",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "fecha_asignacion": "24/12/2026",
+        "fecha_fin": "2026-12-24T12:00:00.000-03:00",
+        "fecha_inicio": "2026-12-24T12:00:00.000-03:00",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 201,
+            "asignado_a_name": "Eléctrica Uno",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "24/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "prioridad": 1,
+        "status": 1,
+      },
+      "tareas": "200000000",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.3",
+    "PATCH /rest/v1/orders?code=eq.3&updated_at=eq.2026-12-24T15:00:00+00:00&select=*",
+  ],
+  "responde": {
+    "index": 0,
+    "order": "3 · estado 1 · 201 · 24/12/2026 · 10a55ab986f1",
+    "task": {
+      "Descripcion": "REVISAR CONEXIONES Y APRIETE DE BORNES 1",
+      "Hs Estim": 0.5,
+      "Taller": "MEP",
+      "accepted_at": "2026-12-24T12:00:00.000-03:00",
+      "accepted_protocol": false,
+      "completed_at": "2026-12-24T12:00:00.000-03:00",
+      "completed_by": 201,
+      "corrected_at": "2026-12-24T12:00:00.000-03:00",
+      "end_task": "2026-12-24T12:00:00.000-03:00",
+      "init_task": "2026-12-24T12:00:00.000-03:00",
+      "medicion_range_from": 1,
+      "medicion_range_to": 20,
+      "medicion_result": 12,
+      "obs_assigned_to": "Sin ruido",
+      "status": 2,
+    },
+  },
+}
+`;
+
+exports[`tareas > de otra persona 1`] = `
+{
+  "avisa": [],
+  "base": [
+    {
+      "code": 21,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "MEP MECANICO DE PLANTA",
+        "Especialidad_id": 2,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "24/12/2026",
+        "Frec. Dias": 90,
+        "Kit de Tareas": "KIT 101",
+        "N Unidad": "06 ISW - SECADOR",
+        "Numero orden": "21",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "30/11/26",
+        "Tipo": "PM",
+        "asignado_a_code": 203,
+        "asignado_a_name": "Mecánica Tres",
+        "asignado_por_code": 102,
+        "asignado_por_name": "Supervisora Mecánica",
+        "fecha_asignacion": "24/12/2026",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 203,
+            "asignado_a_name": "Mecánica Tres",
+            "asignado_por_code": 102,
+            "asignado_por_name": "Supervisora Mecánica",
+            "fecha_asignacion": "24/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "prioridad": 1,
+        "status": 0,
+      },
+      "tareas": "000000000",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.21",
+  ],
+  "responde": "error: Orden no encontrada.",
+}
+`;
+
+exports[`tareas > empezar 1`] = `
+{
+  "avisa": [
+    "orders:changed task-started 3",
+  ],
+  "base": [
+    {
+      "code": 3,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "24/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 103",
+        "N Unidad": "01 KBA - ALIMENTADOR",
+        "Numero orden": "3",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "18/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 201,
+        "asignado_a_name": "Eléctrica Uno",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "fecha_asignacion": "24/12/2026",
+        "fecha_inicio": "2026-12-24T12:00:00.000-03:00",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 201,
+            "asignado_a_name": "Eléctrica Uno",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "24/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "prioridad": 1,
+        "status": 1,
+      },
+      "tareas": "100000000",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.3",
+    "PATCH /rest/v1/orders?code=eq.3&updated_at=eq.2026-12-18T15:00:00+00:00&select=*",
+  ],
+  "responde": {
+    "index": 0,
+    "order": "3 · estado 1 · 201 · 24/12/2026 · 1b1c67f6a18f",
+    "task": {
+      "Descripcion": "REVISAR CONEXIONES Y APRIETE DE BORNES 1",
+      "Hs Estim": 0.5,
+      "Taller": "MEP",
+      "accepted_at": "2026-12-24T12:00:00.000-03:00",
+      "completed_at": null,
+      "end_task": null,
+      "init_task": "2026-12-24T12:00:00.000-03:00",
+      "obs_assigned_to": "",
+      "status": 1,
+    },
+  },
+}
+`;
+
+exports[`tareas > empezar otra vez no cambia la hora 1`] = `
+{
+  "avisa": [],
+  "base": [
+    {
+      "code": 3,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "24/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 103",
+        "N Unidad": "01 KBA - ALIMENTADOR",
+        "Numero orden": "3",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "18/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 201,
+        "asignado_a_name": "Eléctrica Uno",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "fecha_asignacion": "24/12/2026",
+        "fecha_inicio": "2026-12-24T12:00:00.000-03:00",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 201,
+            "asignado_a_name": "Eléctrica Uno",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "24/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "prioridad": 1,
+        "status": 1,
+      },
+      "tareas": "100000000",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.3",
+  ],
+  "responde": {
+    "index": 0,
+    "order": "3 · estado 1 · 201 · 24/12/2026 · 1b1c67f6a18f",
+    "task": {
+      "Descripcion": "REVISAR CONEXIONES Y APRIETE DE BORNES 1",
+      "Hs Estim": 0.5,
+      "Taller": "MEP",
+      "accepted_at": "2026-12-24T12:00:00.000-03:00",
+      "completed_at": null,
+      "end_task": null,
+      "init_task": "2026-12-24T12:00:00.000-03:00",
+      "obs_assigned_to": "",
+      "status": 1,
+    },
+  },
+}
+`;
+
+exports[`tareas > la última tarea completa la orden 1`] = `
+{
+  "avisa": [
+    "orders:changed task-completed 5",
+  ],
+  "base": [
+    {
+      "code": 5,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "24/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 100",
+        "N Unidad": "10 GRS - GRUA HORQUILLA",
+        "Numero orden": "5",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "16/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 202,
+        "asignado_a_name": "Eléctrico Dos",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "fecha_asignacion": "24/12/2026",
+        "fecha_fin": "2026-12-24T12:00:00.000-03:00",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 202,
+            "asignado_a_name": "Eléctrico Dos",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "24/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "hs_reales": 3,
+        "prioridad": 3,
+        "status": 2,
+      },
+      "tareas": "222222222",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.5",
+    "PATCH /rest/v1/orders?code=eq.5&updated_at=eq.2026-12-16T15:00:00+00:00&select=*",
+  ],
+  "responde": {
+    "index": 8,
+    "order": "5 · estado 2 · 202 · 24/12/2026 · 250295f98210",
+    "task": {
+      "Descripcion": "LIMPIAR Y ROTULAR TABLERO 9",
+      "Hs Estim": 0.5,
+      "Taller": "MEP",
+      "accepted_at": "2026-12-24T12:00:00.000-03:00",
+      "accepted_protocol": true,
+      "completed_at": "2026-12-24T12:00:00.000-03:00",
+      "completed_by": 202,
+      "end_task": "2026-12-24T12:00:00.000-03:00",
+      "init_task": "2026-12-24T09:00:00.000-03:00",
+      "obs_assigned_to": "",
+      "status": 2,
+    },
+  },
+}
+`;
+
+exports[`tareas > terminar 1`] = `
+{
+  "avisa": [
+    "orders:changed task-completed 3",
+  ],
+  "base": [
+    {
+      "code": 3,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "24/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 103",
+        "N Unidad": "01 KBA - ALIMENTADOR",
+        "Numero orden": "3",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "18/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 201,
+        "asignado_a_name": "Eléctrica Uno",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "fecha_asignacion": "24/12/2026",
+        "fecha_fin": "2026-12-24T12:00:00.000-03:00",
+        "fecha_inicio": "2026-12-24T12:00:00.000-03:00",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 201,
+            "asignado_a_name": "Eléctrica Uno",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "24/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "prioridad": 1,
+        "status": 1,
+      },
+      "tareas": "200000000",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.3",
+    "PATCH /rest/v1/orders?code=eq.3&updated_at=eq.2026-12-24T15:00:00+00:00&select=*",
+  ],
+  "responde": {
+    "index": 0,
+    "order": "3 · estado 1 · 201 · 24/12/2026 · fb36dd694174",
+    "task": {
+      "Descripcion": "REVISAR CONEXIONES Y APRIETE DE BORNES 1",
+      "Hs Estim": 0.5,
+      "Taller": "MEP",
+      "accepted_at": "2026-12-24T12:00:00.000-03:00",
+      "accepted_protocol": true,
+      "completed_at": "2026-12-24T12:00:00.000-03:00",
+      "completed_by": 201,
+      "end_task": "2026-12-24T12:00:00.000-03:00",
+      "init_task": "2026-12-24T12:00:00.000-03:00",
+      "medicion_range_from": 1,
+      "medicion_range_to": 20,
+      "medicion_result": 12,
+      "obs_assigned_to": "Ruido",
+      "status": 2,
+    },
+  },
+}
+`;
+
+exports[`tareas > terminar en una anulada 1`] = `
+{
+  "avisa": [],
+  "base": [
+    {
+      "code": 12,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "24/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 102",
+        "N Unidad": "01 KBA - ALIMENTADOR",
+        "Numero orden": "12",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "09/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 201,
+        "asignado_a_name": "Eléctrica Uno",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "fecha_asignacion": "24/12/2026",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 201,
+            "asignado_a_name": "Eléctrica Uno",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "24/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "obs_anulada": [
+          "NO MANTENCION",
+          "",
+        ],
+        "prioridad": 1,
+        "status": 3,
+      },
+      "tareas": "000000000",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.12",
+  ],
+  "responde": "error: La orden 12 está anulada.",
+}
+`;
+
+exports[`tareas > terminar sin haber empezado 1`] = `
+{
+  "avisa": [
+    "orders:changed task-completed 3",
+  ],
+  "base": [
+    {
+      "code": 3,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "24/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 103",
+        "N Unidad": "01 KBA - ALIMENTADOR",
+        "Numero orden": "3",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "18/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 201,
+        "asignado_a_name": "Eléctrica Uno",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "fecha_asignacion": "24/12/2026",
+        "fecha_fin": "2026-12-24T12:00:00.000-03:00",
+        "fecha_inicio": "2026-12-24T12:00:00.000-03:00",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 201,
+            "asignado_a_name": "Eléctrica Uno",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "24/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "prioridad": 1,
+        "status": 1,
+      },
+      "tareas": "200020000",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.3",
+    "PATCH /rest/v1/orders?code=eq.3&updated_at=eq.2026-12-24T15:00:00+00:00&select=*",
+  ],
+  "responde": {
+    "index": 4,
+    "order": "3 · estado 1 · 201 · 24/12/2026 · 9c3435319c2d",
+    "task": {
+      "Descripcion": "MEDIR CONSUMO DE MOTOR PRINCIPAL 5",
+      "Hs Estim": 0.5,
+      "Taller": "MEP",
+      "accepted_at": "2026-12-24T12:00:00.000-03:00",
+      "accepted_protocol": true,
+      "completed_at": "2026-12-24T12:00:00.000-03:00",
+      "completed_by": 201,
+      "end_task": "2026-12-24T12:00:00.000-03:00",
+      "init_task": null,
+      "obs_assigned_to": "",
+      "status": 2,
+    },
+  },
+}
+`;
+
+exports[`tareas > una anulada 1`] = `
+{
+  "avisa": [],
+  "base": [
+    {
+      "code": 12,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "24/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 102",
+        "N Unidad": "01 KBA - ALIMENTADOR",
+        "Numero orden": "12",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "09/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 201,
+        "asignado_a_name": "Eléctrica Uno",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "fecha_asignacion": "24/12/2026",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 201,
+            "asignado_a_name": "Eléctrica Uno",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "24/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "obs_anulada": [
+          "NO MANTENCION",
+          "",
+        ],
+        "prioridad": 1,
+        "status": 3,
+      },
+      "tareas": "000000000",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.12",
+  ],
+  "responde": "error: La orden 12 está anulada.",
+}
+`;
+
+exports[`tareas > una completada 1`] = `
+{
+  "avisa": [],
+  "base": [
+    {
+      "code": 8,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "23/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 103",
+        "N Unidad": "01 KBA - ALIMENTADOR",
+        "Numero orden": "8",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "13/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 201,
+        "asignado_a_name": "Eléctrica Uno",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "fecha_asignacion": "23/12/2026",
+        "fecha_fin": "2026-12-23T15:00:00.000-03:00",
+        "fecha_inicio": "2026-12-08T15:00:00.000Z",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 201,
+            "asignado_a_name": "Eléctrica Uno",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "23/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "hs_reales": 4,
+        "prioridad": 3,
+        "status": 2,
+      },
+      "tareas": "222222222",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.8",
+  ],
+  "responde": "error: La orden 8 ya está completada.",
+}
+`;
+
+exports[`tareas > una tarea que no existe 1`] = `
+{
+  "avisa": [],
+  "base": [
+    {
+      "code": 3,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "22/12/26",
+        "Fecha_Asignada": "24/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 103",
+        "N Unidad": "01 KBA - ALIMENTADOR",
+        "Numero orden": "3",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "18/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 201,
+        "asignado_a_name": "Eléctrica Uno",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "fecha_asignacion": "24/12/2026",
+        "fecha_fin": "2026-12-24T12:00:00.000-03:00",
+        "fecha_inicio": "2026-12-24T12:00:00.000-03:00",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 201,
+            "asignado_a_name": "Eléctrica Uno",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "24/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "prioridad": 1,
+        "status": 1,
+      },
+      "tareas": "200020000",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.3",
+  ],
+  "responde": "error: Tarea no encontrada.",
+}
+`;
+
+exports[`tareas > una vencida 1`] = `
+{
+  "avisa": [],
+  "base": [
+    {
+      "code": 6,
+      "info": {
+        "Clase": "PREVENTIVO",
+        "Especialidad": "ELP ELECTRICO DE PLANTA",
+        "Especialidad_id": 1,
+        "F inicial": "01/12/26",
+        "Fecha_Asignada": "01/12/2026",
+        "Frec. Dias": 7,
+        "Kit de Tareas": "KIT 101",
+        "N Unidad": "06 ISW - SECADOR",
+        "Numero orden": "6",
+        "Planta": "PLANTA DEMO",
+        "Proximo Venc.": "15/12/26",
+        "Tipo": "PM",
+        "asignado_a_code": 201,
+        "asignado_a_name": "Eléctrica Uno",
+        "asignado_por_code": 101,
+        "asignado_por_name": "Supervisor Eléctrico",
+        "fecha_asignacion": "01/12/2026",
+        "h_estimadas": 4.5,
+        "historial_asignaciones": [
+          {
+            "asignado_a_code": 201,
+            "asignado_a_name": "Eléctrica Uno",
+            "asignado_por_code": 101,
+            "asignado_por_name": "Supervisor Eléctrico",
+            "fecha_asignacion": "01/12/2026",
+            "timestamp": "2026-12-20T12:00:00.000Z",
+          },
+        ],
+        "prioridad": 1,
+        "status": 4,
+      },
+      "tareas": "000000000",
+    },
+  ],
+  "pide": [
+    "GET /rest/v1/orders?select=*&code=eq.6",
+    "GET /rest/v1/orders?select=*&order=code.asc&offset=0&limit=1000",
+    "PATCH /rest/v1/orders?code=eq.6&updated_at=eq.2026-12-15T15:00:00+00:00&select=*",
+  ],
+  "responde": "error: La orden está vencida. Pide que la vuelvan a planificar para poder hacerla.",
+}
+`;

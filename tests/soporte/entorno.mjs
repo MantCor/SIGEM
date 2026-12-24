@@ -47,8 +47,22 @@ export async function crearEntorno({ usuario = 100, ...opciones } = {}) {
   if (error) throw error;
   const api = await import("@/utils/APIdb");
 
+  /** Cierra la sesión y entra con otra persona, como hace la página. */
+  const entrar = async (code) => {
+    await supabase.auth.signOut();
+    const { data, error: rechazo } = await supabase.auth.signInWithPassword({
+      email: `${code}@sistema.local`,
+      password: `demo${code}`,
+    });
+    if (rechazo) throw rechazo;
+    const perfil = await api.getUserById(data.user.id);
+    api.limitToMachinesOf(perfil);
+    return perfil;
+  };
+
   return {
     api,
+    entrar,
     servidor,
     leer: async (code) =>
       (await servidor.db.query("select * from orders where code = $1", [code])).rows[0],
